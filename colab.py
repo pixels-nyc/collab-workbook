@@ -1014,6 +1014,18 @@ def _mux_panes():
         return ""
 
 
+def cmd_doctor(args):
+    from colab.account_scope import doctor_accounts
+    report = doctor_accounts(hydrate=not getattr(args, "no_hydrate", False))
+    if getattr(args, "json", False):
+        print(json.dumps(report, indent=2))
+    else:
+        for a in report["accounts"]:
+            flag = "OK" if a["eligible_now"] else ",".join(a["issues"])
+            print(f"{a['role']:8s} {a['slug']:28s} leases={a['active_leases']} cu_rem={a['daily_cu_remaining']:.2f} [{flag}]")
+    return 0 if report["ok"] else 1
+
+
 def cmd_status(args):
     acct = _resolve_account(args)
     loaded = _load_sessions(acct)
@@ -1841,6 +1853,11 @@ def build_parser():
     s.add_argument("--json", action="store_true", help="print JSON output")
     _add_account_arg(s)
     s.set_defaults(func=cmd_status)
+
+    doc = sub.add_parser("doctor", help="0-CU preflight check across scoped Colab accounts.")
+    doc.add_argument("--json", action="store_true", help="print JSON output")
+    doc.add_argument("--no-hydrate", action="store_true", help="skip keyring_pass.cfg hydration")
+    doc.set_defaults(func=cmd_doctor)
 
     d = sub.add_parser("down", help="Stop session(s) and save compute units.")
     d.add_argument("name", nargs="?", default=None, help="session name")

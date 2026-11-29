@@ -147,8 +147,8 @@ def test_ssh_host_sanitizes_email_accounts():
     import sys
     sys.path.insert(0, "/home/super/pixos/cli/src")
     from colab.colab import _ssh_host
-    assert _ssh_host("comfyui", "pixelsbyparada@gmail.com") == \
-        "colab-pixelsbyparada-gmail-com-comfyui"
+    assert _ssh_host("comfyui", "primary@example.invalid") == \
+        "colab-primary-example-invalid-comfyui"
     assert "@" not in _ssh_host("comfyui", "a@b.com")
     assert _ssh_host("comfyui") == "colab-comfyui"
 

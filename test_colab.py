@@ -259,12 +259,12 @@ def _pix_full(tmp_path, monkeypatch):
 
 def test_blank_enter_auto_antigravity(tmp_path, monkeypatch):
     pix = _pix_full(tmp_path, monkeypatch)
-    blob = ('{"id_token_email": "user@gmail.com", "access_token": "x"}')
+    blob = ('{"id_token_email": "user@example.invalid", "access_token": "x"}')
     monkeypatch.setattr(pix, "find_agy_binary", lambda: "/usr/bin/agy")
     monkeypatch.setattr(pix, "tui_headful_agy_key", lambda: blob)
     monkeypatch.setattr(pix, "activate_agy", lambda p, a, k: None)
     ui = _UI(texts=[""], picks=[0])  # blank name, browser method
-    assert pix.tui_add_account(ui, "antigravity") == "user@gmail.com"
+    assert pix.tui_add_account(ui, "antigravity") == "user@example.invalid"
 
 
 def test_esc_cancels_still(tmp_path, monkeypatch):
@@ -285,8 +285,8 @@ def test_colab_whoami_email_parsing(monkeypatch):
         C, "_run",
         lambda *a, **k: type("R", (), {
             "returncode": 0,
-            "stdout": "user@gmail.com\n", "stderr": ""})())
-    assert C._run_colab_whoami_email() == "user@gmail.com"
+            "stdout": "user@example.invalid\n", "stderr": ""})())
+    assert C._run_colab_whoami_email() == "user@example.invalid"
 
 
 def test_colab_auth_add_auto_name(colab_home, mem_keyring, monkeypatch, capsys):
@@ -294,7 +294,7 @@ def test_colab_auth_add_auto_name(colab_home, mem_keyring, monkeypatch, capsys):
     monkeypatch.setattr(C, "_colab", lambda: "/usr/bin/colab")
     monkeypatch.setattr(C, "_chromebox", lambda *a: False)
     monkeypatch.setattr(C.sys.stdin, "isatty", lambda: False)
-    monkeypatch.setattr(C, "_run_colab_staged_email", lambda s: "auto@gmail.com")
+    monkeypatch.setattr(C, "_run_colab_staged_email", lambda s: "auto@example.invalid")
     monkeypatch.setattr(C, "read_keyring_token", lambda s=None: "tok")
     monkeypatch.setattr(C, "_promote_staging", lambda s, n: None)
     monkeypatch.setattr(C, "write_active_profile", lambda n: None)
@@ -312,7 +312,7 @@ def test_colab_auth_add_auto_name(colab_home, mem_keyring, monkeypatch, capsys):
             saved["args"] = (name, token)
     monkeypatch.setattr(C, "_pix_store", lambda: _Pix())
     C.cmd_auth(type("A", (), {"auth_action": "add", "name": None})())
-    assert saved["args"] == ("auto@gmail.com", "tok")
+    assert saved["args"] == ("auto@example.invalid", "tok")
 
 
 def test_vram_guard_warns_and_blocks(monkeypatch, capsys):
@@ -652,7 +652,7 @@ def test_duplicate_google_login_rejected(colab_home, monkeypatch):
     monkeypatch.setattr(C, "_colab", lambda: "/usr/bin/colab")
     monkeypatch.setattr(C, "_chromebox", lambda *a: False)
     monkeypatch.setattr(C.sys.stdin, "isatty", lambda: False)
-    monkeypatch.setattr(C, "_run_colab_staged_email", lambda s: "new@gmail.com")
+    monkeypatch.setattr(C, "_run_colab_staged_email", lambda s: "new@example.invalid")
     monkeypatch.setattr(C, "read_keyring_token", lambda s=None: "same-tok")
     monkeypatch.setattr(C, "_promote_staging", lambda s, n: None)
     monkeypatch.setattr(C, "write_active_profile", lambda n: None)

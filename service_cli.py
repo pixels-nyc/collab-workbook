@@ -1,0 +1,75 @@
+"""CLI entrypoint for PixOS 3-tier ServiceRouter (`doctor` and `route`)."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Optional
+
+from compute.colab_driver import ColabServiceDriver
+from compute.container_driver import ContainerServiceDriver
+from compute.free_api_driver import FreeApiServiceDriver
+from compute.service_driver import ServiceSpec
+from compute.service_router import ServiceRouter
+
+
+def build_router(pix_dir: Optional[Path] = None) -> ServiceRouter:
+    pdir = pix_dir or (Path.home() / ".config" / "pix")
+    kiri = ContainerServiceDriver("kiri")
+    docker = ContainerServiceDriver("docker")
+    free_api = FreeApiServiceDriver(pix_dir=pdir)
+    colab = ColabServiceDriver(pix_dir=pdir)
+    return ServiceRouter(
+        {"kiri": kiri, "docker": docker, "free_api": free_api, "colab": colab},
+        pix_dir=pdir,
+    )
+
+
+def main(argv: Optional[list[str]] = None, *, router: Optional[ServiceRouter] = None) -> int:
+    parser = argparse.ArgumentParser(prog="pixos-service", description="PixOS 3-tier service router.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    d = sub.add_parser("doctor", help="0-CU health check across kiri, docker, free_api, and colab.")
+    d.add_argument("--json", action="store_true", help="print JSON output")
+
+    r = sub.add_parser("route", help="Dry-run which tier handles a given service kind.")
+    r.add_argument("kind", help="service kind (llm_fast, llm, mcp, tool, audio, inpaint, comfyui)")
+    r.add_argument("--driver", default="auto", help="force driver (auto|kiri|docker|free_api|colab)")
+    r.add_argument("--json", action="store_true", help="print JSON output")
+
+    args = parser.parse_args(argv)
+    rt = router or build_router()
+
+    if args.cmd == "doctor":
+        rep = rt.doctor_all()
+        if args.json:
+            print(json.dumps(rep, indent=2))
+        else:
+            for name, info in rep["drivers"].items():
+                state = "OK" if info.get("ok") else ",".join(info.get("issues") or ["unhealthy"])
+                print(f"{name:10s} [{state}]")
+        return 0 if rep["ok"] else 1
+
+    if args.cmd == "route":
+        spec = ServiceSpec(name=f"dryrun-{args.kind}", kind=args.kind, preferred_driver=args.driver)
+        try:
+            chosen, _ = rt.select_driver(spec)
+            payload = {"ok": True, "kind": args.kind, "driver": chosen}
+            if args.json:
+                print(json.dumps(payload, indent=2))
+            else:
+                print(f"{args.kind} -> {chosen}")
+            return 0
+        except RuntimeError as exc:
+            payload = {"ok": False, "kind": args.kind, "error": str(exc)}
+            if args.json:
+                print(json.dumps(payload, indent=2))
+            else:
+                print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
