@@ -278,10 +278,10 @@ def _collect_history(colab_mod):
 def _collect_services():
     """Warm service leases via queue_ctl (never raises; [] if unavailable)."""
     try:
-        from colab.queue_ctl import list_services
+        from compute.queue_ctl import list_services
     except ImportError:
         try:
-            from queue_ctl import list_services  # noqa
+            from compute.queue_ctl import list_services  # noqa
         except ImportError:
             return []
     try:
@@ -293,10 +293,10 @@ def _collect_services():
 def _collect_queue_summary():
     """Cold batch-queue summary via queue_ctl (never raises; {} if unavailable)."""
     try:
-        from colab.queue_ctl import queue_summary
+        from compute.queue_ctl import queue_summary
     except ImportError:
         try:
-            from queue_ctl import queue_summary  # noqa
+            from compute.queue_ctl import queue_summary  # noqa
         except ImportError:
             return {}
     try:
@@ -484,7 +484,30 @@ def _draw(stdscr, state):
         if not per_type:
             _safe_addnstr(stdscr, y0 + 1, x0 + 2, "[E] enqueue file/glob · queues empty (0 CU)", x1 - x0 - 3, c_dim)
         else:
-            _safe_addnstr(stdscr, y0 + 1, x0 + 2, f"{'FILE-TYPE':<15} {'QUEUED':>6} {'RUN':>4} {'DONE':>5} {'ERR':>4}", x1 - x0 - 3, curses.A_BOLD)
+            # VRAM fit summary (L4 default) so flush cost is visible pre-boot.
+            vram_line = ""
+            try:
+                from compute.queue_ctl import build_batch_plan as _bp
+            except ImportError:
+                try:
+                    from queue_ctl import build_batch_plan as _bp  # noqa
+                except ImportError:
+                    _bp = None
+            try:
+                from compute.model_mgr import plan_vram_pack as _pack
+            except ImportError:
+                try:
+                    from model_mgr import plan_vram_pack as _pack  # noqa
+                except ImportError:
+                    _pack = None
+            if _bp is not None and _pack is not None:
+                try:
+                    _pv = _pack(_bp())
+                    vram_line = (f" · {_pv['model_loads']} load(s) L4 "
+                                 f"{'OK' if not _pv['warnings'] else 'OOM!'}")
+                except Exception:
+                    pass
+            _safe_addnstr(stdscr, y0 + 1, x0 + 2, f"{'FILE-TYPE':<15} {'QUEUED':>6} {'RUN':>4} {'DONE':>5} {'ERR':>4}{vram_line}"[:x1 - x0 - 2], x1 - x0 - 3, curses.A_BOLD)
             for idx, (ft, c) in enumerate(sorted(per_type.items())[:max(1, y1 - y0 - 2)]):
                 y = y0 + 2 + idx
                 if y > y1:
@@ -1025,6 +1048,25 @@ def run_tui(colab_mod, initial_account=None, hub=None, initial_pane="runtimes",
                 elif cmd == "refresh":
                     refresh(fetch_usage=True)
                     reply_box["reply"] = {"ok": True}
+                elif cmd == "reap_expired":
+                    try:
+                        from compute.queue_ctl import reap_expired_services
+                    except ImportError:
+                        try:
+                            from queue_ctl import (  # noqa
+                                reap_expired_services)
+                        except ImportError:
+                            reap_expired_services = None
+                    if reap_expired_services is None:
+                        reply_box["reply"] = {"ok": False,
+                                              "error": "queue_ctl unavailable"}
+                    else:
+                        res = reap_expired_services(dry_run=False)
+                        _set_feedback(
+                            f"Reaped {len(res['reaped'])} expired lease(s); "
+                            f"kept {len(res['kept_protected'])} protected",
+                            "ok" if res["reaped"] else "dim")
+                        reply_box["reply"] = {"ok": True, **res}
                 elif cmd == "snapshot":
                     reply_box["reply"] = {"ok": True,
                                           "pane": state.get("pane"),
@@ -1136,11 +1178,11 @@ def run_tui(colab_mod, initial_account=None, hub=None, initial_pane="runtimes",
                 state["hist_idx"] = 0
             elif ch == ord("P") and sel:
                 try:
-                    from colab.queue_ctl import (is_protected, pin_service,
+                    from compute.queue_ctl import (is_protected, pin_service,
                                                  unpin_service)
                 except ImportError:
                     try:
-                        from queue_ctl import (is_protected, pin_service,  # noqa
+                        from compute.queue_ctl import (is_protected, pin_service,  # noqa
                                                unpin_service)
                     except ImportError:
                         _set_feedback("queue_ctl unavailable", "warn")
@@ -1165,10 +1207,10 @@ def run_tui(colab_mod, initial_account=None, hub=None, initial_pane="runtimes",
                 if path:
                     op = _prompt_line(stdscr, "Op (e.g. decimate, grade)", "") or ""
                     try:
-                        from colab.queue_ctl import enqueue_item
+                        from compute.queue_ctl import enqueue_item
                     except ImportError:
                         try:
-                            from queue_ctl import enqueue_item  # noqa
+                            from compute.queue_ctl import enqueue_item  # noqa
                         except ImportError:
                             enqueue_item = None
                     if enqueue_item is None:
@@ -1181,20 +1223,96 @@ def run_tui(colab_mod, initial_account=None, hub=None, initial_pane="runtimes",
                         _set_feedback(f"Enqueued {n} item(s) at 0 CU", "ok")
                     refresh()
             elif ch == ord("F"):
+                # Flush: dry-run preview first, real flush outside curses.
                 try:
-                    from colab.queue_ctl import build_batch_plan
+                    from compute.queue_ctl import flush_queue
                 except ImportError:
                     try:
-                        from queue_ctl import build_batch_plan  # noqa
+                        from queue_ctl import flush_queue  # noqa
                     except ImportError:
-                        build_batch_plan = None
-                if build_batch_plan is None:
+                        flush_queue = None
+                if flush_queue is None:
                     _set_feedback("queue_ctl unavailable", "warn")
                 else:
-                    plan = build_batch_plan()
-                    _set_feedback(f"0-CU plan: {len(plan['groups'])} boot group(s) — "
-                                  + ", ".join(f"{g['file_type']}::{g['model']}x{g['count']}"
-                                              for g in plan["groups"][:3]), "ok")
+                    prev = flush_queue(dry_run=True)
+                    _run_outside_curses(
+                        stdscr,
+                        lambda: print(json.dumps(
+                            flush_queue(), indent=2)))
+                    refresh()
+                    _set_feedback(
+                        f"Flushed {len(prev.get('groups', []))} group(s); "
+                        f"see output above", "ok")
+            elif ch == ord("X"):
+                # Cancel oldest queued item in the focused bucket.
+                try:
+                    from compute.queue_ctl import (cancel_item, list_queue,
+                                                   queue_summary)
+                except ImportError:
+                    try:
+                        from queue_ctl import (cancel_item, list_queue,  # noqa
+                                               queue_summary)
+                    except ImportError:
+                        cancel_item = list_queue = queue_summary = None
+                if cancel_item is None:
+                    _set_feedback("queue_ctl unavailable", "warn")
+                else:
+                    fts = sorted((queue_summary() or {}).get("per_type", {}))
+                    ft = (fts[min(state.get("hist_idx", 0), len(fts) - 1)]
+                          if fts else None)
+                    rows = list_queue(file_type=ft, status="queued")
+                    if rows:
+                        cancel_item(rows[0]["id"])
+                        _set_feedback(f"Cancelled {rows[0]['id']} "
+                                      f"[{rows[0].get('file_type')}]", "ok")
+                    else:
+                        _set_feedback("Nothing queued to cancel", "dim")
+                    refresh()
+            elif ch == ord("W"):
+                # Model Weight Manager overlay (scrollable, q/Esc/W exits).
+                try:
+                    from compute.model_mgr import (plan_vram_pack,
+                                                   prune_candidates,
+                                                   scan_weights)
+                except ImportError:
+                    try:
+                        from model_mgr import (plan_vram_pack,  # noqa
+                                               prune_candidates, scan_weights)
+                    except ImportError:
+                        scan_weights = None
+                if scan_weights is None:
+                    _set_feedback("model_mgr unavailable", "warn")
+                else:
+                    weights = scan_weights()
+                    off = 0
+                    while True:
+                        stdscr.erase()
+                        h, w = stdscr.getmaxyx()
+                        _safe_addnstr(stdscr, 0, 0, " Model weights  ([p] prune preview · q/Esc/W back) ", w - 1, curses.A_BOLD)
+                        _safe_addnstr(stdscr, 1, 0, f"{'NAME':<28} {'FORMAT':<10} {'SIZE':>8} {'LOCK':<16} PATH", w - 1, curses.A_BOLD)
+                        max_off = max(0, len(weights) - (h - 3))
+                        off = max(0, min(off, max_off))
+                        for i, wt in enumerate(weights[off:off + h - 3]):
+                            lock = (f"LOCKED({wt['locked_by']})"
+                                    if wt.get("locked_by") else "FREE")
+                            ln = (f"{wt['name'][:28]:<28} {wt['format']:<10} "
+                                  f"{wt['size_gb']:>7.2f}G {lock[:16]:<16} {wt['path']}")
+                            _safe_addnstr(stdscr, 2 + i, 0, ln, w - 1,
+                                           curses.A_REVERSE if wt.get("locked_by") else 0)
+                        stdscr.refresh()
+                        k = stdscr.getch()
+                        if k in (ord("q"), 27, ord("W")):
+                            break
+                        elif k == ord("p"):
+                            prev = prune_candidates(apply=False)
+                            _set_feedback(
+                                f"Prune preview: {len(prev['candidates'])} candidate(s), "
+                                f"would free {prev['would_free_gb']:.1f}G, "
+                                f"locked kept {prev['locked_kept']} [dry-run]", "dim")
+                        elif k == curses.KEY_UP and off > 0:
+                            off -= 1
+                        elif k == curses.KEY_DOWN:
+                            off += 1
             elif ch == ord("S"):
                 # App Capability Matrix: live manifest.json + binary presence.
                 import shutil as _sh2
@@ -1394,10 +1512,10 @@ def run_tui(colab_mod, initial_account=None, hub=None, initial_pane="runtimes",
             elif ch == ord("K"):
                 # Reap unpinned only: pinned warm services are protected.
                 try:
-                    from colab.queue_ctl import is_protected as _prot
+                    from compute.queue_ctl import is_protected as _prot
                 except ImportError:
                     try:
-                        from queue_ctl import is_protected as _prot  # noqa
+                        from compute.queue_ctl import is_protected as _prot  # noqa
                     except ImportError:
                         _prot = lambda _s: False
                 pinned = [s["name"] for s in state["sessions"]

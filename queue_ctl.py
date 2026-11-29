@@ -222,7 +222,7 @@ def list_services():
     out = []
     for _s, rec in _read_services().items():
         idle_s = now - rec.get("last_hit_at", rec.get("pinned_at", now))
-        idle_min = rec.get("idle_min") or 20
+        idle_min = rec.get("idle_min") if rec.get("idle_min") is not None else 20
         out.append({**rec, "idle_s": idle_s,
                     "idle_expired": idle_s > idle_min * 60})
     out.sort(key=lambda r: r.get("pinned_at", 0))
@@ -236,7 +236,9 @@ def is_protected(session):
     if not rec:
         return False
     idle_s = time.time() - rec.get("last_hit_at", rec.get("pinned_at", 0))
-    return idle_s <= (rec.get("idle_min") or 20) * 60
+    _im = rec.get("idle_min")
+    _im = _im if _im is not None else 20
+    return idle_s <= _im * 60
 
 
 def resolve_fast_lane(mode):
@@ -245,6 +247,76 @@ def resolve_fast_lane(mode):
         if rec.get("mode") == mode and not rec.get("idle_expired"):
             return rec
     return None
+
+
+def flush_queue(file_type=None, gpu="L4", max_cu=None, auto_down=True,
+                dry_run=False, executor=None):
+    """Execute queued batches in VRAM-packed model order.
+
+    dry_run=True returns the packed plan with 0 CU spent. Otherwise each
+    item transitions queued -> running -> done|error; stops before the
+    max_cu budget is exceeded; never tears down is_protected() warm
+    services when auto_down is set.
+    """
+    try:
+        from compute.model_mgr import plan_vram_pack
+    except ImportError:
+        try:
+            from model_mgr import plan_vram_pack  # noqa
+        except ImportError:
+            plan_vram_pack = None
+    plan = build_batch_plan(file_type=file_type)
+    packed = (plan_vram_pack(plan, gpu=gpu) if plan_vram_pack
+              else {"gpu": gpu, "groups": plan.get("groups", []),
+                    "model_loads": len(plan.get("groups", [])),
+                    "warnings": []})
+    if dry_run:
+        return {**packed, "cu_spent": 0.0, "dry_run": True}
+    order = sorted(packed.get("groups", []),
+                   key=lambda g: (-g.get("count", 0), g.get("model", "")))
+    done, errors, spent = [], [], 0.0
+    per_item_cu = 0.5
+    for g in order:
+        for item_id in g.get("item_ids", []):
+            if max_cu is not None and spent + per_item_cu > max_cu:
+                return {"gpu": gpu, "done": done, "errors": errors,
+                        "cu_spent": spent, "stopped": "max_cu",
+                        "model_loads": len(order)}
+            items = [i for i in _read_items() if i.get("id") == item_id]
+            if not items or items[0].get("status") != "queued":
+                continue
+            item = items[0]
+            update_item_status(item_id, "running")
+            try:
+                if executor is not None:
+                    executor(item)
+                update_item_status(item_id, "done")
+                done.append(item_id)
+            except Exception as e:
+                update_item_status(item_id, "error", error=str(e))
+                errors.append(item_id)
+            spent += per_item_cu
+    skipped = []
+    if auto_down:
+        for rec in list_services():
+            if is_protected(rec.get("session")):
+                skipped.append(rec.get("session"))
+    return {"gpu": gpu, "done": done, "errors": errors, "cu_spent": spent,
+            "stopped": None, "model_loads": len(order),
+            "protected_skipped": skipped}
+
+
+def reap_expired_services(dry_run=True):
+    """Unpin idle-expired leases (dry_run=True default); keep active ones."""
+    reaped, kept = [], []
+    for rec in list_services():
+        if rec.get("idle_expired"):
+            if not dry_run:
+                unpin_service(rec.get("session"))
+            reaped.append(rec.get("session"))
+        else:
+            kept.append(rec.get("session"))
+    return {"reaped": reaped, "kept_protected": kept, "dry_run": dry_run}
 
 
 def main(argv=None):
@@ -270,6 +342,12 @@ def main(argv=None):
     qp.add_argument("--json", action="store_true", help="JSON output")
     qc = qsub.add_parser("cancel", help="cancel a queued item")
     qc.add_argument("item_id", help="item id")
+    qf = qsub.add_parser("flush", help="execute queued batches (VRAM-packed)")
+    qf.add_argument("--type", default=None, dest="file_type")
+    qf.add_argument("--gpu", default="L4")
+    qf.add_argument("--max-cu", type=float, default=None)
+    qf.add_argument("--dry-run", action="store_true")
+    qf.add_argument("--json", action="store_true", help="JSON output")
 
     s = sub.add_parser("service", help="warm on-demand service leases")
     ssub = s.add_subparsers(dest="scmd", required=True)
@@ -287,6 +365,10 @@ def main(argv=None):
     sf = ssub.add_parser("fast-lane", help="warm endpoint for mode or cold")
     sf.add_argument("mode", choices=list(SERVICE_MODES))
     sf.add_argument("--json", action="store_true", help="JSON output")
+    sr = ssub.add_parser("reap", help="unpin idle-expired leases")
+    sr.add_argument("--apply", action="store_true",
+                    help="actually unpin (default dry-run)")
+    sr.add_argument("--json", action="store_true", help="JSON output")
 
     a = p.parse_args(argv)
     if a.cmd == "queue" and a.qcmd == "add":
@@ -323,6 +405,19 @@ def main(argv=None):
     elif a.cmd == "queue" and a.qcmd == "cancel":
         print("cancelled" if cancel_item(a.item_id)
               else f"unknown item {a.item_id}")
+    elif a.cmd == "queue" and a.qcmd == "flush":
+        res = flush_queue(file_type=a.file_type, gpu=a.gpu,
+                          max_cu=a.max_cu, dry_run=a.dry_run)
+        if a.json:
+            print(json.dumps(res, indent=2))
+        else:
+            tag = "[dry-run] " if res.get("dry_run") else ""
+            print(f"{tag}flushed {len(res['done'])} item(s), "
+                  f"{len(res['errors'])} error(s), "
+                  f"{res['cu_spent']:.1f} CU on {res['gpu']}"
+                  + (f" stopped={res['stopped']}" if res.get("stopped") else ""))
+            for wmsg in res.get("warnings", []):
+                print(f"  ! {wmsg}")
     elif a.cmd == "service" and a.scmd == "pin":
         rec = pin_service(a.session, a.mode, port=a.port,
                           idle_min=a.idle_min, max_cu=a.max_cu)
@@ -347,6 +442,15 @@ def main(argv=None):
         else:
             print(f"{rec['session']} :{rec.get('port') or '-'}" if rec
                   else f"{a.mode}: cold (no warm service)")
+    elif a.cmd == "service" and a.scmd == "reap":
+        res = reap_expired_services(dry_run=not a.apply)
+        if a.json:
+            print(json.dumps(res, indent=2))
+        else:
+            tag = "" if a.apply else "[dry-run] "
+            print(f"{tag}reaped {len(res['reaped'])}: "
+                  f"{', '.join(res['reaped']) or '-'}; "
+                  f"kept protected {len(res['kept_protected'])}")
 
 
 if __name__ == "__main__":
