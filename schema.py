@@ -59,6 +59,17 @@ EXT_REGISTRY = {
     ".artcraft": ("scene_project",  "application/x-artcraft",         "inbox"),
     ".tscn":     ("engine_scene",   "text/x-godot-scene",             "approved"),
     ".tres":     ("engine_scene",   "text/x-godot-resource",          "approved"),
+    # Unity project / porting sources
+    ".unity":    ("unity_scene",    "application/x-unity-scene",      "inbox"),
+    ".prefab":   ("unity_prefab",   "application/x-unity-prefab",     "inbox"),
+    ".mat":      ("unity_material", "application/x-unity-material",   "inbox"),
+    ".anim":     ("motion_clip",    "application/x-unity-anim",       "3d"),
+    ".shader":   ("unity_shader",   "text/x-unity-shader",            "inbox"),
+    ".cs":       ("unity_script",   "text/x-csharp",                  "inbox"),
+    # Godot scripts / shaders & video intermediates
+    ".gd":       ("godot_script",   "text/x-gdscript",                "approved"),
+    ".gdshader": ("godot_shader",   "text/x-godot-shader",            "approved"),
+    ".avi":      ("video_clip",     "video/x-msvideo",                "video"),
 }
 
 
@@ -184,10 +195,25 @@ APP_MATRIX: dict = {
         name="godot",
         binaries=("godot", "godot4"),
         protocols=("cli",),
-        input_types=("mesh_static", "mesh_rigged", "raster_flat", "video_clip", "audio_clip"),
-        output_types=("engine_scene", "mesh_static", "mesh_rigged", "raster_flat"),
-        operations=("export_engine", "headless_import"),
+        input_types=("mesh_static", "mesh_rigged", "raster_flat", "video_clip", "audio_clip",
+                     "unity_scene", "unity_prefab", "godot_script", "engine_scene"),
+        output_types=("engine_scene", "mesh_static", "mesh_rigged", "raster_flat",
+                      "video_clip", "godot_script"),
+        operations=("export_engine", "headless_import", "build_export",
+                     "render_promo", "interactive_editor"),
         waypipe_gui=True,
+        headless=True,
+    ),
+    "assetripper": AppCapability(
+        name="assetripper",
+        binaries=("AssetRipper", "assetripper"),
+        protocols=("cli", "rest"),
+        input_types=("unity_scene", "unity_prefab", "unity_material",
+                     "unity_shader", "unity_script"),
+        output_types=("mesh_static", "raster_flat", "audio_clip",
+                      "unity_material", "unity_shader", "unity_script"),
+        operations=("extract", "audit_port"),
+        waypipe_gui=False,
         headless=True,
     ),
 }

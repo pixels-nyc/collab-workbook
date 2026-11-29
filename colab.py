@@ -1811,12 +1811,39 @@ def build_parser():
         md.set_defaults(func=lambda a: __import__("colab.media", fromlist=["main"]).main(
             [r for r in (a.media_args or []) if r != "--"] or ["--help"]))
 
+    if _os.path.isfile(_os.path.join(_os.path.dirname(__file__), "hf_graph.py")):
+        gr = sub.add_parser("graph", help="Live HF model-type graph (sync|route|gtk).",
+                            add_help=False)
+        gr.add_argument("graph_args", nargs=argparse.REMAINDER)
+        gr.set_defaults(func=lambda a: __import__("colab.hf_graph", fromlist=["main"]).main(
+            [r for r in (a.graph_args or []) if r != "--"] or ["--help"]))
+
     if _os.path.isfile(_os.path.join(_os.path.dirname(__file__), "scaffold.py")):
         sc = sub.add_parser("scaffold", help="Cross-app schema matrix & workflow scaffolding engine.",
                             add_help=False)
         sc.add_argument("scaffold_args", nargs=argparse.REMAINDER)
         sc.set_defaults(func=lambda a: __import__("colab.scaffold", fromlist=["main"]).main(
             [r for r in (a.scaffold_args or []) if r != "--"] or ["--help"]))
+
+    try:
+        from compute import queue_ctl as _qq
+        qq = sub.add_parser("queue", help="Compute queue control.",
+                            add_help=False)
+        qq.add_argument("queue_args", nargs=argparse.REMAINDER)
+        qq.set_defaults(func=lambda a: __import__("compute.queue_ctl", fromlist=["main"]).main(
+            [r for r in (a.queue_args or []) if r != "--"] or ["--help"]))
+    except ImportError:
+        pass
+
+    try:
+        from compute import catalog_db as _cc
+        cc = sub.add_parser("catalog", help="Compute catalog database.",
+                            add_help=False)
+        cc.add_argument("catalog_args", nargs=argparse.REMAINDER)
+        cc.set_defaults(func=lambda a: __import__("compute.catalog_db", fromlist=["main"]).main(
+            [r for r in (a.catalog_args or []) if r != "--"] or ["--help"]))
+    except ImportError:
+        pass
 
     im = sub.add_parser("import", help="Import an HF model into the registry with safety markers.")
     im.add_argument("repo", help="Hub repo id or URL")
@@ -1926,7 +1953,7 @@ def main(argv=None):
     # wrapper's opaque *_args usage: argparse would otherwise intercept
     # -h on the parent first. Only exact trailing -h/--help is rerouted.
     if len(raw) >= 2 and raw[-2] in ("comfy", "red", "suite", "launch", "flow",
-                                            "backend", "media", "scaffold") \
+                                            "backend", "media", "graph", "scaffold") \
             and raw[-1] in ("-h", "--help"):
         _mods = {"comfy": ("colab.comfy", "comfy"),
                  "red": ("colab.red", "red"),
@@ -1934,6 +1961,7 @@ def main(argv=None):
                  "flow": ("colab.flow", "flow"),
                  "backend": ("colab.backends", "backends"),
                  "media": ("colab.media", "media"),
+                 "graph": ("colab.hf_graph", "hf_graph"),
                  "scaffold": ("colab.scaffold", "scaffold"),
                  "launch": ("colab.launch", "launch")}
         dotted, plain = _mods[raw[-2]]

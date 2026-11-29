@@ -154,6 +154,94 @@ def run_blender(job, st, prev_artifact, out_file, env):
     return out_file, {"editable_source": out_file if out_file.endswith(".blend") else ""}
 
 
+@register_adapter("godot")
+def run_godot(job, st, prev_artifact, out_file, env):
+    """First-class Godot runner: import, export, promo capture, live editor."""
+    exe = shutil.which("godot") or shutil.which("godot4")
+    if not exe:
+        raise RuntimeError("`godot` binary not found on PATH")
+    op = st.get("op", "headless_import")
+    project_dir = st.get("project_dir") or st.get("project") or os.getcwd()
+
+    if op == "headless_import":
+        subprocess.run([exe, "--headless", "--path", project_dir, "--import"],
+                       check=True)
+        with open(out_file, "w") as f:
+            f.write(project_dir)
+        return out_file, {"editable_source": project_dir}
+
+    if op == "build_export":
+        preset = st.get("preset", "Linux")
+        subprocess.run([exe, "--headless", "--path", project_dir,
+                        "--export-release", preset, out_file], check=True)
+        return out_file, {"editable_source": project_dir}
+
+    if op == "render_promo":
+        try:
+            from colab.port_audit import generate_godot_promo_scene
+        except ImportError:
+            from cli.src.colab.port_audit import generate_godot_promo_scene
+        fps = int(st.get("fps", 60))
+        duration = float(st.get("duration_s", 6.0))
+        scene_dir = st.get("scene_dir") or os.path.join(
+            os.path.dirname(os.path.abspath(out_file)), "promo_stage")
+        gen = generate_godot_promo_scene(prev_artifact, scene_dir,
+                                         duration, fps)
+        movie = out_file if out_file.endswith(".avi") else out_file + ".avi"
+        frames = int(duration * fps)
+        subprocess.run([exe, "--path", scene_dir, "--write-movie", movie,
+                        "--fixed-fps", str(fps), "--quit-after", str(frames)],
+                       check=True)
+        final = movie
+        if out_file.endswith(".mp4") or st.get("to_mp4", True):
+            mp4 = out_file if out_file.endswith(".mp4") else os.path.splitext(movie)[0] + ".mp4"
+            ffmpeg = shutil.which("ffmpeg")
+            if ffmpeg:
+                subprocess.run([ffmpeg, "-y", "-i", movie, mp4], check=True)
+                final = mp4
+        return final, {"editable_source": gen["tscn"]}
+
+    if op == "interactive_editor":
+        _launch_gui_and_wait([exe, "--path", project_dir, "--editor"],
+                             project_dir, st.get("waypipe_host"))
+        with open(out_file, "w") as f:
+            f.write(project_dir)
+        return out_file, {"editable_source": project_dir}
+
+    raise RuntimeError(f"godot runner does not support op '{op}'")
+
+
+@register_adapter("assetripper")
+def run_assetripper(job, st, prev_artifact, out_file, env):
+    """AssetRipper bridge: extract Unity builds + audit for Godot porting."""
+    exe = shutil.which("AssetRipper") or shutil.which("assetripper")
+    if not exe:
+        raise RuntimeError("`AssetRipper` binary not found on PATH")
+    try:
+        from colab.port_audit import audit_unity_export
+    except ImportError:
+        from cli.src.colab.port_audit import audit_unity_export
+    op = st.get("op", "audit_port")
+
+    if op == "extract":
+        src = st.get("input") or prev_artifact
+        if not src:
+            raise RuntimeError("assetripper extract needs input Unity build/data dir")
+        os.makedirs(out_file, exist_ok=True)
+        subprocess.run([exe, src, "-o", out_file], check=True)
+        audit = audit_unity_export(out_file,
+                                   os.path.join(out_file, "port_audit.json"))
+        return out_file, {"editable_source": audit.get("root", out_file)}
+
+    if op == "audit_port":
+        src = st.get("input") or prev_artifact or os.getcwd()
+        audit_path = out_file if out_file.endswith(".json") else out_file + ".json"
+        audit_unity_export(src, audit_path)
+        return audit_path, {"editable_source": src}
+
+    raise RuntimeError(f"assetripper runner does not support op '{op}'")
+
+
 @register_adapter("artcraft")
 def run_artcraft(job, st, prev_artifact, out_file, env):
     """First-class ArtCraft Studio bridge: live 3D/2D staging + export capture."""
@@ -198,7 +286,8 @@ def validate_workflow(flow_spec):
     stages = flow_spec.get("stages") or []
     prev_types = None
     if flow_spec.get("input"):
-        prev_types = {classify_file(flow_spec["input"])[0]}
+        first = classify_file(flow_spec["input"])[0]
+        prev_types = {first} if first != "unknown" else None
     for i, st in enumerate(stages):
         runner = st.get("runner")
         if runner in ("media", "export"):
@@ -217,6 +306,19 @@ def validate_workflow(flow_spec):
             )
         prev_types = set(cap.output_types)
     return {"valid": not errors, "errors": errors, "stage_count": len(stages)}
+
+
+def route_hf_task(pipeline_tag):
+    """Resolve GPU tier, runtime, apps, and batch vs. on-demand fast lane from hf_model_graph.json."""
+    from colab.hf_graph import resolve_task_route
+    route = resolve_task_route(pipeline_tag)
+    try:
+        from compute.queue_ctl import resolve_fast_lane
+        mode = "llm" if route["runtime"] == "vllm" else "inpaint"
+        route["warm_service"] = resolve_fast_lane(mode) if route["exec_mode"] == "on-demand" else None
+    except Exception:
+        route["warm_service"] = None
+    return route
 
 
 def scaffold_workflow(goal, input_path="", engine="godot", waypipe_host=None):
@@ -269,6 +371,34 @@ def scaffold_workflow(goal, input_path="", engine="godot", waypipe_host=None):
                 {"id": "stage", "runner": "media", "bucket": "video"},
             ],
         }
+    if goal == "unity-to-godot":
+        return {
+            "name": f"{engine}-unity-to-godot",
+            "input": input_path,
+            "stages": [
+                {"id": "audit", "runner": "assetripper", "op": "audit_port",
+                 "input": input_path, "out": "port_audit.json"},
+                {"id": "normalize", "runner": "blender", "op": "decimate_glb",
+                 "script": "unity_fbx_to_godot_glb.py", "out": "ported.glb"},
+                {"id": "import", "runner": "godot", "op": "headless_import",
+                 "project_dir": input_path or os.getcwd(), "out": "import.ok"},
+                {"id": "promo", "runner": "godot", "op": "render_promo",
+                 "out": "promo.mp4", "gate": "approve"},
+                {"id": "stage", "runner": "media", "bucket": "3d"},
+            ],
+        }
+    if goal == "godot-promo-reel":
+        return {
+            "name": f"{engine}-godot-promo-reel",
+            "input": input_path,
+            "stages": [
+                {"id": "promo", "runner": "godot", "op": "render_promo",
+                 "out": "promo.mp4"},
+                {"id": "audio_norm", "runner": "ffmpeg", "op": "loudnorm",
+                 "out": "promo_norm.mp4"},
+                {"id": "stage", "runner": "media", "bucket": "video"},
+            ],
+        }
     if goal == "prop-3d-godot":
         return {
             "name": f"{engine}-prop-3d",
@@ -284,7 +414,7 @@ def scaffold_workflow(goal, input_path="", engine="godot", waypipe_host=None):
                 {"id": "export", "runner": "export", "dest": f"~/pixos/exports/{engine}/props"},
             ],
         }
-    sys.exit(f"error: unknown scaffold goal '{goal}' (use inpaint-roundtrip|rig-and-animate|artcraft-to-video|prop-3d-godot)")
+    sys.exit(f"error: unknown scaffold goal '{goal}' (use inpaint-roundtrip|rig-and-animate|artcraft-to-video|prop-3d-godot|unity-to-godot|godot-promo-reel)")
 
 
 def main(argv=None):
@@ -297,7 +427,7 @@ def main(argv=None):
     val = sub.add_parser("validate", help="Type-check a flow.json against APP_MATRIX (0 CU).")
     val.add_argument("flow_file")
     ini = sub.add_parser("init", help="Scaffold a typed multi-app flow.json.")
-    ini.add_argument("goal", choices=["inpaint-roundtrip", "rig-and-animate", "artcraft-to-video", "prop-3d-godot"])
+    ini.add_argument("goal", choices=["inpaint-roundtrip", "rig-and-animate", "artcraft-to-video", "prop-3d-godot", "unity-to-godot", "godot-promo-reel"])
     ini.add_argument("--input", default="")
     ini.add_argument("--engine", default="godot")
     ini.add_argument("--waypipe-host", default=None)
