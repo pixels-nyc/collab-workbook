@@ -34,6 +34,13 @@ def test_host_blocks_idempotent_per_account(isolated):
     assert text.count("Host colab-coder") == 1
     assert text.count("Host colab-work-coder") == 1
     assert "--config" in text  # account proxy carries config flag
+    assert text.count("User root") == 2  # ssh must auth as root, not local user
+    env = C._account_env("work")
+    assert f"XDG_DATA_HOME={env['XDG_DATA_HOME']} " in text, \
+        "host block keyring path must match _account_env byte-for-byte"
+    for line in ("ControlMaster auto", "ControlPath ~/.ssh/cm-%C",
+                 "ControlPersist 10m"):
+        assert line in text, f"multiplexing line missing: {line}"
     C.remove_host_block("coder")
     text = C._read_conf()
     assert "colab-coder\n" not in text
@@ -83,8 +90,8 @@ def test_ensure_include_once_and_prepends(isolated):
     C.ensure_include()
     C.ensure_include()
     cfg = Path(C.SSH_CONFIG).read_text()
-    assert cfg.count("Include config.d/*.conf") == 1
-    assert cfg.startswith("Include config.d/*.conf")
+    assert cfg.count("Include ~/.ssh/config.d/*.conf") == 1
+    assert cfg.startswith("Include ~/.ssh/config.d/*.conf")
     assert "Host foo" in cfg
 
 
@@ -1146,7 +1153,36 @@ def test_exec_detach_flags_and_cmd(monkeypatch):
     monkeypatch.setattr(C, "_run", fake_run)
     C.cmd_exec(a)
     joined = " ".join(seen["cmd"])
-    assert "python3" in seen["cmd"] and "-c" in seen["cmd"]
+    remote = seen["cmd"][-1]
+    assert "python3 -c" in remote
     assert "close_fds=True" in joined and "start_new_session=True" in joined
     assert "/tmp/llm_server.out" in joined and "/tmp/llm_server.pid" in joined
     assert "ALIVE:" in joined and seen["kw"].get("timeout") == 45
+    # multiplexes over ControlMaster: ssh <host>, never a second colab ssh
+    assert seen["cmd"][0] == "ssh" and "colab-coder-test" in seen["cmd"]
+    assert not any("proxy-mode" in str(x) for x in seen["cmd"])
+    assert "colab" not in seen["cmd"][0]
+
+
+def test_exec_normal_routes_over_ssh_multiplex(monkeypatch):
+    a = C.build_parser().parse_args(
+        ["exec", "coder-test", "--", "nvidia-smi", "-L"])
+    seen = {}
+    monkeypatch.setattr(C, "_colab", lambda: None)
+    monkeypatch.setattr(C, "_resolve_account", lambda args: None)
+    monkeypatch.setattr(C, "_account_env", lambda acct: {})
+    monkeypatch.setattr(C, "_read_conf", lambda: "Host colab-coder-test\n")
+    monkeypatch.setattr(C, "write_host_block",
+                        lambda n, acct: (_ for _ in ()).throw(
+                            AssertionError("block already present")))
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        seen["kw"] = kw
+        return type("R", (), {"returncode": 0})()
+    monkeypatch.setattr(C, "_run", fake_run)
+    assert C.cmd_exec(a) == 0
+    assert seen["cmd"][:2] == ["ssh", "-o"]
+    assert "colab-coder-test" in seen["cmd"]
+    assert "nvidia-smi" in seen["cmd"][-1]
+    assert not any("proxy-mode" in str(x) for x in seen["cmd"])

@@ -38,6 +38,13 @@ def main(argv: Optional[list[str]] = None, *, router: Optional[ServiceRouter] = 
     r.add_argument("--driver", default="auto", help="force driver (auto|kiri|docker|free_api|colab)")
     r.add_argument("--json", action="store_true", help="print JSON output")
 
+    tr = sub.add_parser("trial", help="Run a containerized creative package trial (Docker/Kiri) and write SHA-256 receipt.")
+    tr.add_argument("package_dir", help="path to apps/<pkg> directory containing manifest.json")
+    tr.add_argument("--in", dest="in_dir", required=True, help="input directory mounted at /in:ro")
+    tr.add_argument("--out", dest="out_dir", required=True, help="output directory mounted at /out:rw")
+    tr.add_argument("--engine", default="auto", help="container engine (auto|kiri|docker)")
+    tr.add_argument("--json", action="store_true", help="print JSON receipt summary")
+
     args = parser.parse_args(argv)
     rt = router or build_router()
 
@@ -68,6 +75,24 @@ def main(argv: Optional[list[str]] = None, *, router: Optional[ServiceRouter] = 
             else:
                 print(f"ERROR: {exc}", file=sys.stderr)
             return 1
+
+    if args.cmd == "trial":
+        from compute.island_telemetry import IslandPublisher
+        from compute.package_testbed import run_package_trial
+        res = run_package_trial(
+            Path(args.package_dir),
+            input_dir=Path(args.in_dir),
+            output_dir=Path(args.out_dir),
+            engine=args.engine,
+            publisher=IslandPublisher(),
+        )
+        payload = {
+            "ok": res.ok, "package": res.package, "engine": res.engine,
+            "elapsed_s": res.elapsed_s, "receipt": str(res.receipt_path),
+            "files": res.files,
+        }
+        print(json.dumps(payload, indent=2) if args.json else f"{res.package} ({res.engine}): {'OK' if res.ok else 'FAIL'} -> {res.receipt_path}")
+        return 0 if res.ok else 1
     return 2
 
 

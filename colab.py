@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+import shlex as _shlex
 import shutil
 import signal
 import subprocess
@@ -364,11 +365,23 @@ def _ssh_host(name, account=None):
 def _host_block(host, proxy_cmd):
     return (f"Host {host}\n"
             f"    HostName colab\n"
+            f"    User root\n"
             f"    ProxyCommand {proxy_cmd}\n"
+            f"    ControlMaster auto\n"
+            f"    ControlPath ~/.ssh/cm-%C\n"
+            f"    ControlPersist 10m\n"
             f"    StrictHostKeyChecking no\n"
             f"    UserKnownHostsFile /dev/null\n"
             f"    ServerAliveInterval 15\n"
             f"    ServerAliveCountMax 3\n")
+
+
+def _ssh_exec_cmd(host, remote_cmd):
+    """Run a remote command over the multiplexed ControlMaster ssh host."""
+    return [
+        "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30",
+        host, remote_cmd,
+    ]
 
 
 def _read_conf():
@@ -383,8 +396,11 @@ def _host_block_proxy(name, account=None):
     """Canonical ProxyCommand shared by writer and tunnel-alias resolution."""
     colab = _colab()
     cfg_flag = f" --config {_sessions_path(account)}" if _account_slug(account) else ""
+    # MUST match _account_env()'s XDG_DATA_HOME byte-for-byte (raw account
+    # name, not slug): that is where keyring_pass.cfg is actually hydrated.
+    acct_dir = (account or "default")
     keyring_env = ("env PYTHON_KEYRING_BACKEND=keyrings.alt.file.PlaintextKeyring "
-                   f"XDG_DATA_HOME={PIX_COLAB_DIR}/{_account_slug(account) or 'default'}/data ")
+                   f"XDG_DATA_HOME={PIX_COLAB_DIR}/{acct_dir}/data ")
     return f"{keyring_env}{colab}{cfg_flag} ssh -s {name} --proxy-mode"
 
 
@@ -416,6 +432,12 @@ def write_host_block(name, account=None):
 
 def remove_host_block(name, account=None):
     host = _ssh_host(name, account)
+    # Close any ControlMaster socket first so no stale multiplex rides on.
+    try:
+        subprocess.run(["ssh", "-O", "exit", host], capture_output=True,
+                       timeout=5, check=False)
+    except Exception:
+        pass
     text = _read_conf()
     blocks = [b for b in re.split(r"(?=^Host )", text, flags=re.M)
               if b.strip()]
@@ -425,7 +447,7 @@ def remove_host_block(name, account=None):
 
 
 def ensure_include():
-    line = "Include config.d/*.conf"
+    line = "Include ~/.ssh/config.d/*.conf"
     try:
         with open(SSH_CONFIG) as f:
             content = f.read()
@@ -434,7 +456,7 @@ def ensure_include():
         with open(SSH_CONFIG, "w") as f:
             f.write(line + "\n")
         return
-    if not re.search(r"(?m)^\s*Include\s+config\.d/\*\.conf", content):
+    if not re.search(r"(?m)^\s*Include\s+(~\/\.ssh\/)?config\.d\/\*\.conf", content):
         with open(SSH_CONFIG, "w") as f:
             f.write(line + "\n" + content)
 
@@ -830,10 +852,17 @@ def cmd_fetch(args):
 
 
 def cmd_exec(args):
-    """Run a command on a live Colab session via its SSH path (1s peeks)."""
+    """Run a command on a live Colab session over the ControlMaster ssh host.
+
+    Multiplexes over the single `colab ssh --proxy-mode` WebSocket so exec,
+    --detach, polls, fetch, and tunnel never trip Colab's HTTP 429 limit.
+    """
     _colab()
     acct = _resolve_account(args)
     env = _account_env(acct)
+    host = _ssh_host(args.name, acct)
+    if host not in _read_conf():
+        write_host_block(args.name, acct)
     remote_cmd = list(args.cmd or [])
     if remote_cmd[:1] == ["--"]:
         remote_cmd = remote_cmd[1:]
@@ -857,11 +886,12 @@ def cmd_exec(args):
             "print(f'ALIVE:{p.pid}') if rc is None "
             "else (print(f'DEAD:{rc}'), sys.exit(1))"
         )
-        _run(_colab_cmd(["ssh", "-s", args.name, "--", "python3", "-c", py],
-                        acct), timeout=45, env=env)
+        _run(_ssh_exec_cmd(host, f"python3 -c {_shlex.quote(py)}"),
+             timeout=45, env=env)
         return
-    r = _run(_colab_cmd(["ssh", "-s", args.name, "--"] + remote_cmd,
-                        acct), env=env, capture=False, check=False)
+    quoted = " ".join(_shlex.quote(a) for a in remote_cmd)
+    r = _run(_ssh_exec_cmd(host, quoted),
+             env=env, capture=False, check=False)
     return getattr(r, "returncode", 0)
 
 
@@ -1600,8 +1630,11 @@ def cmd_history(args):
 
 
 def _live_vllm_model(port, fallback):
+    # 127.0.0.1 (never localhost: avoids IPv6 ::1 vs ssh -L 127.0.0.1
+    # mismatch) + no-proxy opener (local proxy env vars must not stall env).
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with urllib.request.urlopen(f"http://localhost:{port}/v1/models", timeout=2) as r:
+        with opener.open(f"http://127.0.0.1:{port}/v1/models", timeout=2) as r:
             data = json.loads(r.read().decode()).get("data") or []
             if data and data[0].get("id"):
                 return data[0]["id"]
@@ -1613,7 +1646,7 @@ def _live_vllm_model(port, fallback):
 def cmd_env(args):
     port = getattr(args, "port", 8000)
     model = _live_vllm_model(port, getattr(args, "model", "Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8"))
-    base_url = f"http://localhost:{port}/v1"
+    base_url = f"http://127.0.0.1:{port}/v1"
 
     oc_block = {
         "npm": "@ai-sdk/openai-compatible",
@@ -2048,7 +2081,6 @@ def build_parser():
     return p
 
 
-import shlex as _shlex
 import socket as _socket
 
 LOCAL_ONLY_CMDS = frozenset({"tui", "tui-ctl", "env", "open", "matrix", "model",
