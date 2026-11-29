@@ -35,7 +35,8 @@ def sha256_file(path, chunk=65536):
 
 
 def sidecar_paths(asset_path):
-    return [asset_path + ".meta.json", asset_path + ".provenance.json"]
+    return [asset_path + ".pixos.json", asset_path + ".meta.json",
+            asset_path + ".provenance.json"]
 
 
 def load_index(root=MEDIA_ROOT):

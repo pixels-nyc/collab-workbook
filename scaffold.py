@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""Centralized cross-application workflow scaffolding & adapter dispatch engine.
+
+Validates stage data-type compatibility against schema.APP_MATRIX and dispatches
+PhotoCraft, Blender, ArtCraft, and custom app runners with unbroken .pixos.json
+lineage and local/Waypipe interactive handoffs. Stdlib only.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+try:
+    from colab.schema import (
+        APP_MATRIX,
+        classify_file,
+        evolve_envelope,
+        matrix_report,
+        read_envelope,
+    )
+except ImportError:
+    from cli.src.colab.schema import (
+        APP_MATRIX,
+        classify_file,
+        evolve_envelope,
+        matrix_report,
+        read_envelope,
+    )
+
+WAYPIPE_LAUNCHER = os.environ.get(
+    "PIXOS_WAYPIPE_LAUNCH",
+    os.path.expanduser("~/pixos/runtime/waypipe/waypipe-launch.sh"),
+)
+BRIDGES_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "bridges")
+
+ADAPTERS = {}
+
+
+def register_adapter(name):
+    def _wrap(fn):
+        ADAPTERS[name] = fn
+        return fn
+    return _wrap
+
+
+def _launch_gui_and_wait(cmd, watch_path, waypipe_host=None, timeout_s=3600):
+    """Open native app (local or via waypipe-launch.sh) and wait for file save."""
+    before_mtime = os.path.getmtime(watch_path) if os.path.isfile(watch_path) else 0.0
+    if waypipe_host:
+        if os.path.isfile(WAYPIPE_LAUNCHER) and os.access(WAYPIPE_LAUNCHER, os.X_OK):
+            full_cmd = [WAYPIPE_LAUNCHER, waypipe_host] + cmd
+        elif shutil.which("waypipe"):
+            full_cmd = ["waypipe", "ssh", waypipe_host] + cmd
+        else:
+            raise FileNotFoundError(f"no waypipe launcher for host {waypipe_host}")
+    else:
+        full_cmd = cmd
+    proc = subprocess.Popen(full_cmd)
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        if os.path.isfile(watch_path) and os.path.getmtime(watch_path) > before_mtime:
+            return watch_path
+        if proc.poll() is not None:
+            return watch_path
+        time.sleep(1.0)
+    raise TimeoutError(f"timed out waiting for save on {watch_path}")
+
+
+@register_adapter("photocraft")
+def run_photocraft(job, st, prev_artifact, out_file, env):
+    """First-class PhotoCraft runner: mask extract, layer composite, grade, live edit."""
+    op = st.get("op", "grade")
+    cli = shutil.which("photocraft-cli")
+    gui = shutil.which("photocraft")
+
+    if op == "interactive_mask":
+        if not gui:
+            raise RuntimeError("`photocraft` binary not found on PATH")
+        src = prev_artifact or st["input"]
+        _launch_gui_and_wait([gui, "--control", src], src, st.get("waypipe_host"))
+        shutil.copy2(src, out_file)
+        return out_file, {"editable_source": out_file}
+
+    if not cli:
+        raise RuntimeError("`photocraft-cli` binary not found on PATH")
+
+    if op == "extract_mask":
+        # Export flattened base PNG + named mask layer PNG for ComfyUI inpainting
+        mask_layer = st.get("mask_layer", "inpaint_mask")
+        mask_out = out_file + ".mask.png"
+        subprocess.run([
+            cli, "run", prev_artifact,
+            "--cmd", "layer.exportMask",
+            "--params", json.dumps({"layer": mask_layer, "out": mask_out}),
+            "--out", out_file,
+        ], check=True)
+        return out_file, {"editable_source": prev_artifact, "mask_path": mask_out}
+
+    if op == "composite_layer":
+        # Insert AI-generated inpaint pass back into the original layered .psd/.pcraft
+        master = st.get("master") or (env.app_binding.editable_source if env else "")
+        if not master or not os.path.isfile(master):
+            raise RuntimeError("composite_layer requires editable_source (.psd/.pcraft)")
+        layer_name = st.get("layer_name", f"ai_{st['id']}")
+        subprocess.run([
+            cli, "run", master,
+            "--cmd", "layer.place",
+            "--params", json.dumps({"path": prev_artifact, "name": layer_name}),
+            "--out", out_file,
+        ], check=True)
+        return out_file, {"editable_source": out_file}
+
+    # Generic headless command list (e.g. curves, smartSharpen, LUT, export)
+    cmd = [cli, "run", prev_artifact]
+    for step in st.get("commands") or []:
+        cmd += ["--cmd", step["cmd"]]
+        if step.get("params") is not None:
+            cmd += ["--params", json.dumps(step["params"])]
+    cmd += ["--out", out_file]
+    subprocess.run(cmd, check=True)
+    return out_file, {}
+
+
+@register_adapter("blender")
+def run_blender(job, st, prev_artifact, out_file, env):
+    """First-class Blender runner: decimate, auto-rig, retarget, control passes, live rig."""
+    blender = shutil.which("blender")
+    if not blender:
+        raise RuntimeError("local `blender` binary not found on PATH")
+    op = st.get("op", "decimate_glb")
+
+    if op == "interactive_rig":
+        _launch_gui_and_wait([blender, prev_artifact], prev_artifact, st.get("waypipe_host"))
+        shutil.copy2(prev_artifact, out_file)
+        return out_file, {"editable_source": out_file}
+
+    script_map = {
+        "decimate_glb":          "prep_godot_glb.py",
+        "auto_rig":              "auto_rig_biped.py",
+        "retarget_anim":         "retarget_anim.py",
+        "render_control_passes": "render_control_passes.py",
+    }
+    script = st.get("script") or script_map.get(op, "prep_godot_glb.py")
+    if not os.path.isabs(script):
+        script = os.path.join(BRIDGES_DIR, script)
+    extra = [f"--{k}={v}" for k, v in (st.get("args") or {}).items()]
+    subprocess.run(
+        [blender, "--background", "--python", script, "--", prev_artifact, out_file] + extra,
+        check=True,
+    )
+    return out_file, {"editable_source": out_file if out_file.endswith(".blend") else ""}
+
+
+@register_adapter("artcraft")
+def run_artcraft(job, st, prev_artifact, out_file, env):
+    """First-class ArtCraft Studio bridge: live 3D/2D staging + export capture."""
+    op = st.get("op", "import_render")
+    if op == "interactive_stage":
+        exe = shutil.which("artcraft")
+        if not exe:
+            raise RuntimeError("`artcraft` binary not found on PATH")
+        src = prev_artifact or st["input"]
+        _launch_gui_and_wait([exe, src], src, st.get("waypipe_host"))
+        shutil.copy2(src, out_file)
+        return out_file, {"editable_source": out_file}
+    src = st.get("render_path") or prev_artifact
+    shutil.copy2(src, out_file)
+    return out_file, {"editable_source": st.get("project_path", "")}
+
+
+def dispatch_stage(job, st, prev_artifact, out_file):
+    """Execute any registered app adapter and evolve its .pixos.json sidecar."""
+    runner = st.get("runner")
+    if runner not in ADAPTERS:
+        raise RuntimeError(f"no scaffold adapter registered for runner '{runner}'")
+    prev_env = read_envelope(prev_artifact) if prev_artifact else None
+    result_path, binding_updates = ADAPTERS[runner](job, st, prev_artifact, out_file, prev_env)
+    evolve_envelope(
+        prev_artifact,
+        result_path,
+        app=runner,
+        operation=st.get("op", ""),
+        job_id=job.get("job_id", ""),
+        stage_id=st.get("id", ""),
+        instruction=job.get("prompt", ""),
+        mask_path=(binding_updates or {}).get("mask_path", ""),
+        editable_source=(binding_updates or {}).get("editable_source", ""),
+    )
+    return result_path
+
+
+def validate_workflow(flow_spec):
+    """Compile-time check of runners, operations, and data-type edges (0 CU)."""
+    errors = []
+    stages = flow_spec.get("stages") or []
+    prev_types = None
+    if flow_spec.get("input"):
+        prev_types = {classify_file(flow_spec["input"])[0]}
+    for i, st in enumerate(stages):
+        runner = st.get("runner")
+        if runner in ("media", "export"):
+            continue
+        cap = APP_MATRIX.get(runner)
+        if not cap:
+            errors.append(f"stage[{i}] '{st.get('id')}': unknown runner '{runner}'")
+            continue
+        op = st.get("op")
+        if op and op not in cap.operations:
+            errors.append(f"stage[{i}] '{st.get('id')}': runner '{runner}' does not support op '{op}'")
+        if prev_types and not (prev_types & set(cap.input_types)):
+            errors.append(
+                f"stage[{i}] '{st.get('id')}': type mismatch — upstream {sorted(prev_types)} "
+                f"not in {runner}.input_types {list(cap.input_types)}"
+            )
+        prev_types = set(cap.output_types)
+    return {"valid": not errors, "errors": errors, "stage_count": len(stages)}
+
+
+def scaffold_workflow(goal, input_path="", engine="godot", waypipe_host=None):
+    """Generate a type-checked cross-app workflow template for common creative loops."""
+    if goal == "inpaint-roundtrip":
+        return {
+            "name": "photocraft-inpaint-roundtrip",
+            "input": input_path,
+            "stages": [
+                {"id": "mask_edit", "runner": "photocraft", "op": "interactive_mask",
+                 "waypipe_host": waypipe_host, "out": "masked.psd"},
+                {"id": "extract", "runner": "photocraft", "op": "extract_mask",
+                 "mask_layer": "inpaint_mask", "out": "base.png"},
+                {"id": "inpaint", "runner": "comfy", "op": "inpaint",
+                 "workflow": "flux_asset.json", "out": "inpainted.png", "gate": "approve"},
+                {"id": "composite", "runner": "photocraft", "op": "composite_layer",
+                 "layer_name": "ai_inpaint", "out": "final.psd"},
+                {"id": "stage", "runner": "media", "bucket": "approved"},
+            ],
+        }
+    if goal == "rig-and-animate":
+        return {
+            "name": f"{engine}-rig-and-animate",
+            "input": input_path,
+            "stages": [
+                {"id": "mesh_3d", "runner": "comfy", "op": "img23d",
+                 "workflow": "prop_3d_glb.json", "out": "raw_char.glb"},
+                {"id": "auto_rig", "runner": "blender", "op": "auto_rig",
+                 "args": {"skeleton": "rigify_biped"}, "out": "rigged.blend", "gate": "approve"},
+                {"id": "weight_fix", "runner": "blender", "op": "interactive_rig",
+                 "waypipe_host": waypipe_host, "out": "rigged_clean.blend"},
+                {"id": "retarget", "runner": "blender", "op": "retarget_anim",
+                 "args": {"export-glb": "1"}, "out": "animated.glb"},
+                {"id": "stage", "runner": "media", "bucket": "3d"},
+                {"id": "export", "runner": "export", "dest": f"~/pixos/exports/{engine}/characters"},
+            ],
+        }
+    if goal == "artcraft-to-video":
+        return {
+            "name": "artcraft-staged-cutscene",
+            "input": input_path,
+            "stages": [
+                {"id": "stage_scene", "runner": "artcraft", "op": "interactive_stage",
+                 "waypipe_host": waypipe_host, "out": "staged_frame.png"},
+                {"id": "render_ai", "runner": "comfy", "op": "controlnet",
+                 "workflow": "2d_concept.json", "out": "hero_frame.png", "gate": "approve"},
+                {"id": "animate", "runner": "comfy", "op": "img2vid",
+                 "workflow": "cutscene_i2v.json", "out": "cutscene.mp4"},
+                {"id": "audio_norm", "runner": "ffmpeg", "op": "loudnorm", "out": "cutscene_norm.mp4"},
+                {"id": "stage", "runner": "media", "bucket": "video"},
+            ],
+        }
+    if goal == "prop-3d-godot":
+        return {
+            "name": f"{engine}-prop-3d",
+            "input": input_path,
+            "stages": [
+                {"id": "concept", "runner": "comfy", "op": "generate",
+                 "workflow": "2d_concept.json", "out": "concept.png", "gate": "approve"},
+                {"id": "mesh_3d", "runner": "comfy", "op": "img23d",
+                 "workflow": "prop_3d_glb.json", "out": "raw_prop.glb"},
+                {"id": "prep_engine", "runner": "blender", "op": "decimate_glb",
+                 "script": "prep_godot_glb.py", "out": "prop.glb"},
+                {"id": "stage", "runner": "media", "bucket": "3d"},
+                {"id": "export", "runner": "export", "dest": f"~/pixos/exports/{engine}/props"},
+            ],
+        }
+    sys.exit(f"error: unknown scaffold goal '{goal}' (use inpaint-roundtrip|rig-and-animate|artcraft-to-video|prop-3d-godot)")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="pixos colab scaffold",
+                                description="Cross-app schema matrix & workflow scaffolding engine.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("matrix", help="Show app capability & local availability matrix.")
+    ins = sub.add_parser("inspect", help="Read or synthesize .pixos.json envelope for any file.")
+    ins.add_argument("path")
+    val = sub.add_parser("validate", help="Type-check a flow.json against APP_MATRIX (0 CU).")
+    val.add_argument("flow_file")
+    ini = sub.add_parser("init", help="Scaffold a typed multi-app flow.json.")
+    ini.add_argument("goal", choices=["inpaint-roundtrip", "rig-and-animate", "artcraft-to-video", "prop-3d-godot"])
+    ini.add_argument("--input", default="")
+    ini.add_argument("--engine", default="godot")
+    ini.add_argument("--waypipe-host", default=None)
+    ini.add_argument("--out", required=True)
+    a = p.parse_args(argv)
+    if a.cmd == "matrix":
+        print(json.dumps({"apps": matrix_report()}, indent=2))
+    elif a.cmd == "inspect":
+        print(json.dumps(read_envelope(a.path).to_dict(), indent=2))
+    elif a.cmd == "validate":
+        with open(a.flow_file) as f:
+            res = validate_workflow(json.load(f))
+        print(json.dumps(res, indent=2))
+        if not res["valid"]:
+            sys.exit(2)
+    elif a.cmd == "init":
+        spec = scaffold_workflow(a.goal, a.input, a.engine, a.waypipe_host)
+        with open(a.out, "w") as f:
+            json.dump(spec, f, indent=2)
+            f.write("\n")
+        print(json.dumps({"written": a.out, "validation": validate_workflow(spec)}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

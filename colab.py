@@ -1540,10 +1540,105 @@ def build_parser():
     sub = p.add_subparsers(dest="colab_cmd", required=False)
 
     tu = sub.add_parser("tui", help="Interactive multi-account GPU dashboard.")
+    tu.add_argument("--pane", default="runtimes",
+                    choices=["runtimes", "history", "flows"],
+                    help="initial pane focus (default: runtimes)")
+    tu.add_argument("--prefill", default=None,
+                    help="prefill the input bar with this text/URL")
+    tu.add_argument("--focus-job", default=None, metavar="ID",
+                    help="pre-select this flow job in the flows pane")
+    tu.add_argument("--watch-job", default=None, metavar="ID",
+                    help="auto-exit once this job's stages all settle")
+    tu.add_argument("--snapshot", action="store_true",
+                    help="print headless 3-pane JSON snapshot and exit")
     _add_account_arg(tu)
     tu.set_defaults(func=lambda a: __import__(
         "colab.colab_tui", fromlist=["run_tui"]).run_tui(
-        sys.modules[__name__], _resolve_account(a)))
+        sys.modules[__name__], _resolve_account(a), hub=getattr(a, "hub", None),
+        initial_pane=a.pane, prefill=a.prefill,
+        focus_job=a.focus_job, watch_job=a.watch_job,
+        snapshot=a.snapshot))
+
+    tc = sub.add_parser("tui-ctl", help="Control a running colab TUI over IPC.")
+    tc.add_argument("cmd", choices=["focus", "feedback", "inject",
+                                    "switch-account", "refresh", "snapshot"],
+                    help="control command")
+    tc.add_argument("value", nargs="?", default=None,
+                    help="pane name / message / text / account")
+    tc.add_argument("--kind", default="dim", choices=["dim", "ok", "warn"],
+                    help="feedback severity (feedback only)")
+    tc.set_defaults(func=lambda a: print(__import__("json").dumps(__import__(
+        "colab.colab_tui", fromlist=["tui_ctl_send"]).tui_ctl_send(
+        {"cmd": ("switch_account" if a.cmd == "switch-account" else a.cmd),
+         **({"pane": a.value} if a.cmd == "focus" else {}),
+         **({"msg": a.value or "", "kind": a.kind} if a.cmd == "feedback" else {}),
+         **({"text": a.value or ""} if a.cmd == "inject" else {}),
+         **({"account": a.value} if a.cmd == "switch-account" else {})}),
+        indent=2)))
+
+    def _agentic_func(name):
+        def _run(a):
+            import argparse as _ap2
+            mod = __import__("colab.agentic", fromlist=["main"])
+            fn = getattr(mod, name)
+            # Collect only the agentic flags; drop parser/bridge attrs.
+            kw = {k: v for k, v in vars(a).items()
+                  if k not in ("func", "colab_cmd", "account", "hub")}
+            return fn(_ap2.Namespace(**kw))
+        return _run
+
+    cr = sub.add_parser("create", help="Create an asset from a URL via agentic pipeline.")
+    cr.add_argument("url", help="source URL (model, image, video)")
+    cr.add_argument("-i", "--instruction", default=None, help="build instruction")
+    cr.add_argument("--instruction-file", default=None, help="instruction file path")
+    cr.add_argument("--negative", default=None, help="negative prompt")
+    cr.add_argument("--style", default=None, help="style preset")
+    cr.add_argument("--engine", default="godot",
+                    choices=["godot", "unity", "unreal", "go-narrative", "raw"],
+                    help="target engine (default: godot)")
+    cr.add_argument("--asset-type", default="prop-3d",
+                    choices=["concept-2d", "texture", "prop-3d", "cutscene", "character"],
+                    help="asset type (default: prop-3d)")
+    cr.add_argument("--poly-budget", type=int, default=None, metavar="INT",
+                    help="polygon budget")
+    cr.add_argument("--seamless", action="store_true", help="seamless tiling")
+    cr.add_argument("--backend", default="auto", help="backend (default: auto)")
+    cr.add_argument("--gpu", default=None, help="GPU override")
+    cr.add_argument("--port", type=int, default=8188, help="serve port (default: 8188)")
+    cr.add_argument("--seed", type=int, default=42, help="seed (default: 42)")
+    cr.add_argument("--name", default=None, help="asset name")
+    cr.add_argument("--set", action="append", default=None, dest="set_",
+                    help="repeatable NodeClass.field=value")
+    cr.add_argument("--push-peer", action="store_true", help="push to peer")
+    cr.add_argument("--on-gate", default="exit", choices=["exit", "auto"],
+                    help="gate behavior (default: exit)")
+    cr.add_argument("--max-cu", type=float, default=None, metavar="FLOAT",
+                    help="max CU spend")
+    cr.add_argument("--auto-down", action="store_true", help="auto stop runtime")
+    cr.add_argument("--hydrate", action="store_true", help="hydrate outputs")
+    cr.add_argument("--notebook", action="store_true", help="write notebook")
+    cr.add_argument("--plan", action="store_true", help="plan only")
+    cr.add_argument("--enqueue-only", action="store_true", help="enqueue only")
+    cr.add_argument("--fictional-only", action="store_true", help="fictional-only")
+    cr.add_argument("--json", action="store_true", help="JSON output")
+    cr.add_argument("--ndjson", action="store_true", help="NDJSON output")
+    _add_account_arg(cr)
+    cr.set_defaults(func=_agentic_func("cmd_create"))
+
+    iu = sub.add_parser("inspect-url", help="Deep-inspect a URL (agentic).")
+    iu.add_argument("url", help="URL to inspect")
+    iu.add_argument("--json", action="store_true", help="JSON output")
+    iu.set_defaults(func=_agentic_func("inspect_url_deep"))
+
+    sc = sub.add_parser("schema", help="Export the agentic tool schema.")
+    sc.add_argument("--format", default="json", choices=["json", "openai"],
+                    help="schema format (default: json)")
+    sc.set_defaults(func=_agentic_func("export_tool_schema"))
+
+    bd = sub.add_parser("bundle", help="Bundle a job's outputs to a directory.")
+    bd.add_argument("job_id", help="job id")
+    bd.add_argument("--out", required=True, help="output directory")
+    bd.set_defaults(func=_agentic_func("bundle_job"))
 
     u = sub.add_parser("up", help="Allocate a named Colab session.")
     u.add_argument("name", help="session name")
@@ -1716,6 +1811,13 @@ def build_parser():
         md.set_defaults(func=lambda a: __import__("colab.media", fromlist=["main"]).main(
             [r for r in (a.media_args or []) if r != "--"] or ["--help"]))
 
+    if _os.path.isfile(_os.path.join(_os.path.dirname(__file__), "scaffold.py")):
+        sc = sub.add_parser("scaffold", help="Cross-app schema matrix & workflow scaffolding engine.",
+                            add_help=False)
+        sc.add_argument("scaffold_args", nargs=argparse.REMAINDER)
+        sc.set_defaults(func=lambda a: __import__("colab.scaffold", fromlist=["main"]).main(
+            [r for r in (a.scaffold_args or []) if r != "--"] or ["--help"]))
+
     im = sub.add_parser("import", help="Import an HF model into the registry with safety markers.")
     im.add_argument("repo", help="Hub repo id or URL")
     im.add_argument("--mark", action="append", default=None,
@@ -1745,7 +1847,9 @@ def build_parser():
 import shlex as _shlex
 import socket as _socket
 
-LOCAL_ONLY_CMDS = frozenset({"tui", "env", "open", "matrix", "model", "catalog", "import"})
+LOCAL_ONLY_CMDS = frozenset({"tui", "tui-ctl", "env", "open", "matrix", "model",
+                             "catalog", "import", "create", "inspect-url",
+                             "schema", "bundle"})
 TTY_CMDS = frozenset({"mux", "coder", "creative", "auth", "launch", "serve"})
 
 
@@ -1822,7 +1926,7 @@ def main(argv=None):
     # wrapper's opaque *_args usage: argparse would otherwise intercept
     # -h on the parent first. Only exact trailing -h/--help is rerouted.
     if len(raw) >= 2 and raw[-2] in ("comfy", "red", "suite", "launch", "flow",
-                                            "backend", "media") \
+                                            "backend", "media", "scaffold") \
             and raw[-1] in ("-h", "--help"):
         _mods = {"comfy": ("colab.comfy", "comfy"),
                  "red": ("colab.red", "red"),
@@ -1830,6 +1934,7 @@ def main(argv=None):
                  "flow": ("colab.flow", "flow"),
                  "backend": ("colab.backends", "backends"),
                  "media": ("colab.media", "media"),
+                 "scaffold": ("colab.scaffold", "scaffold"),
                  "launch": ("colab.launch", "launch")}
         dotted, plain = _mods[raw[-2]]
         try:

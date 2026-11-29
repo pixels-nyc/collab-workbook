@@ -121,6 +121,18 @@ def _run_stage(job, st, prev_artifact, port=8188, fictional_only=False):
             out_file = out_file + ".d"
         return out_file
 
+    # Delegate first-class creative app runners (photocraft, artcraft, blender ops, etc.)
+    try:
+        from colab.scaffold import ADAPTERS, dispatch_stage
+    except ImportError:
+        try:
+            from cli.src.colab.scaffold import ADAPTERS, dispatch_stage
+        except ImportError:
+            ADAPTERS = {}
+            dispatch_stage = None
+    if dispatch_stage is not None and runner in ADAPTERS and (runner != "blender" or st.get("op")):
+        return dispatch_stage(job, st, prev_artifact, out_file)
+
     if runner == "blender":
         if not shutil.which("blender"):
             raise RuntimeError("local `blender` binary not found on PATH")
@@ -207,6 +219,18 @@ def run_job(job_id, from_stage=None, port=8188, fictional_only=False,
                 st["sha256"] = _sha256(art) if os.path.isfile(art) else ""
             st["duration_s"] = round(time.time() - t0, 2)
             st["error"] = ""
+            # Ensure every stage output carries a chained .pixos.json envelope
+            if os.path.isfile(art) and not os.path.isfile(art + ".pixos.json"):
+                try:
+                    from colab.schema import evolve_envelope
+                except ImportError:
+                    from cli.src.colab.schema import evolve_envelope
+                evolve_envelope(
+                    prev, art, app=st.get("runner", ""), operation=st.get("op", ""),
+                    job_id=job_id, stage_id=st["id"], instruction=job.get("prompt", ""),
+                    loras=job.get("loras"), seed=job.get("seed"),
+                    fictional_only=fictional_only,
+                )
             st["status"] = "waiting_approval" if st.get("gate") == "approve" else "done"
             prev = art
         except Exception as e:
