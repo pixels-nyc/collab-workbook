@@ -58,3 +58,43 @@ def test_push_skips_scp_when_remote_grep_hits():
         res = M.push_bundle("/tmp/a.png", "host", "~/pixos/media/inbox")
     assert res == {"pushed": False, "reason": "already present"}
     assert not any(c[0] == "scp" for c in calls)
+
+
+def test_push_greps_remote_index_and_appends(tmp_path):
+    import hashlib
+    src = tmp_path / "b.png"
+    src.write_bytes(b"BBB")
+    digest = hashlib.sha256(b"BBB").hexdigest()
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        m = mock.Mock()
+        if cmd[0] == "ssh" and "grep -Fq" in cmd[2]:
+            assert "$HOME/pixos/media/index.jsonl" in cmd[2], cmd
+            assert digest in cmd[2], cmd
+            m.returncode = 1
+            m.stdout = ""
+        else:
+            m.returncode = 0
+            m.stdout = ""
+        return m
+
+    with mock.patch.object(M.subprocess, "run", side_effect=fake_run):
+        res = M.push_bundle(str(src), "peer1", remote_bucket="video")
+    assert res == {"pushed": True, "files": [str(src)]}
+    assert calls[0][0] == "ssh" and calls[1][0] == "ssh"
+    assert calls[2][0] == "scp" and calls[2][-1] == "peer1:~/pixos/media/video/"
+    assert calls[3][0] == "ssh" and "printf" in calls[3][2]
+    assert digest in calls[3][2] and "push_bundle" in calls[3][2]
+
+    def fake_run_hit(cmd, **kw):
+        calls.append(cmd)
+        m = mock.Mock()
+        m.returncode = 0
+        m.stdout = ""
+        return m
+
+    with mock.patch.object(M.subprocess, "run", side_effect=fake_run_hit):
+        res2 = M.push_bundle(str(src), "peer1")
+    assert res2 == {"pushed": False, "reason": "already present"}

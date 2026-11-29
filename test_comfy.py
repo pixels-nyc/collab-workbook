@@ -394,3 +394,61 @@ def test_new_workflows_have_ksampler_lora():
         wf = json.loads((d / fn).read_text())
         kinds = [v.get("class_type") for v in wf.values()]
         assert "KSampler" in kinds and "LoraLoader" in kinds
+
+
+def test_replay_empty_resources_requires_attestation(tmp_path):
+    import colab.red as R
+    with mock.patch.object(R, "parse_civitai_image_id", return_value="1"), \
+         mock.patch.object(R, "fetch_civitai_image_recipe",
+                           return_value={"prompt": "p", "resources": []}), \
+         mock.patch.object(C, "comfy_run") as mrun:
+        with pytest.raises(SystemExit):
+            C.comfy_replay("https://civitai.com/images/1", str(tmp_path),
+                           fictional_only=False)
+        assert mrun.call_count == 0
+
+
+def test_run_checkpoint_override_caught_by_red_gate(tmp_path):
+    wf = {"1": {"class_type": "CheckpointLoaderSimple",
+                "inputs": {"ckpt_name": "safe.safetensors"}},
+          "2": {"class_type": "KSampler", "inputs": {"seed": 1}}}
+    fp = tmp_path / "wf.json"
+    fp.write_text(json.dumps(wf))
+    with mock.patch.object(C, "_post") as mpost, \
+         mock.patch.object(C, "_get") as mget:
+        mpost.return_value = (200, json.dumps({"prompt_id": "pid1"}).encode())
+        mget.side_effect = [
+            (200, json.dumps({"pid1": {"outputs": {}}}).encode()),
+            (200, b"PNGDATA")]
+        with pytest.raises(SystemExit):
+            C.comfy_run(str(fp), str(tmp_path / "o"), checkpoint="red{nsfw}.safetensors",
+                        fictional_only=False)
+
+
+def test_apply_node_overrides_class_and_id():
+    wf = {"7": {"class_type": "KSampler", "inputs": {"cfg": 1.0}},
+          "9": {"class_type": "CLIPTextEncode", "inputs": {"text": "a"}}}
+    C.apply_node_overrides(wf, {"KSampler.cfg": "6.5"})
+    assert wf["7"]["inputs"]["cfg"] == 6.5
+    C.apply_node_overrides(wf, ["9.text=hello"])
+    assert wf["9"]["inputs"]["text"] == "hello"
+
+
+def test_inspect_inline_fallback_no_magic(monkeypatch):
+    import sys as _sys
+    monkeypatch.setitem(_sys.modules, "magic.pixel_preview", None)
+    monkeypatch.setitem(_sys.modules, "colab.magic.pixel_preview", None)
+    real_import = __import__
+
+    def fake_import(name, *a, **k):
+        if name in ("magic.pixel_preview", "colab.magic.pixel_preview"):
+            raise ImportError("no magic")
+        return real_import(name, *a, **k)
+
+    monkeypatch.setattr("builtins.__import__", fake_import)
+    monkeypatch.setattr(C.shutil, "which", lambda x: "/usr/bin/xdg-open" if x == "xdg-open" else None)
+    called = []
+    monkeypatch.setattr(C.subprocess, "Popen",
+                        lambda *a, **k: called.append(a) or mock.Mock())
+    cmd = C.comfy_inspect("a.png", inline=True)
+    assert cmd and called

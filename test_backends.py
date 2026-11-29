@@ -75,3 +75,47 @@ def test_runpod_stop_mutation_no_key_leak(monkeypatch, capsys):
 
 def test_local_stop_noop():
     assert b.backend_stop("local", "anything") is False
+
+
+def test_ssh_forward_skips_when_port_open(monkeypatch):
+    import unittest.mock as _m
+    monkeypatch.setattr(b, "_port_open", lambda *a, **k: True)
+    monkeypatch.setattr(b.subprocess, "Popen",
+                        _m.Mock(side_effect=AssertionError("spawned")))
+    assert b._ssh_forward("host", 8188, 8188) is None
+
+
+def test_ssh_target_port_parsing(monkeypatch):
+    seen = {}
+
+    class FakeProc:
+        pass
+
+    def fake_popen(cmd, **k):
+        seen["cmd"] = cmd
+        return FakeProc()
+    monkeypatch.setattr(b.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(b, "_port_open", lambda *a, **k: False)
+    b.backend_forward("ssh:user@host:2222", "comfyui", 8188, 8188)
+    assert "-p" in seen["cmd"] and "2222" in seen["cmd"]
+    assert seen["cmd"][-1] == "user@host"
+
+
+def test_auto_backend_local_when_open(monkeypatch):
+    monkeypatch.setattr(b, "_port_open", lambda *a, **k: True)
+    assert b.backend_forward("auto", "comfyui", 8188) == "http://localhost:8188"
+
+
+def test_split_ssh_target_parsing():
+    assert b._split_ssh_target("user@host:2222") == ("user@host", "2222")
+    assert b._split_ssh_target("user@host") == ("user@host", None)
+    assert b._split_ssh_target("host:22") == ("host", "22")
+
+
+def test_auto_backend_falls_back_to_colab(monkeypatch):
+    import unittest.mock as _m
+    monkeypatch.setattr(b, "_port_open", lambda *a, **k: False)
+    monkeypatch.setattr(b, "_load_colab",
+                        lambda: _m.Mock(_ssh_host=lambda *a: "colab-host"))
+    monkeypatch.setattr(b, "_ssh_forward", lambda *a, **k: None)
+    assert b.backend_forward("auto", "comfyui", 8188) == "http://localhost:8188"

@@ -146,6 +146,31 @@ def _sha256_file(path, chunk=65536):
     return h.hexdigest()
 
 
+def apply_node_overrides(graph, overrides):
+    """Patch nodes by ClassName.field or node-id.field (e.g. KSampler.cfg=6.5)."""
+    if not overrides:
+        return
+    if isinstance(overrides, dict):
+        items = list(overrides.items())
+    else:
+        items = []
+        for o in overrides:
+            k, _, v = str(o).partition("=")
+            items.append((k.strip(), v.strip()))
+    for key, val in items:
+        if "." not in key:
+            continue
+        target, field = key.split(".", 1)
+        try:
+            num = float(val)
+            value = int(num) if num.is_integer() else num
+        except (ValueError, TypeError):
+            value = val
+        for nid, node in (graph or {}).items():
+            if node.get("class_type") == target or str(nid) == target:
+                node.setdefault("inputs", {})[field] = value
+
+
 def apply_checkpoint(graph, ckpt_name):
     """Patch CheckpointLoaderSimple.ckpt_name + UNETLoader.unet_name in place."""
     if not ckpt_name:
@@ -241,7 +266,7 @@ def comfy_run(workflow_path, out_dir=".", prompt=None, seed=None,
               steps=None, image=None, port=COMFY_PORT, timeout=600, loras=None,
               batch=1, seeds=None, controlnet=None, cn_strength=0.75,
               preview=False, negative=None, checkpoint=None,
-              fictional_only=False, force_red=False):
+              fictional_only=False, force_red=False, node_overrides=None):
     """Queue an API-format workflow, poll history, download outputs."""
     if seeds:
         seed_list = [int(s) for s in seeds] if isinstance(seeds, (list, tuple)) else [int(seeds)]
@@ -254,13 +279,18 @@ def comfy_run(workflow_path, out_dir=".", prompt=None, seed=None,
     multi = len(seed_list) > 1
     all_outputs = []
     first_wf_name = os.path.basename(workflow_path)
+    with open(workflow_path) as f:
+        _gate_wf = json.load(f)
+    apply_checkpoint(_gate_wf, checkpoint)
+    apply_node_overrides(_gate_wf, node_overrides)
     _gate_markers, _gate_red = enforce_comfy_red_gate(
-        workflow_path, json.load(open(workflow_path)), loras,
+        workflow_path, _gate_wf, loras,
         fictional_only, force_red)
     for s in seed_list:
         with open(workflow_path) as f:
             wf = json.load(f)
         apply_checkpoint(wf, checkpoint)
+        apply_node_overrides(wf, node_overrides)
         _stack_loras(wf, loras)
         cn_name = None
         if controlnet:
@@ -359,7 +389,10 @@ def comfy_replay(civitai_image_url, out_dir=".", workflow=None,
     if not image_id:
         sys.exit(f"error: invalid Civitai image URL: {civitai_image_url!r}")
     recipe = fetch_civitai_image_recipe(image_id)
-    for res in recipe.get("resources", []) or []:
+    resources = recipe.get("resources", []) or []
+    if not resources and not fictional_only:
+        sys.exit("error: pass --fictional-only to attest all usage is strictly imaginary/fictional.")
+    for res in resources:
         enforce_fictional_policy(res, fictional_only=fictional_only)
     ckpt = None
     lora_specs = []
@@ -376,7 +409,8 @@ def comfy_replay(civitai_image_url, out_dir=".", workflow=None,
                      prompt=recipe.get("prompt"), seed=recipe.get("seed"),
                      steps=recipe.get("steps"), port=port, loras=lora_specs,
                      preview=preview, negative=recipe.get("negative"),
-                     checkpoint=ckpt, fictional_only=True, force_red=True)
+                     checkpoint=ckpt, fictional_only=fictional_only,
+                     force_red=True)
 
 
 WAYPIPE_LAUNCHER = os.environ.get(
@@ -413,9 +447,16 @@ def comfy_inspect(path, waypipe_host=None, inline=False):
     if inline:
         ext = os.path.splitext(str(path))[1].lower()
         if ext in (".png", ".jpg", ".jpeg", ".webp"):
-            from magic.pixel_preview import render_preview
-            render_preview(str(path), 80, 24)
-            return ["pixel_preview", str(path)]
+            try:
+                from magic.pixel_preview import render_preview
+            except ImportError:
+                try:
+                    from colab.magic.pixel_preview import render_preview
+                except ImportError:
+                    render_preview = None
+            if render_preview is not None:
+                render_preview(str(path), 80, 24)
+                return ["pixel_preview", str(path)]
     if waypipe_host:
         if os.path.isfile(WAYPIPE_LAUNCHER) and os.access(WAYPIPE_LAUNCHER, os.X_OK):
             cmd = [WAYPIPE_LAUNCHER, waypipe_host] + _pick_viewer(path)
@@ -530,6 +571,8 @@ def build_parser():
     r.add_argument("--preview", action="store_true")
     r.add_argument("--negative", default=None)
     r.add_argument("--checkpoint", default=None)
+    r.add_argument("--set", action="append", default=None, dest="set_overrides",
+                   help="repeatable node override ClassOrId.field=value")
     r.add_argument("--fictional-only", action="store_true")
     r.add_argument("--red", action="store_true",
                    help="force red gate (dest force_red)")
@@ -586,7 +629,8 @@ def main(argv=None):
                                    negative=a.negative,
                                    checkpoint=a.checkpoint,
                                    fictional_only=a.fictional_only,
-                                   force_red=a.red), indent=2))
+                                   force_red=a.red,
+                                   node_overrides=a.set_overrides), indent=2))
     elif a.cmd == "replay":
         print(json.dumps(comfy_replay(a.image_url, a.out_dir, a.workflow,
                                       a.port, a.fictional_only,

@@ -59,3 +59,50 @@ def test_from_stage_resets_downstream(tmp_path, monkeypatch):
     assert calls[0] == "concept"
     F.run_job(job["job_id"], from_stage="godot")
     assert calls[-1] == "godot"
+
+
+def test_media_runner_stages_and_pushes(tmp_path, monkeypatch):
+    import colab.media as M
+    monkeypatch.setattr(F, "JOBS_DIR", str(tmp_path / "jobs"))
+    src = tmp_path / "art.png"
+    src.write_bytes(b"ART")
+    fp = tmp_path / "flow.json"
+    fp.write_text(json.dumps({"name": "m", "stages": [
+        {"id": "stage_media", "runner": "media", "bucket": "approved",
+         "push_peer": "peer9", "out": "m.out"},
+    ]}))
+    import colab.flow as F2
+    monkeypatch.setattr(M, "push_bundle",
+                        lambda p, peer_host=None, remote_bucket="inbox", **k: {"pushed": True})
+    monkeypatch.setattr(M, "stage_asset",
+                        lambda path, bucket="inbox", meta=None, **k:
+                        {"path": str(tmp_path / "fake.png"), "bucket": bucket,
+                         "meta": meta, "sha256": "x", "deduped": False})
+    job = F2.enqueue_job(str(fp), "p", name="m")
+    monkeypatch.setattr(M, "push_bundle",
+                        lambda p, peer_host=None, remote_bucket="inbox", **k: {"pushed": True})
+    job = F2.run_job(job["job_id"])
+    assert job["stages"][0]["status"] == "done"
+    assert job["stages"][0]["artifact"] == str(tmp_path / "fake.png")
+
+
+def test_on_gate_auto_runs_past_gate(tmp_path, monkeypatch):
+    monkeypatch.setattr(F, "JOBS_DIR", str(tmp_path / "jobs"))
+    (tmp_path / "fake.png").write_bytes(b"PNG")
+    monkeypatch.setattr(F, "_run_stage", lambda job, st, prev, **k: str(tmp_path / "fake.png"))
+    job = F.enqueue_job(_flow(tmp_path), "p", name="t")
+    job = F.run_job(job["job_id"], on_gate="auto")
+    assert all(s["status"] == "done" for s in job["stages"])
+
+
+def test_verify_detects_mismatch(tmp_path, monkeypatch):
+    monkeypatch.setattr(F, "JOBS_DIR", str(tmp_path / "jobs"))
+    (tmp_path / "fake.png").write_bytes(b"PNG")
+    monkeypatch.setattr(F, "_run_stage", lambda job, st, prev, **k: str(tmp_path / "fake.png"))
+    job = F.enqueue_job(_flow(tmp_path), "p", name="t")
+    job = F.run_job(job["job_id"], on_gate="auto")
+    rep = F.verify_job(job["job_id"])
+    assert rep["ok"] is True and rep["checked"] >= 1
+    (tmp_path / "fake.png").write_bytes(b"CHANGED")
+    rep2 = F.verify_job(job["job_id"])
+    assert rep2["ok"] is False and rep2["failures"]

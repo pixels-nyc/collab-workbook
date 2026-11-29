@@ -107,6 +107,7 @@ def _run_stage(job, st, prev_artifact, port=8188, fictional_only=False):
             image=prev_artifact or None, port=port, loras=job.get("loras") or None,
             negative=st.get("negative"), checkpoint=st.get("checkpoint"),
             fictional_only=fictional_only, force_red=st.get("force_red", False),
+            node_overrides=st.get("set") or None,
         ) or {}
         files = res.get("outputs", []) if isinstance(res, dict) else []
         if not files:
@@ -139,6 +140,18 @@ def _run_stage(job, st, prev_artifact, port=8188, fictional_only=False):
         subprocess.run(["ffmpeg", "-y", "-i", prev_artifact] + ff_args + [out_file], check=True)
         return out_file
 
+    if runner == "media":
+        from colab.media import push_bundle, stage_asset
+        entry = stage_asset(prev_artifact, bucket=st.get("bucket", "inbox"),
+                            meta={"job_id": job["job_id"], "stage": st["id"],
+                                  "prompt": job.get("prompt", "")})
+        out_file = entry["path"]
+        peer = st.get("push_peer")
+        if peer:
+            push_bundle(out_file, peer_host=peer,
+                        remote_bucket=st.get("remote_bucket", "inbox"))
+        return out_file
+
     if runner == "export":
         dest_dir = os.path.expanduser(st["dest"])
         os.makedirs(dest_dir, exist_ok=True)
@@ -151,7 +164,19 @@ def _run_stage(job, st, prev_artifact, port=8188, fictional_only=False):
     raise RuntimeError(f"unknown runner: {runner}")
 
 
-def run_job(job_id, from_stage=None, port=8188, fictional_only=False):
+def _emit(etype, payload=None, ndjson=False):
+    try:
+        from colab.agentic import emit_event
+    except ImportError:
+        try:
+            from cli.src.colab.agentic import emit_event
+        except ImportError:
+            return
+    emit_event(etype, payload, ndjson=ndjson)
+
+
+def run_job(job_id, from_stage=None, port=8188, fictional_only=False,
+            on_gate="exit", ndjson=False):
     """Execute pending stages for one job; pauses cleanly at any `gate: approve` stage."""
     job = load_job(job_id)
     resetting = False
@@ -165,9 +190,14 @@ def run_job(job_id, from_stage=None, port=8188, fictional_only=False):
             prev = st["artifact"]
             continue
         if st["status"] == "waiting_approval":
+            if on_gate == "auto":
+                st["status"] = "done"
+                prev = st.get("artifact") or prev
+                continue
             print(f"Job '{job_id}' paused at gate '{st['id']}'. Review {st['artifact']} then run: pixos colab flow approve {job_id}")
             return job
         t0 = time.time()
+        _emit("stage.start", {"job_id": job_id, "stage": st["id"]}, ndjson=ndjson)
         try:
             art = _run_stage(job, st, prev, port=port, fictional_only=fictional_only)
             st["artifact"] = art
@@ -183,12 +213,43 @@ def run_job(job_id, from_stage=None, port=8188, fictional_only=False):
             st["status"] = "error"
             st["error"] = str(e)
             save_job(job)
+            _emit("stage.error", {"job_id": job_id, "stage": st["id"],
+                                 "error": str(e)}, ndjson=ndjson)
             raise
         save_job(job)
+        _emit("stage.done", {"job_id": job_id, "stage": st["id"],
+                             "artifact": art, "sha256": st.get("sha256", "")},
+              ndjson=ndjson)
         if st["status"] == "waiting_approval":
+            if on_gate == "auto":
+                st["status"] = "done"
+                save_job(job)
+                continue
             print(f"Gate reached at '{st['id']}' -> {art}\nApprove with: pixos colab flow approve {job_id}")
             return job
     return job
+
+
+def verify_job(job_id):
+    """Re-hash every completed stage artifact; return {ok, checked, failures}."""
+    job = load_job(job_id)
+    checked, failures = 0, []
+    for st in job.get("stages", []):
+        art = st.get("artifact")
+        if st.get("status") not in ("done", "waiting_approval") or not art:
+            continue
+        if os.path.isdir(art):
+            continue
+        if not os.path.isfile(art):
+            failures.append({"stage": st["id"], "reason": "missing"})
+            continue
+        checked += 1
+        actual = _sha256(art)
+        if st.get("sha256") and actual != st["sha256"]:
+            failures.append({"stage": st["id"], "reason": "sha256 mismatch",
+                             "expected": st["sha256"], "actual": actual})
+    return {"job_id": job_id, "ok": not failures, "checked": checked,
+            "failures": failures}
 
 
 def list_jobs():
@@ -224,6 +285,11 @@ def main(argv=None):
     rn.add_argument("--from", dest="from_stage", default=None, help="replay from stage id")
     rn.add_argument("--port", type=int, default=8188)
     rn.add_argument("--fictional-only", action="store_true")
+    rn.add_argument("--on-gate", default="exit", choices=["exit", "auto"])
+    rn.add_argument("--ndjson", action="store_true")
+
+    vf = sub.add_parser("verify", help="Verify SHA256 hashes of all completed stage artifacts.")
+    vf.add_argument("job_id")
 
     ap = sub.add_parser("approve", help="Approve a paused human-in-the-loop gate stage.")
     ap.add_argument("job_id")
@@ -242,7 +308,10 @@ def main(argv=None):
         targets = [j["job_id"] for j in list_jobs()] if args.all else [args.job_id]
         for jid in targets:
             if jid:
-                run_job(jid, from_stage=args.from_stage, port=args.port, fictional_only=args.fictional_only)
+                run_job(jid, from_stage=args.from_stage, port=args.port, fictional_only=args.fictional_only,
+                        on_gate=args.on_gate, ndjson=args.ndjson)
+    elif args.flow_cmd == "verify":
+        print(json.dumps(verify_job(args.job_id), indent=2))
     elif args.flow_cmd == "status":
         jobs = list_jobs()
         if args.json:
