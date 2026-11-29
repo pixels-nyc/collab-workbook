@@ -94,6 +94,8 @@ def _run_stage(job, st, prev_artifact, port=8188, fictional_only=False):
     out_file = os.path.join(jdir, st.get("out", f"{st['id']}.out"))
 
     if runner == "comfy":
+        from colab.backends import backend_forward
+        backend_forward(job.get("backend", "colab"), "comfyui", port, port)
         from colab.comfy import comfy_run
         wf_path = st["workflow"]
         if not os.path.isabs(wf_path):

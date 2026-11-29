@@ -243,6 +243,7 @@ def test_batch_three_queues_and_sidecars(tmp_path):
 def test_inspect_remote_cmd_construction():
     with mock.patch.object(C.shutil, "which",
                            side_effect=lambda x: f"/bin/{x}"), \
+         mock.patch.object(C.os.path, "isfile", return_value=False), \
          mock.patch.object(C.subprocess, "Popen") as pop:
         cmd = C.comfy_inspect("a.png", waypipe_host="colab-vm")
     assert cmd == ["waypipe", "ssh", "colab-vm", "imv", "a.png"]
@@ -250,9 +251,41 @@ def test_inspect_remote_cmd_construction():
 
 
 def test_inspect_remote_requires_waypipe():
-    with mock.patch.object(C.shutil, "which", return_value=None):
+    with mock.patch.object(C.shutil, "which", return_value=None), \
+         mock.patch.object(C.os.path, "isfile", return_value=False):
         with pytest.raises(FileNotFoundError):
             C.comfy_inspect("a.png", waypipe_host="colab-vm")
+
+
+def test_inspect_remote_via_launcher(monkeypatch):
+    monkeypatch.setattr(C, "WAYPIPE_LAUNCHER", "/tmp/fake-launch.sh")
+    with mock.patch.object(C.os.path, "isfile", return_value=True), \
+         mock.patch.object(C.os, "access", return_value=True), \
+         mock.patch.object(C.shutil, "which",
+                           side_effect=lambda x: f"/bin/{x}"), \
+         mock.patch.object(C.subprocess, "Popen") as pop:
+        cmd = C.comfy_inspect("a.png", waypipe_host="colab-vm")
+    assert cmd[:2] == ["/tmp/fake-launch.sh", "colab-vm"]
+    assert pop.called
+
+
+def test_inspect_inline_png(monkeypatch):
+    import sys as _sys, types
+    mod = types.ModuleType("magic.pixel_preview")
+    mod.render_preview = mock.Mock()
+    _sys.modules["magic.pixel_preview"] = mod
+    try:
+        cmd = C.comfy_inspect("a.png", inline=True)
+    finally:
+        del _sys.modules["magic.pixel_preview"]
+    assert cmd == ["pixel_preview", "a.png"]
+    assert mod.render_preview.called
+
+
+def test_pick_viewer_glb_blender_which():
+    with mock.patch.object(C.shutil, "which",
+                           side_effect=lambda x: "/usr/bin/blender" if x == "blender" else None):
+        assert C._pick_viewer("m.glb") == ["blender", "m.glb"]
 
 
 def test_pick_viewer_glb():
@@ -288,6 +321,71 @@ def test_watch_skips_seen_downloads_new(tmp_path):
     meta = json.loads((tmp_path / (dest.name + ".meta.json")).read_text())
     assert meta["prompt_id"] == pid_new
     assert not (tmp_path / f"{pid_old[:8]}_old.png").exists()
+
+
+def test_apply_checkpoint_both_node_types():
+    wf = {"1": {"class_type": "CheckpointLoaderSimple",
+                "inputs": {"ckpt_name": "old.safetensors"}},
+          "2": {"class_type": "UNETLoader",
+                "inputs": {"unet_name": "old_unet.safetensors"}}}
+    C.apply_checkpoint(wf, "new.safetensors")
+    assert wf["1"]["inputs"]["ckpt_name"] == "new.safetensors"
+    assert wf["2"]["inputs"]["unet_name"] == "new.safetensors"
+
+
+def test_red_gate_blocks_chroma_without_attestation(tmp_path):
+    d = Path(__file__).parent / "comfy_workflows"
+    wf = json.loads((d / "chroma_uncensored.json").read_text())
+    with mock.patch.object(C.sys.stdin, "isatty", return_value=False):
+        with pytest.raises(SystemExit):
+            C.enforce_comfy_red_gate(str(d / "chroma_uncensored.json"), wf,
+                                     [], False, False)
+    markers, is_red = C.enforce_comfy_red_gate(
+        str(d / "chroma_uncensored.json"), wf, [], True, False)
+    assert is_red is True and "red{nsfw}" in markers
+
+
+def test_run_sidecar_new_keys(tmp_path):
+    wfp = tmp_path / "w.json"
+    wfp.write_text(json.dumps(_wf_two_enc()))
+    hist = {"abc": {"outputs": {"9": {"images": [
+        {"filename": "out.png", "subfolder": "", "type": "output"}]}}}}
+
+    def fake(req, timeout=10):
+        url = req.full_url
+        if url.endswith("/prompt"):
+            return FakeResp(json.dumps({"prompt_id": "abc"}).encode())
+        if "/history/" in url:
+            return FakeResp(json.dumps(hist).encode())
+        if "/view" in url:
+            return FakeResp(b"PNGDATA")
+        raise AssertionError(url)
+
+    with mock.patch.object(C.urllib.request, "urlopen", side_effect=fake):
+        with mock.patch.object(C.time, "sleep", lambda s: None):
+            C.comfy_run(str(wfp), str(tmp_path / "o"), fictional_only=True)
+    meta = json.loads((tmp_path / "o" / "out.png.meta.json").read_text())
+    assert "checkpoint" in meta and "safety_markers" in meta
+    assert "fictional_only_attested" in meta and "output_sha256" in meta
+    assert meta["fictional_only_attested"] is True
+    import hashlib as _h
+    assert meta["output_sha256"] == _h.sha256(b"PNGDATA").hexdigest()
+
+
+def test_replay_aborts_on_poi_before_queue(tmp_path):
+    import colab.red as R
+    recipe = {"prompt": "p", "negative": "n", "seed": 1, "steps": 5,
+              "resources": [{"filename": "evil.safetensors", "type": "LORA",
+                             "weight": 0.9, "poi": True, "nsfw": True}]}
+    queued = []
+    with mock.patch.object(R, "parse_civitai_image_id", return_value="123"), \
+         mock.patch.object(R, "fetch_civitai_image_recipe", return_value=recipe), \
+         mock.patch.object(C, "comfy_run",
+                           side_effect=lambda *a, **k: queued.append((a, k))):
+        with pytest.raises(SystemExit):
+            C.comfy_replay("https://civitai.com/images/123",
+                           str(tmp_path), fictional_only=True)
+    assert queued == []
 
 
 def test_new_workflows_have_ksampler_lora():

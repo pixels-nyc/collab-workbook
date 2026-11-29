@@ -438,7 +438,7 @@ def _load_sessions(account=None):
     if not shutil.which("colab"):
         return []
     out = _run(_colab_cmd(["sessions"], account), capture=True, check=False,
-               env=_account_env(account))
+               timeout=20, env=_account_env(account))
     if out.returncode != 0:
         return []
     skip = {"name", "session", "sessions", "no", "active", "id"}
@@ -717,6 +717,9 @@ def cmd_up(args):
             print("hint: if Drive approval fails with a 400 error, approve the URL "
                   "in an incognito window (Google authuser=0 issue on secondary accounts).")
     write_host_block(args.name, acct)
+    if getattr(args, "expose_tailscale", False):
+        print("note: --expose-tailscale recorded; run "
+              "`pixos colab serve ... --expose-tailscale` to expose a port.")
     mark_session_started(args.name, acct)
     start_watchdog(args.name, getattr(args, "idle_stop", None),
                    getattr(args, "ttl", None), acct)
@@ -768,6 +771,13 @@ def cmd_coder(args):
     _colab()
     name = "coder"
     acct = _resolve_account(args)
+    if getattr(args, "pool", False):
+        from colab.pool import pick_account
+        auto = pick_account(sys.modules[__name__],
+                            min_cu=getattr(args, "min_cu", 0.0) or 0.0)
+        if auto:
+            acct = None if auto == "default" else auto
+            print(f"pool: routing coder to '{auto}'.")
     env = _account_env(acct)
     gpu = (args.gpu or "A100").upper()
     preflight_vram(gpu, args.model, getattr(args, "yes", False))
@@ -813,6 +823,16 @@ def cmd_creative(args):
     env = _account_env(acct)
     up = argparse.Namespace(name="creative", gpu=args.gpu, high_mem=False,
                             mount_drive=True, account=acct)
+    if getattr(args, "pool", False) and not getattr(args, "account", None):
+        from colab.pool import route_parallel
+        route = route_parallel(sys.modules[__name__],
+                               min_cu=getattr(args, "min_cu", 0.0) or 0.0)
+        if route["creative"]:
+            acct = None if route["creative"] == "default" else route["creative"]
+            up = argparse.Namespace(name="creative", gpu=args.gpu,
+                                    high_mem=False, mount_drive=True,
+                                    account=acct)
+            print(f"pool: routing creative to '{route['creative']}'.")
     cmd_up(up)
     if args.comfyui:
         comfy_setup = (
@@ -981,9 +1001,16 @@ def _normalize_hf_repo(raw):
 
 
 def _hf_token():
-    """HF_TOKEN from env or pix keys.json huggingface provider (never printed)."""
+    """HF_TOKEN via ephemeral injector: env -> keyring -> bw -> keys.json (never printed)."""
     if os.environ.get("HF_TOKEN"):
         return os.environ["HF_TOKEN"]
+    try:
+        from colab.secrets import resolve_secret
+        v = resolve_secret("HF_TOKEN")
+        if v:
+            return v
+    except Exception:
+        pass
     try:
         with open(os.path.join(REAL_HOME, ".config", "pix", "keys.json")) as f:
             store = json.load(f)
@@ -1171,6 +1198,19 @@ def cmd_serve(args):
                     {"vm_s": t_vm, "install_s": max(0.0, t_total - t_vm), "total_s": t_total},
                     ok=ok, reused=reused)
     start_detached_tunnel(sess, port, port, account=acct)
+    if getattr(args, "expose_tailscale", False):
+        try:
+            from colab.tailscale_share import (
+                expose_port, register_session_token, token_preview,
+            )
+        except ImportError:
+            from tailscale_share import (
+                expose_port, register_session_token, token_preview,
+            )
+        info = expose_port(port, sess)
+        token = register_session_token(info["endpoint"])
+        print(f"Fleet endpoint: {info['endpoint']} "
+              f"(bearer {token_preview(token)})")
     start_watchdog(sess, getattr(args, "idle_stop", None),
                    getattr(args, "ttl", None), acct)
     tag = "Reused" if reused else "Booted"
@@ -1270,25 +1310,66 @@ def _all_known_accounts():
     return _discover_accounts(sys.modules[__name__])
 
 
+def cmd_pool(args):
+    """Show pooled account ranking + coder/creative parallel routing."""
+    from colab.pool import rank_accounts, route_parallel
+    mod = sys.modules[__name__]
+    min_cu = getattr(args, "min_cu", 0.0) or 0.0
+    rows = rank_accounts(mod, min_cu=min_cu)
+    route = route_parallel(mod, min_cu=min_cu)
+    if getattr(args, "json", False):
+        print(json.dumps({"min_cu": min_cu, "accounts": rows,
+                          "route": route}, indent=2))
+        return
+    print(f"{'ACCOUNT':<20} {'BALANCE':>9} {'SESS':>4} {'BURN/HR':>8}  ELIGIBLE")
+    for r in rows:
+        bal = f"{r['cu_balance']:.1f} CU" if r["cu_balance"] is not None else "n/a"
+        ok = "yes" if r["eligible"] else "NO (< floor)"
+        print(f"{r['account']:<20} {bal:>9} {r['active_sessions']:>4} "
+              f"{r['burn_cu_hr']:>7.1f}  {ok}")
+    shared = " (shared VM — single account)" if route.get("shared") else ""
+    print(f"\nroute: coder -> {route['coder']}, "
+          f"creative -> {route['creative']}{shared}")
+
+
 def cmd_quota(args):
     """Multi-account CU balance, active GPU burn, and remaining runway."""
-    accts = [args.account] if getattr(args, "account", None) else _all_known_accounts()
-    rows = []
-    for a in accts:
+    if getattr(args, "account", None):
+        accts = [args.account]
+    else:
+        accts = _all_known_accounts()
+    import threading
+    fresh = getattr(args, "fresh", False)
+
+    def _fetch(a, out, idx):
         a_arg = None if a == "default" else a
-        cu = get_account_cu_balance(a_arg, max_age=0 if getattr(args, "fresh", False) else 60)
-        sessions = _load_sessions(a_arg)
+        try:
+            cu = get_account_cu_balance(a_arg, max_age=0 if fresh else 60)
+        except Exception:
+            cu = None
+        try:
+            sessions = _load_sessions(a_arg)
+        except Exception:
+            sessions = []
         burn = round(sum(CU_PER_HR.get(g, 0) for _, g in sessions), 2)
-        runway_h = round(cu / burn, 1) if (cu is not None and burn > 0) else None
-        l4_h = round(cu / CU_PER_HR["L4"], 1) if cu is not None else None
-        a100_h = round(cu / CU_PER_HR["A100"], 1) if cu is not None else None
-        rows.append({
+        out[idx] = {
             "account": a, "cu_balance": cu,
             "active_sessions": len(sessions),
             "gpus": [g or "GPU" for _, g in sessions],
-            "burn_cu_hr": burn, "runway_hrs": runway_h,
-            "l4_hrs_left": l4_h, "a100_hrs_left": a100_h,
-        })
+            "burn_cu_hr": burn,
+            "runway_hrs": round(cu / burn, 1) if (cu is not None and burn > 0) else None,
+            "l4_hrs_left": round(cu / CU_PER_HR["L4"], 1) if cu is not None else None,
+            "a100_hrs_left": round(cu / CU_PER_HR["A100"], 1) if cu is not None else None,
+        }
+
+    out = [None] * len(accts)
+    threads = [threading.Thread(target=_fetch, args=(a, out, i), daemon=True)
+               for i, a in enumerate(accts)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=25)
+    rows = [r for r in out if r is not None]
     if getattr(args, "json", False):
         print(json.dumps({"accounts": rows}, indent=2))
         return
@@ -1474,6 +1555,8 @@ def build_parser():
                    help="auto-stop GPU after MIN idle minutes (<=2%% util)")
     u.add_argument("--ttl", type=int, default=None, metavar="MIN",
                    help="auto-stop GPU after MIN minutes total")
+    u.add_argument("--expose-tailscale", action="store_true",
+                   help="expose session port on the tailnet with bearer token auth")
     _add_account_arg(u)
     u.set_defaults(func=cmd_up)
 
@@ -1492,6 +1575,10 @@ def build_parser():
     c.add_argument("--port", type=int, default=8000, help="local port")
     c.add_argument("-y", "--yes", action="store_true",
                    help="skip VRAM/burn confirmations (scripts)")
+    c.add_argument("--pool", action="store_true",
+                   help="auto-route to the richest-CU account")
+    c.add_argument("--min-cu", type=float, default=20.0,
+                   help="CU floor for pool eligibility (default: 20)")
     _add_account_arg(c)
     c.set_defaults(func=cmd_coder)
 
@@ -1499,6 +1586,10 @@ def build_parser():
     cr.add_argument("--gpu", default="L4", choices=["L4", "A100"], help="GPU type (default: L4)")
     cr.add_argument("--comfyui", action="store_true",
                     help="start ComfyUI and forward localhost:8188")
+    cr.add_argument("--pool", action="store_true",
+                    help="auto-route creative to the next-richest CU account")
+    cr.add_argument("--min-cu", type=float, default=20.0,
+                    help="CU floor for pool eligibility (default: 20)")
     _add_account_arg(cr)
     cr.set_defaults(func=cmd_creative)
 
@@ -1554,6 +1645,8 @@ def build_parser():
                     help="auto-stop GPU after MIN idle minutes")
     sv.add_argument("--ttl", type=int, default=None, metavar="MIN",
                     help="auto-stop GPU after MIN minutes total")
+    sv.add_argument("--expose-tailscale", action="store_true",
+                    help="expose session port on the tailnet with bearer token auth")
     _add_account_arg(sv)
     sv.set_defaults(func=cmd_serve)
 
@@ -1577,6 +1670,12 @@ def build_parser():
     qt.add_argument("--json", action="store_true", help="print JSON output")
     _add_account_arg(qt)
     qt.set_defaults(func=cmd_quota)
+
+    pl = sub.add_parser("pool", help="Rank accounts by CU and show coder/creative routing.")
+    pl.add_argument("--min-cu", type=float, default=20.0,
+                    help="CU floor for eligibility (default: 20)")
+    pl.add_argument("--json", action="store_true", help="print JSON output")
+    pl.set_defaults(func=cmd_pool)
 
     mx = sub.add_parser("matrix", help="Show Model x Runtime x GPU boot/cost compatibility matrix.")
     mx.add_argument("--gpu", default=None, choices=list(GPUS), help="filter to one GPU")
@@ -1602,6 +1701,20 @@ def build_parser():
     fl.add_argument("flow_args", nargs=argparse.REMAINDER)
     fl.set_defaults(func=lambda a: __import__("colab.flow", fromlist=["main"]).main(
         [r for r in (a.flow_args or []) if r != "--"] or ["--help"]))
+
+    import os as _os
+    if _os.path.isfile(_os.path.join(_os.path.dirname(__file__), "backends.py")):
+        bk = sub.add_parser("backend", help="Provider-agnostic GPU backends (local, colab, fleet, runpod, ssh).",
+                            add_help=False)
+        bk.add_argument("backend_args", nargs=argparse.REMAINDER)
+        bk.set_defaults(func=lambda a: __import__("colab.backends", fromlist=["main"]).main(
+            [r for r in (a.backend_args or []) if r != "--"] or ["--help"]))
+    if _os.path.isfile(_os.path.join(_os.path.dirname(__file__), "media.py")):
+        md = sub.add_parser("media", help="Media asset intake, dedup, and sidecar tooling.",
+                            add_help=False)
+        md.add_argument("media_args", nargs=argparse.REMAINDER)
+        md.set_defaults(func=lambda a: __import__("colab.media", fromlist=["main"]).main(
+            [r for r in (a.media_args or []) if r != "--"] or ["--help"]))
 
     im = sub.add_parser("import", help="Import an HF model into the registry with safety markers.")
     im.add_argument("repo", help="Hub repo id or URL")
@@ -1708,12 +1821,15 @@ def main(argv=None):
     # `colab <wrapper> --help` should show the child's help, not the
     # wrapper's opaque *_args usage: argparse would otherwise intercept
     # -h on the parent first. Only exact trailing -h/--help is rerouted.
-    if len(raw) >= 2 and raw[-2] in ("comfy", "red", "suite", "launch", "flow") \
+    if len(raw) >= 2 and raw[-2] in ("comfy", "red", "suite", "launch", "flow",
+                                            "backend", "media") \
             and raw[-1] in ("-h", "--help"):
         _mods = {"comfy": ("colab.comfy", "comfy"),
                  "red": ("colab.red", "red"),
                  "suite": ("colab.suite", "suite"),
                  "flow": ("colab.flow", "flow"),
+                 "backend": ("colab.backends", "backends"),
+                 "media": ("colab.media", "media"),
                  "launch": ("colab.launch", "launch")}
         dotted, plain = _mods[raw[-2]]
         try:
@@ -1727,7 +1843,9 @@ def main(argv=None):
     hub = resolve_hub(getattr(args, "hub", None))
     if not getattr(args, "colab_cmd", None):
         from colab.colab_tui import run_tui
-        run_tui(sys.modules[__name__], _resolve_account(args), hub=hub)
+        # Pass only the EXPLICIT -a/--account flag: bare launch always opens
+        # on [0] ALL; active_profile/COLAB_ACCOUNT stay as command fallbacks.
+        run_tui(sys.modules[__name__], getattr(args, "account", None), hub=hub)
         return
     if hub and args.colab_cmd not in LOCAL_ONLY_CMDS:
         delegate_to_hub(hub, raw, force_tty=(args.colab_cmd in TTY_CMDS))

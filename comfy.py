@@ -6,6 +6,7 @@ Colab VM via SSH-forwarded localhost port (default 8188).
 """
 
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -134,6 +135,56 @@ def apply_loras(graph, loras):
     return _stack_loras(graph, loras)
 
 
+def _sha256_file(path, chunk=65536):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            b = f.read(chunk)
+            if not b:
+                break
+            h.update(b)
+    return h.hexdigest()
+
+
+def apply_checkpoint(graph, ckpt_name):
+    """Patch CheckpointLoaderSimple.ckpt_name + UNETLoader.unet_name in place."""
+    if not ckpt_name:
+        return
+    for node in (graph or {}).values():
+        cls = node.get("class_type", "")
+        inp = node.setdefault("inputs", {})
+        if cls == "CheckpointLoaderSimple" and "ckpt_name" in inp:
+            inp["ckpt_name"] = ckpt_name
+        elif cls == "UNETLoader" and "unet_name" in inp:
+            inp["unet_name"] = ckpt_name
+
+
+def detect_graph_safety_markers(workflow_path, graph, loras):
+    """Collect basename + node ckpt/unet/lora names + loras list, run registry.detect_markers."""
+    from colab.registry import detect_markers
+    hay = [os.path.basename(workflow_path or "")]
+    for node in (graph or {}).values():
+        inp = node.get("inputs", {}) or {}
+        for key in ("ckpt_name", "unet_name", "lora_name"):
+            v = inp.get(key)
+            if v:
+                hay.append(str(v))
+    hay.extend([str(s) for s in (loras or []) if s])
+    return detect_markers(" ".join(h for h in hay if h))
+
+
+def enforce_comfy_red_gate(workflow_path, graph, loras, fictional_only,
+                           force_red):
+    """Return (markers, is_red); enforce fictional policy on red graphs."""
+    from colab.red import enforce_fictional_policy
+    markers = detect_graph_safety_markers(workflow_path, graph, loras)
+    is_red = bool(force_red) or bool(set(markers) & {"red{nsfw}", "abliterated"})
+    if is_red:
+        enforce_fictional_policy({"name": os.path.basename(workflow_path or ""),
+                                  "poi": False, "nsfw": True}, fictional_only)
+    return markers, is_red
+
+
 def comfy_interrupt(port=COMFY_PORT):
     """POST /interrupt to free the GPU."""
     try:
@@ -189,7 +240,8 @@ def comfy_lora_ls(port=COMFY_PORT):
 def comfy_run(workflow_path, out_dir=".", prompt=None, seed=None,
               steps=None, image=None, port=COMFY_PORT, timeout=600, loras=None,
               batch=1, seeds=None, controlnet=None, cn_strength=0.75,
-              preview=False, negative=None):
+              preview=False, negative=None, checkpoint=None,
+              fictional_only=False, force_red=False):
     """Queue an API-format workflow, poll history, download outputs."""
     if seeds:
         seed_list = [int(s) for s in seeds] if isinstance(seeds, (list, tuple)) else [int(seeds)]
@@ -202,9 +254,13 @@ def comfy_run(workflow_path, out_dir=".", prompt=None, seed=None,
     multi = len(seed_list) > 1
     all_outputs = []
     first_wf_name = os.path.basename(workflow_path)
+    _gate_markers, _gate_red = enforce_comfy_red_gate(
+        workflow_path, json.load(open(workflow_path)), loras,
+        fictional_only, force_red)
     for s in seed_list:
         with open(workflow_path) as f:
             wf = json.load(f)
+        apply_checkpoint(wf, checkpoint)
         _stack_loras(wf, loras)
         cn_name = None
         if controlnet:
@@ -262,7 +318,11 @@ def comfy_run(workflow_path, out_dir=".", prompt=None, seed=None,
                                     meta = {"workflow": first_wf_name, "prompt": prompt,
                                             "negative": negative, "seed": s,
                                             "loras": loras or [],
-                                            "controlnet": bool(controlnet)}
+                                            "controlnet": bool(controlnet),
+                                            "checkpoint": checkpoint,
+                                            "safety_markers": _gate_markers,
+                                            "fictional_only_attested": bool(fictional_only),
+                                            "output_sha256": _sha256_file(dest)}
                                     with open(dest + ".meta.json", "w") as f:
                                         json.dump(meta, f, indent=2)
                                     outputs.append(dest)
@@ -290,6 +350,39 @@ def comfy_run(workflow_path, out_dir=".", prompt=None, seed=None,
     return {"prompt_id": pid, "outputs": all_outputs}
 
 
+def comfy_replay(civitai_image_url, out_dir=".", workflow=None,
+                 port=COMFY_PORT, fictional_only=False, preview=False):
+    """Replay a Civitai image recipe: enforce policy per resource, queue run."""
+    from colab.red import (enforce_fictional_policy, fetch_civitai_image_recipe,
+                           parse_civitai_image_id)
+    image_id = parse_civitai_image_id(civitai_image_url)
+    if not image_id:
+        sys.exit(f"error: invalid Civitai image URL: {civitai_image_url!r}")
+    recipe = fetch_civitai_image_recipe(image_id)
+    for res in recipe.get("resources", []) or []:
+        enforce_fictional_policy(res, fictional_only=fictional_only)
+    ckpt = None
+    lora_specs = []
+    for res in recipe.get("resources", []) or []:
+        fn = res.get("filename", "")
+        rtype = str(res.get("type", "")).lower()
+        if rtype == "lora":
+            lora_specs.append(f"{fn}:{res.get('weight', 0.8)}")
+        elif ckpt is None and fn:
+            ckpt = fn
+    wf = workflow or os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "comfy_workflows", "chroma_uncensored.json")
+    return comfy_run(wf, out_dir,
+                     prompt=recipe.get("prompt"), seed=recipe.get("seed"),
+                     steps=recipe.get("steps"), port=port, loras=lora_specs,
+                     preview=preview, negative=recipe.get("negative"),
+                     checkpoint=ckpt, fictional_only=True, force_red=True)
+
+
+WAYPIPE_LAUNCHER = os.environ.get(
+    "PIXOS_WAYPIPE_LAUNCH",
+    os.path.expanduser("~/pixos/runtime/waypipe/waypipe-launch.sh"))
+
 VIEWER_MAP = {
     (".png", ".jpg", ".jpeg", ".webp"): ["imv"],
     (".mp4", ".webm"): ["mpv", "--loop=inf"],
@@ -308,22 +401,29 @@ def _pick_viewer(path):
     else:
         exe = None
     if ext in (".glb", ".obj"):
-        try:
-            import bpy  # noqa: F401
+        if shutil.which("blender"):
             return ["blender", str(path)]
-        except Exception:
-            pass
     opener = shutil.which("smart-open") or shutil.which("xdg-open")
     if opener:
         return [opener, str(path)]
     raise FileNotFoundError(f"no viewer available for {path}")
 
 
-def comfy_inspect(path, waypipe_host=None):
+def comfy_inspect(path, waypipe_host=None, inline=False):
+    if inline:
+        ext = os.path.splitext(str(path))[1].lower()
+        if ext in (".png", ".jpg", ".jpeg", ".webp"):
+            from magic.pixel_preview import render_preview
+            render_preview(str(path), 80, 24)
+            return ["pixel_preview", str(path)]
     if waypipe_host:
-        if not shutil.which("waypipe"):
-            raise FileNotFoundError("waypipe not installed")
-        cmd = ["waypipe", "ssh", waypipe_host] + _pick_viewer(path)
+        if os.path.isfile(WAYPIPE_LAUNCHER) and os.access(WAYPIPE_LAUNCHER, os.X_OK):
+            cmd = [WAYPIPE_LAUNCHER, waypipe_host] + _pick_viewer(path)
+        elif shutil.which("waypipe"):
+            cmd = ["waypipe", "ssh", waypipe_host] + _pick_viewer(path)
+        else:
+            raise FileNotFoundError(
+                f"no waypipe launcher ({WAYPIPE_LAUNCHER}) and no waypipe on PATH")
     else:
         cmd = _pick_viewer(path)
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -429,6 +529,10 @@ def build_parser():
     r.add_argument("--cn-strength", type=float, default=0.75)
     r.add_argument("--preview", action="store_true")
     r.add_argument("--negative", default=None)
+    r.add_argument("--checkpoint", default=None)
+    r.add_argument("--fictional-only", action="store_true")
+    r.add_argument("--red", action="store_true",
+                   help="force red gate (dest force_red)")
     ll = sub.add_parser("lora", help="LoRA management")
     ll_sub = ll.add_subparsers(dest="lora_cmd", required=True)
     ll_ls = ll_sub.add_parser("ls", help="list LoRAs available on the server")
@@ -445,6 +549,7 @@ def build_parser():
     i = sub.add_parser("inspect", help="open asset in native viewer")
     i.add_argument("path")
     i.add_argument("--waypipe-host", default=None)
+    i.add_argument("--inline", action="store_true")
     w = sub.add_parser("watch", help="poll /history and sync new outputs")
     w.add_argument("--out", default="./assets", dest="out_dir")
     w.add_argument("--port", type=int, default=COMFY_PORT)
@@ -453,6 +558,13 @@ def build_parser():
     w.add_argument("--poll", type=float, default=2.0, dest="poll_s")
     w.add_argument("--once", action="store_true",
                    help="single poll pass then exit")
+    rp = sub.add_parser("replay", help="replay a Civitai image recipe")
+    rp.add_argument("image_url")
+    rp.add_argument("--out", default=".", dest="out_dir")
+    rp.add_argument("--workflow", default=None)
+    rp.add_argument("--port", type=int, default=COMFY_PORT)
+    rp.add_argument("--fictional-only", action="store_true")
+    rp.add_argument("--preview", action="store_true")
     return p
 
 
@@ -471,19 +583,29 @@ def main(argv=None):
                                    controlnet=a.controlnet,
                                    cn_strength=a.cn_strength,
                                    preview=a.preview,
-                                   negative=a.negative), indent=2))
+                                   negative=a.negative,
+                                   checkpoint=a.checkpoint,
+                                   fictional_only=a.fictional_only,
+                                   force_red=a.red), indent=2))
+    elif a.cmd == "replay":
+        print(json.dumps(comfy_replay(a.image_url, a.out_dir, a.workflow,
+                                      a.port, a.fictional_only,
+                                      a.preview), indent=2))
     elif a.cmd == "lora" and a.lora_cmd == "ls":
         print(json.dumps({"loras": comfy_lora_ls(a.port)}, indent=2))
     elif a.cmd == "lora" and a.lora_cmd == "manifest":
         print(json.dumps(comfy_lora_manifest(a.name, a.source_url, a.license), indent=2))
     elif a.cmd == "open":
         if getattr(a, "via", None):
+            # Port hop only (no GUI on the far end): plain ssh -L is the
+            # right tool. Use `pixos waypipe open <host> <app>` when you
+            # want the remote app's windows streamed locally instead.
             subprocess.run(["ssh", "-f", "-N", "-L",
                             f"{a.port}:localhost:{a.port}", a.via],
                            check=False)
         print(json.dumps(comfy_open(a.port, a.account), indent=2))
     elif a.cmd == "inspect":
-        print(json.dumps({"cmd": comfy_inspect(a.path, a.waypipe_host)}))
+        print(json.dumps({"cmd": comfy_inspect(a.path, a.waypipe_host, a.inline)}))
     elif a.cmd == "watch":
         comfy_watch(a.out_dir, a.port, a.preview, a.waypipe_host,
                     a.poll_s, once=a.once)

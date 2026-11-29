@@ -31,8 +31,16 @@ def _keys_json():
 
 
 def _civitai_token():
-    if os.environ.get("CIVITAI_TOKEN"):
-        return os.environ["CIVITAI_TOKEN"]
+    for n in ("CIVITAI_TOKEN", "CIVITAI_API_KEY"):
+        if os.environ.get(n):
+            return os.environ[n]
+    try:
+        from colab.secrets import resolve_secret
+        v = resolve_secret("CIVITAI_API_KEY")
+        if v:
+            return v
+    except Exception:
+        pass
     store = _keys_json()
     acct = store.get("active", {}).get("civitai")
     if acct:
