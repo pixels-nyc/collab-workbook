@@ -242,6 +242,130 @@ def run_assetripper(job, st, prev_artifact, out_file, env):
     raise RuntimeError(f"assetripper runner does not support op '{op}'")
 
 
+@register_adapter("inkscape")
+def run_inkscape(job, st, prev_artifact, out_file, env):
+    exe = shutil.which("inkscape")
+    if not exe:
+        raise RuntimeError("`inkscape` binary not found on PATH")
+    op = st.get("op", "export_png")
+    if op == "interactive_edit":
+        _launch_gui_and_wait([exe, prev_artifact], prev_artifact, st.get("waypipe_host"))
+        shutil.copy2(prev_artifact, out_file)
+        return out_file, {"editable_source": out_file}
+    if op == "vectorize":
+        subprocess.run([
+            exe, prev_artifact, "--batch-process",
+            "--actions=select-all;object-trace;export-filename:" + out_file + ";export-do",
+        ], check=True)
+        return out_file, {"editable_source": out_file}
+    dpi = str((st.get("args") or {}).get("dpi", 192))
+    subprocess.run([exe, prev_artifact, "--export-type=png", f"--export-dpi={dpi}",
+                    f"--export-filename={out_file}"], check=True)
+    return out_file, {}
+
+
+@register_adapter("krita")
+def run_krita(job, st, prev_artifact, out_file, env):
+    exe = shutil.which("krita")
+    if not exe:
+        raise RuntimeError("`krita` binary not found on PATH")
+    op = st.get("op", "export_flat")
+    if op == "interactive_paint":
+        _launch_gui_and_wait([exe, prev_artifact], prev_artifact, st.get("waypipe_host"))
+        shutil.copy2(prev_artifact, out_file)
+        return out_file, {"editable_source": out_file}
+    subprocess.run([exe, prev_artifact, "--export", "--export-filename", out_file], check=True)
+    return out_file, {"editable_source": prev_artifact}
+
+
+@register_adapter("gimp")
+def run_gimp(job, st, prev_artifact, out_file, env):
+    op = st.get("op", "batch_convert")
+    if op == "interactive_edit":
+        exe = shutil.which("gimp")
+        if not exe:
+            raise RuntimeError("`gimp` binary not found on PATH")
+        _launch_gui_and_wait([exe, prev_artifact], prev_artifact, st.get("waypipe_host"))
+        shutil.copy2(prev_artifact, out_file)
+        return out_file, {"editable_source": out_file}
+    exe = shutil.which("gimp-console") or shutil.which("gimp")
+    if not exe:
+        raise RuntimeError("`gimp` binary not found on PATH")
+    expr = (f'(let* ((img (car (gimp-file-load RUN-NONINTERACTIVE "{prev_artifact}" "{prev_artifact}"))) '
+            f'(drw (car (gimp-image-merge-visible-layers img CLIP-TO-IMAGE)))) '
+            f'(gimp-file-save RUN-NONINTERACTIVE img drw "{out_file}" "{out_file}") (gimp-quit 0))')
+    subprocess.run([exe, "-i", "-b", expr], check=True)
+    return out_file, {}
+
+
+@register_adapter("material_maker")
+def run_material_maker(job, st, prev_artifact, out_file, env):
+    exe = shutil.which("material_maker") or shutil.which("material-maker")
+    if not exe:
+        raise RuntimeError("`material_maker` binary not found on PATH")
+    op = st.get("op", "export_pbr")
+    if op == "interactive_mat":
+        _launch_gui_and_wait([exe, prev_artifact], prev_artifact, st.get("waypipe_host"))
+        shutil.copy2(prev_artifact, out_file)
+        return out_file, {"editable_source": out_file}
+    target = (st.get("args") or {}).get("target", "Godot/Godot 4 Standard")
+    size = str((st.get("args") or {}).get("size", 1024))
+    subprocess.run([exe, "--export", "-t", target, "-s", size, "-o", out_file, prev_artifact], check=True)
+    return out_file, {}
+
+
+@register_adapter("openscad")
+def run_openscad(job, st, prev_artifact, out_file, env):
+    exe = shutil.which("openscad")
+    if not exe:
+        raise RuntimeError("`openscad` binary not found on PATH")
+    op = st.get("op", "compile_scad")
+    if op == "interactive_cad":
+        _launch_gui_and_wait([exe, prev_artifact], prev_artifact, st.get("waypipe_host"))
+        shutil.copy2(prev_artifact, out_file)
+        return out_file, {"editable_source": out_file}
+    defs = []
+    for k, v in (st.get("args") or {}).items():
+        defs += ["-D", f"{k}={v}"]
+    subprocess.run([exe, "-o", out_file, *defs, prev_artifact], check=True)
+    return out_file, {"editable_source": prev_artifact}
+
+
+@register_adapter("kdenlive")
+def run_kdenlive(job, st, prev_artifact, out_file, env):
+    op = st.get("op", "render_timeline")
+    if op == "interactive_edit":
+        exe = shutil.which("kdenlive")
+        if not exe:
+            raise RuntimeError("`kdenlive` binary not found on PATH")
+        _launch_gui_and_wait([exe, prev_artifact], prev_artifact, st.get("waypipe_host"))
+        shutil.copy2(prev_artifact, out_file)
+        return out_file, {"editable_source": out_file}
+    melt = shutil.which("melt")
+    if not melt:
+        raise RuntimeError("`melt` (MLT) binary not found on PATH")
+    subprocess.run([melt, prev_artifact, "-consumer", f"avformat:{out_file}"], check=True)
+    return out_file, {"editable_source": prev_artifact}
+
+
+@register_adapter("sox")
+def run_sox(job, st, prev_artifact, out_file, env):
+    op = st.get("op", "sfx_prep")
+    if op == "render_midi":
+        fs = shutil.which("fluidsynth")
+        if not fs:
+            raise RuntimeError("`fluidsynth` binary not found on PATH")
+        sf2 = (st.get("args") or {}).get("soundfont", "/usr/share/soundfonts/FluidR3_GM.sf2")
+        subprocess.run([fs, "-ni", sf2, prev_artifact, "-F", out_file, "-r", "48000"], check=True)
+        return out_file, {}
+    sox = shutil.which("sox")
+    if not sox:
+        raise RuntimeError("`sox` binary not found on PATH")
+    fx = (st.get("args") or {}).get("effects") or ["norm", "-1"]
+    subprocess.run([sox, prev_artifact, out_file, *fx], check=True)
+    return out_file, {}
+
+
 @register_adapter("artcraft")
 def run_artcraft(job, st, prev_artifact, out_file, env):
     """First-class ArtCraft Studio bridge: live 3D/2D staging + export capture."""
@@ -414,7 +538,49 @@ def scaffold_workflow(goal, input_path="", engine="godot", waypipe_host=None):
                 {"id": "export", "runner": "export", "dest": f"~/pixos/exports/{engine}/props"},
             ],
         }
-    sys.exit(f"error: unknown scaffold goal '{goal}' (use inpaint-roundtrip|rig-and-animate|artcraft-to-video|prop-3d-godot|unity-to-godot|godot-promo-reel)")
+    if goal == "ai-icon-to-svg":
+        return {
+            "name": "ai-icon-to-svg",
+            "input": input_path,
+            "stages": [
+                {"id": "concept", "runner": "comfy", "op": "generate",
+                 "workflow": "2d_concept.json", "out": "icon.png", "gate": "approve"},
+                {"id": "vectorize", "runner": "inkscape", "op": "vectorize",
+                 "out": "icon.svg"},
+                {"id": "polish", "runner": "inkscape", "op": "interactive_edit",
+                 "waypipe_host": waypipe_host, "out": "icon_final.svg"},
+                {"id": "stage", "runner": "media", "bucket": "approved"},
+            ],
+        }
+    if goal == "llm-scad-to-godot":
+        return {
+            "name": f"{engine}-scad-to-godot",
+            "input": input_path,
+            "stages": [
+                {"id": "compile", "runner": "openscad", "op": "compile_scad",
+                 "out": "part.stl"},
+                {"id": "mesh", "runner": "blender", "op": "decimate_glb",
+                 "script": "prep_godot_glb.py", "out": "part.glb"},
+                {"id": "import", "runner": "godot", "op": "headless_import",
+                 "project_dir": input_path or os.getcwd(), "out": "import.ok"},
+                {"id": "stage", "runner": "media", "bucket": "3d"},
+            ],
+        }
+    if goal == "ai-texture-to-pbr":
+        return {
+            "name": f"{engine}-texture-to-pbr",
+            "input": input_path,
+            "stages": [
+                {"id": "albedo", "runner": "comfy", "op": "generate",
+                 "workflow": "sdxl_tileable_texture.json", "out": "albedo.png", "gate": "approve"},
+                {"id": "pbr", "runner": "material_maker", "op": "export_pbr",
+                 "out": "pbr.tscn"},
+                {"id": "import", "runner": "godot", "op": "headless_import",
+                 "project_dir": input_path or os.getcwd(), "out": "import.ok"},
+                {"id": "stage", "runner": "media", "bucket": "approved"},
+            ],
+        }
+    sys.exit(f"error: unknown scaffold goal '{goal}' (use inpaint-roundtrip|rig-and-animate|artcraft-to-video|prop-3d-godot|unity-to-godot|godot-promo-reel|ai-icon-to-svg|llm-scad-to-godot|ai-texture-to-pbr)")
 
 
 def main(argv=None):
@@ -427,7 +593,7 @@ def main(argv=None):
     val = sub.add_parser("validate", help="Type-check a flow.json against APP_MATRIX (0 CU).")
     val.add_argument("flow_file")
     ini = sub.add_parser("init", help="Scaffold a typed multi-app flow.json.")
-    ini.add_argument("goal", choices=["inpaint-roundtrip", "rig-and-animate", "artcraft-to-video", "prop-3d-godot", "unity-to-godot", "godot-promo-reel"])
+    ini.add_argument("goal", choices=["inpaint-roundtrip", "rig-and-animate", "artcraft-to-video", "prop-3d-godot", "unity-to-godot", "godot-promo-reel", "ai-icon-to-svg", "llm-scad-to-godot", "ai-texture-to-pbr"])
     ini.add_argument("--input", default="")
     ini.add_argument("--engine", default="godot")
     ini.add_argument("--waypipe-host", default=None)
