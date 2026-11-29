@@ -1,6 +1,7 @@
 """Unit tests for pix colab — zero live network/VM calls."""
 import io
 import json
+import os
 import sys
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -41,6 +42,40 @@ def test_host_blocks_idempotent_per_account(isolated):
     Path(C.CONF_FILE).write_text("Host myserver\n    HostName x\n" + text)
     C.write_host_block("coder", "work")
     assert "Host myserver" in C._read_conf()
+
+
+def test_ssh_host_and_config_round_trip_email_and_slug(isolated, tmp_path):
+    """Host alias + ProxyCommand --config must be byte-identical across
+    raw email, equivalent slug, and None (the UNKNOWN-port-65535 fix)."""
+    email = "primary@example.invalid"
+    slug = "primary_example_invalid"
+    for acct in (email, slug):
+        assert C._ssh_host("coder-test", acct) == f"colab-{slug}-coder-test"
+        assert C._sessions_path(acct) == C._sessions_file(acct)
+        assert C._sessions_path(acct).endswith(os.path.join(slug, "sessions.json"))
+    assert C._ssh_host("coder-test") == "colab-coder-test"
+
+    # write with raw email, remove with slug: exact same block must vanish
+    C.write_host_block("coder-test", email)
+    text = C._read_conf()
+    alias = C._ssh_host("coder-test", email)
+    assert f"Host {alias}\n" in text
+    assert f"--config {C._sessions_path(email)}" in text
+    C.remove_host_block("coder-test", slug)
+    assert alias not in C._read_conf()
+
+    # sibling sessions on two accounts survive each other's removal
+    C.write_host_block("coder-test", "primary@example.invalid")
+    C.write_host_block("coder-test", "overflow@example.invalid")
+    text = C._read_conf()
+    assert "colab-primary_example_invalid-coder-test" in text
+    assert "colab-overflow_example_invalid-coder-test" in text
+    C.remove_host_block("coder-test", "overflow@example.invalid")
+    text = C._read_conf()
+    assert "colab-overflow_example_invalid-coder-test" not in text
+    assert "colab-primary_example_invalid-coder-test" in text
+    C.remove_host_block("coder-test", "primary@example.invalid")
+    assert C._read_conf() == ""
 
 
 def test_ensure_include_once_and_prepends(isolated):

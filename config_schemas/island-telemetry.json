@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "priority": 95,
+  "min_emit_interval_s": 5.0,
+  "ai_types": {
+    "llm":     { "label": "LLM",     "icon": "🤖", "accent": "#7aa2f7" },
+    "image":   { "label": "IMG",     "icon": "🎨", "accent": "#bb9af7" },
+    "inpaint": { "label": "INPAINT", "icon": "🖌", "accent": "#e0af68" },
+    "comfyui": { "label": "COMFY",   "icon": "⚡", "accent": "#7dcfff" },
+    "video":   { "label": "VID",     "icon": "🎬", "accent": "#f7768e" },
+    "3d":      { "label": "3D",      "icon": "🧊", "accent": "#73daca" },
+    "audio":   { "label": "AUD",     "icon": "🔊", "accent": "#9ece6a" },
+    "eval":    { "label": "EVAL",    "icon": "🧪", "accent": "#ff9e64" }
+  },
+  "phases": {
+    "queued":        { "label": "queued",     "tone": "muted" },
+    "booting":       { "label": "booting",    "tone": "info" },
+    "loading":       { "label": "loading",    "tone": "info" },
+    "waiting_ready": { "label": "warming",    "tone": "info" },
+    "probing":       { "label": "probing",    "tone": "info" },
+    "processing":    { "label": "processing", "tone": "active" },
+    "tunnel":        { "label": "tunnel",     "tone": "info" },
+    "ready":         { "label": "ready",      "tone": "ok" },
+    "passed":        { "label": "passed",     "tone": "ok" },
+    "failed":        { "label": "failed",     "tone": "error" }
+  }
+}

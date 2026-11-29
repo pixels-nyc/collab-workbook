@@ -255,12 +255,29 @@ def _colab():
     return path
 
 
-def _sessions_file(account=None):
+def _account_slug(account=None):
+    """Canonical filesystem/OpenSSH-safe slug for an account (or '' when None).
+
+    Single normalization point: raw emails, pre-sanitized slugs, and None all
+    map deterministically, so every caller (sessions file, host blocks,
+    tunnels, keyring dirs) addresses the same paths byte-for-byte.
+    """
     if not account:
+        return ""
+    return re.sub(r"[^a-zA-Z0-9_-]+", "_", str(account).strip().lower()).strip("_")
+
+
+def _sessions_file(account=None):
+    if not _account_slug(account):
         return DEFAULT_SESSIONS_FILE
-    d = os.path.join(PIX_COLAB_DIR, account)
+    d = os.path.join(PIX_COLAB_DIR, _account_slug(account))
     os.makedirs(d, exist_ok=True)
     return os.path.join(d, "sessions.json")
+
+
+def _sessions_path(account=None):
+    """Canonical alias for _sessions_file (single helper for config paths)."""
+    return _sessions_file(account)
 
 
 def _colab_cmd(args_list, account=None):
@@ -336,11 +353,11 @@ def _run(cmd, check=True, capture=False, timeout=120, env=None):
 
 
 def _ssh_host(name, account=None):
-    # OpenSSH splits Host on "@" before ~/.ssh/config matching, so sanitize
-    # email accounts (colab-a@b.com-x -> unresolvable gmail.com-x).
-    if account:
-        safe = re.sub(r"[^a-zA-Z0-9_-]", "-", str(account))
-        return f"colab-{safe}-{name}"
+    # OpenSSH splits Host on "@" before ~/.ssh/config matching, so route
+    # through the canonical slug (same normalization as _sessions_file).
+    slug = _account_slug(account)
+    if slug:
+        return f"colab-{slug}-{name}"
     return f"colab-{name}"
 
 
@@ -362,41 +379,49 @@ def _read_conf():
         return ""
 
 
-def write_host_block(name, account=None):
-    """Idempotent: replace existing block for name, keep other hosts."""
-    os.makedirs(CONF_DIR, exist_ok=True)
+def _host_block_proxy(name, account=None):
+    """Canonical ProxyCommand shared by writer and tunnel-alias resolution."""
     colab = _colab()
-    host = _ssh_host(name, account)
-    cfg_flag = f" --config {_sessions_file(account)}" if account else ""
+    cfg_flag = f" --config {_sessions_path(account)}" if _account_slug(account) else ""
     keyring_env = ("env PYTHON_KEYRING_BACKEND=keyrings.alt.file.PlaintextKeyring "
-                   f"XDG_DATA_HOME={PIX_COLAB_DIR}/{account or 'default'}/data ")
-    proxy = f"{keyring_env}{colab}{cfg_flag} ssh -s {name} --proxy-mode"
+                   f"XDG_DATA_HOME={PIX_COLAB_DIR}/{_account_slug(account) or 'default'}/data ")
+    return f"{keyring_env}{colab}{cfg_flag} ssh -s {name} --proxy-mode"
+
+
+def _atomic_write_conf(content):
+    os.makedirs(CONF_DIR, exist_ok=True)
+    tmp = CONF_FILE + f".tmp.{os.getpid()}"
+    with open(tmp, "w") as f:
+        f.write(content)
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    os.replace(tmp, CONF_FILE)
+
+
+def write_host_block(name, account=None):
+    """Idempotent: replace existing block for name, keep other hosts (atomic)."""
+    host = _ssh_host(name, account)
+    proxy = _host_block_proxy(name, account)
     text = _read_conf()
     blocks = [b for b in re.split(r"(?=^Host )", text, flags=re.M)
               if b.strip()]
     blocks = [b for b in blocks
               if not re.match(rf"^Host {re.escape(host)}\s*$", b, re.M)]
     blocks.append(_host_block(host, proxy))
-    with open(CONF_FILE, "w") as f:
-        f.write("\n".join(b.rstrip() for b in blocks) + "\n")
-    try:
-        os.chmod(CONF_FILE, 0o600)
-    except OSError:
-        pass
+    _atomic_write_conf("\n".join(b.rstrip() for b in blocks) + "\n")
     ensure_include()
 
 
 def remove_host_block(name, account=None):
-    text = _read_conf()
-    if not text:
-        return
     host = _ssh_host(name, account)
+    text = _read_conf()
     blocks = [b for b in re.split(r"(?=^Host )", text, flags=re.M)
               if b.strip()]
     blocks = [b for b in blocks
               if not re.match(rf"^Host {re.escape(host)}\s*$", b, re.M)]
-    with open(CONF_FILE, "w") as f:
-        f.write(("\n".join(b.rstrip() for b in blocks) + "\n") if blocks else "")
+    _atomic_write_conf(("\n".join(b.rstrip() for b in blocks) + "\n") if blocks else "")
 
 
 def ensure_include():
