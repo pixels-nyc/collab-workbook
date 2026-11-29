@@ -1,0 +1,11 @@
+{
+  "name": "artcraft",
+  "binaries": ["artcraft"],
+  "protocols": ["watch", "cli"],
+  "input_types": ["mesh_3d", "raster_flat"],
+  "output_types": ["mesh_3d", "raster_flat"],
+  "operations": ["stage_3d", "pose_mannequin", "import_render", "interactive_stage"],
+  "waypipe_gui": true,
+  "headless": false,
+  "bridges": {}
+}

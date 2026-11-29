@@ -1,0 +1,11 @@
+{
+  "name": "godot",
+  "binaries": ["godot", "godot4"],
+  "protocols": ["cli"],
+  "input_types": ["mesh_3d"],
+  "output_types": ["mesh_3d"],
+  "operations": ["export_engine", "headless_import"],
+  "waypipe_gui": true,
+  "headless": true,
+  "bridges": {}
+}

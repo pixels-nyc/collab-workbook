@@ -1,0 +1,15 @@
+{
+  "name": "blender",
+  "binaries": ["blender"],
+  "protocols": ["bpy", "cli"],
+  "input_types": ["mesh_3d"],
+  "output_types": ["mesh_3d", "raster_flat"],
+  "operations": ["decimate_glb", "auto_rig", "retarget_anim", "render_control_passes", "interactive_rig"],
+  "waypipe_gui": true,
+  "headless": true,
+  "bridges": {
+    "auto_rig_biped": "bridges/auto_rig_biped.py",
+    "retarget_anim": "bridges/retarget_anim.py",
+    "render_control_passes": "bridges/render_control_passes.py"
+  }
+}

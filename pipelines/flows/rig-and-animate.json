@@ -1,0 +1,17 @@
+{
+  "name": "rig-and-animate",
+  "input": "comfy-ui:mesh",
+  "engine": "godot",
+  "backend": "colab",
+  "stages": [
+    {"id": "mesh", "runner": "comfy-ui", "op": "img23d", "out": "mesh.glb"},
+    {"id": "rig", "runner": "blender", "op": "auto_rig", "out": "rigged.blend",
+     "gate": "approve", "args": {"bridge": "bridges/auto_rig_biped.py"}},
+    {"id": "pose", "runner": "blender", "op": "interactive_rig", "out": "posed.blend",
+     "waypipe_host": "localhost"},
+    {"id": "anim", "runner": "blender", "op": "retarget_anim", "out": "anim.glb",
+     "args": {"bridge": "bridges/retarget_anim.py"}},
+    {"id": "stage", "runner": "media", "op": "stage", "out": "final/"},
+    {"id": "export", "runner": "godot", "op": "export_engine", "out": "game/"}
+  ]
+}

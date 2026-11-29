@@ -1,0 +1,13 @@
+{
+  "name": "comfy-ui",
+  "binaries": ["comfy-ui"],
+  "protocols": ["rest"],
+  "input_types": ["raster_flat", "raster_layered"],
+  "output_types": ["raster_flat", "mesh_3d", "video_clip"],
+  "operations": ["generate", "inpaint", "controlnet", "img2vid", "img23d"],
+  "waypipe_gui": false,
+  "headless": true,
+  "bridges": {
+    "prompt_endpoint": "/prompt"
+  }
+}

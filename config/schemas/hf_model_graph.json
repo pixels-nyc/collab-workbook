@@ -1,0 +1,4599 @@
+{
+  "schema": "pixos.hf-model-graph/v1",
+  "scraped_at": "2026-11-29T04:56:16+00:00",
+  "stats": {
+    "hf_tasks": 47,
+    "nodes": 81,
+    "edges": 326
+  },
+  "nodes": [
+    {
+      "id": "mod:multimodal",
+      "type": "modality",
+      "label": "multimodal"
+    },
+    {
+      "id": "gpu:A100",
+      "type": "colab_gpu",
+      "label": "A100"
+    },
+    {
+      "id": "mode:on-demand",
+      "type": "exec_mode",
+      "label": "on-demand"
+    },
+    {
+      "id": "task:any-to-any",
+      "type": "hf_task",
+      "label": "Any-to-Any",
+      "pipeline_tag": "any-to-any",
+      "modality": "multimodal",
+      "input_types": [
+        "text_prompt",
+        "raster_flat",
+        "audio_clip"
+      ],
+      "output_types": [
+        "text_prompt",
+        "raster_flat",
+        "audio_clip"
+      ],
+      "colab_gpu": "A100",
+      "runtime": "vllm",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "google/gemma-4-E4B-it",
+          "downloads": 3923390,
+          "likes": 1994,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/gemma-4-E2B-it",
+          "downloads": 2369174,
+          "likes": 1184,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/gemma-4-12B-it",
+          "downloads": 1560904,
+          "likes": 1771,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "lmstudio-community/gemma-4-E4B-it-MLX-4bit",
+          "downloads": 1281380,
+          "likes": 42,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "lmstudio-community/gemma-4-E4B-it-MLX-8bit",
+          "downloads": 1240567,
+          "likes": 23,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "app:opencode",
+      "type": "pixos_app",
+      "label": "opencode"
+    },
+    {
+      "id": "app:comfyui",
+      "type": "pixos_app",
+      "label": "comfyui"
+    },
+    {
+      "id": "app:artcraft",
+      "type": "pixos_app",
+      "label": "artcraft"
+    },
+    {
+      "id": "dt:text_prompt",
+      "type": "data_type",
+      "label": "text_prompt"
+    },
+    {
+      "id": "dt:raster_flat",
+      "type": "data_type",
+      "label": "raster_flat"
+    },
+    {
+      "id": "dt:audio_clip",
+      "type": "data_type",
+      "label": "audio_clip"
+    },
+    {
+      "id": "mod:other",
+      "type": "modality",
+      "label": "other"
+    },
+    {
+      "id": "gpu:T4",
+      "type": "colab_gpu",
+      "label": "T4"
+    },
+    {
+      "id": "mode:batch",
+      "type": "exec_mode",
+      "label": "batch"
+    },
+    {
+      "id": "task:audio-classification",
+      "type": "hf_task",
+      "label": "Audio Classification",
+      "pipeline_tag": "audio-classification",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "laion/clap-htsat-fused",
+          "downloads": 7460383,
+          "likes": 183,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "audeering/wav2vec2-large-robust-24-ft-age-gender",
+          "downloads": 2353664,
+          "likes": 88,
+          "library": "transformers",
+          "license": "cc-by-nc-sa-4.0",
+          "gated": false
+        },
+        {
+          "id": "MIT/ast-finetuned-audioset-10-10-0.4593",
+          "downloads": 1728358,
+          "likes": 394,
+          "library": "transformers",
+          "license": "bsd-3-clause",
+          "gated": false
+        },
+        {
+          "id": "alefiury/wav2vec2-large-xlsr-53-gender-recognition-librispeech",
+          "downloads": 498968,
+          "likes": 50,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "facebook/audiobox-aesthetics",
+          "downloads": 402013,
+          "likes": 62,
+          "library": "",
+          "license": "cc-by-4.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "app:media_triage",
+      "type": "pixos_app",
+      "label": "media_triage"
+    },
+    {
+      "id": "dt:unknown",
+      "type": "data_type",
+      "label": "unknown"
+    },
+    {
+      "id": "task:audio-text-to-text",
+      "type": "hf_task",
+      "label": "Audio-Text-to-Text",
+      "pipeline_tag": "audio-text-to-text",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "scragnog/MOSS-Music-8B-Instruct-GGUF",
+          "downloads": 829969,
+          "likes": 15,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "LiquidAI/d1-Omni-2B-GGUF",
+          "downloads": 160044,
+          "likes": 39,
+          "library": "gguf",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
+          "downloads": 141189,
+          "likes": 541,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Qwen/Qwen2-Audio-7B-Instruct",
+          "downloads": 112566,
+          "likes": 578,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "nvidia/music-flamingo-hf",
+          "downloads": 64866,
+          "likes": 116,
+          "library": "transformers",
+          "license": "other",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:audio-to-audio",
+      "type": "hf_task",
+      "label": "Audio-to-Audio",
+      "pipeline_tag": "audio-to-audio",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "ai-coustics/quail-voice-focus",
+          "downloads": 6552027,
+          "likes": 29,
+          "library": "aic-sdk",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "nvidia/bigvgan_v2_22khz_80band_256x",
+          "downloads": 1889768,
+          "likes": 44,
+          "library": "PyTorch",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "nvidia/bigvgan_v2_44khz_128band_512x",
+          "downloads": 1554871,
+          "likes": 86,
+          "library": "PyTorch",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "LiquidAI/LFM2.5-Audio-1.5B-JP-GGUF",
+          "downloads": 499695,
+          "likes": 38,
+          "library": "llama.cpp",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "Aratako/MioCodec-25Hz-44.1kHz-v2",
+          "downloads": 351965,
+          "likes": 15,
+          "library": "",
+          "license": "mit",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "mod:audio",
+      "type": "modality",
+      "label": "audio"
+    },
+    {
+      "id": "task:automatic-speech-recognition",
+      "type": "hf_task",
+      "label": "Automatic Speech Recognition",
+      "pipeline_tag": "automatic-speech-recognition",
+      "modality": "audio",
+      "input_types": [
+        "audio_clip"
+      ],
+      "output_types": [
+        "text_prompt"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "whisper",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "argmaxinc/whisperkit-coreml",
+          "downloads": 109704100,
+          "likes": 278,
+          "library": "whisperkit",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "jonatasgrosman/wav2vec2-large-xlsr-53-japanese",
+          "downloads": 15593446,
+          "likes": 121,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Systran/faster-whisper-small",
+          "downloads": 7277691,
+          "likes": 115,
+          "library": "ctranslate2",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "openai/whisper-base",
+          "downloads": 6193081,
+          "likes": 320,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "pyannote/speaker-diarization-3.1",
+          "downloads": 5791438,
+          "likes": 5730,
+          "library": "pyannote-audio",
+          "license": "mit",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "app:ffmpeg",
+      "type": "pixos_app",
+      "label": "ffmpeg"
+    },
+    {
+      "id": "mod:vision_2d",
+      "type": "modality",
+      "label": "vision_2d"
+    },
+    {
+      "id": "task:depth-estimation",
+      "type": "hf_task",
+      "label": "Depth Estimation",
+      "pipeline_tag": "depth-estimation",
+      "modality": "vision_2d",
+      "input_types": [
+        "raster_flat"
+      ],
+      "output_types": [
+        "raster_hdr",
+        "depth_map"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "comfyui",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "depth-anything/Depth-Anything-V2-Small-hf",
+          "downloads": 1148091,
+          "likes": 76,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "depth-anything/DA3METRIC-LARGE",
+          "downloads": 248911,
+          "likes": 31,
+          "library": "depth-anything-3",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "depth-anything/DA3MONO-LARGE",
+          "downloads": 229387,
+          "likes": 18,
+          "library": "depth-anything-3",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "depth-anything/DA3-LARGE",
+          "downloads": 198169,
+          "likes": 16,
+          "library": "depth-anything-3",
+          "license": "cc-by-nc-4.0",
+          "gated": false
+        },
+        {
+          "id": "onnx-community/depth-anything-v2-small",
+          "downloads": 151084,
+          "likes": 35,
+          "library": "transformers.js",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "app:blender",
+      "type": "pixos_app",
+      "label": "blender"
+    },
+    {
+      "id": "dt:raster_hdr",
+      "type": "data_type",
+      "label": "raster_hdr"
+    },
+    {
+      "id": "dt:depth_map",
+      "type": "data_type",
+      "label": "depth_map"
+    },
+    {
+      "id": "task:document-question-answering",
+      "type": "hf_task",
+      "label": "Document Question Answering",
+      "pipeline_tag": "document-question-answering",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "impira/layoutlm-document-qa",
+          "downloads": 361938,
+          "likes": 1224,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "naver-clova-ix/donut-base-finetuned-docvqa",
+          "downloads": 7774,
+          "likes": 285,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "fxmarty/tiny-doc-qa-vision-encoder-decoder",
+          "downloads": 3192,
+          "likes": 16,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "impira/layoutlm-invoices",
+          "downloads": 2702,
+          "likes": 229,
+          "library": "transformers",
+          "license": "cc-by-nc-sa-4.0",
+          "gated": false
+        },
+        {
+          "id": "zpm/Llama-3.1-PersianQA",
+          "downloads": 606,
+          "likes": 22,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:feature-extraction",
+      "type": "hf_task",
+      "label": "Feature Extraction",
+      "pipeline_tag": "feature-extraction",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "BAAI/bge-small-en-v1.5",
+          "downloads": 42459308,
+          "likes": 689,
+          "library": "sentence-transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "BAAI/bge-large-en-v1.5",
+          "downloads": 14807382,
+          "likes": 789,
+          "library": "sentence-transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "BAAI/bge-base-en-v1.5",
+          "downloads": 8627767,
+          "likes": 547,
+          "library": "sentence-transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "intfloat/multilingual-e5-large",
+          "downloads": 7614283,
+          "likes": 1295,
+          "library": "sentence-transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "ibm-granite/granite-embedding-small-english-r2",
+          "downloads": 7114158,
+          "likes": 120,
+          "library": "sentence-transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:fill-mask",
+      "type": "hf_task",
+      "label": "Fill-Mask",
+      "pipeline_tag": "fill-mask",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "google-bert/bert-base-uncased",
+          "downloads": 33220173,
+          "likes": 3095,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "FacebookAI/xlm-roberta-base",
+          "downloads": 7884979,
+          "likes": 986,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "FacebookAI/roberta-base",
+          "downloads": 6163371,
+          "likes": 710,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "microsoft/mdeberta-v3-base",
+          "downloads": 5695926,
+          "likes": 268,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "distilbert/distilbert-base-uncased",
+          "downloads": 5008206,
+          "likes": 1152,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:image-classification",
+      "type": "hf_task",
+      "label": "Image Classification",
+      "pipeline_tag": "image-classification",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "google/vit-base-patch16-224",
+          "downloads": 13183705,
+          "likes": 1064,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "timm/mobilenetv3_small_100.lamb_in1k",
+          "downloads": 3576598,
+          "likes": 160,
+          "library": "timm",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "timm/tf_efficientnetv2_s.in21k_ft_in1k",
+          "downloads": 2703235,
+          "likes": 16,
+          "library": "timm",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "timm/resnet18.a1_in1k",
+          "downloads": 1838186,
+          "likes": 32,
+          "library": "timm",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "timm/efficientvit_l2.r288_in1k",
+          "downloads": 1788629,
+          "likes": 1,
+          "library": "timm",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:image-feature-extraction",
+      "type": "hf_task",
+      "label": "Image Feature Extraction",
+      "pipeline_tag": "image-feature-extraction",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "facebook/dinov2-base",
+          "downloads": 3961933,
+          "likes": 226,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "facebook/dinov2-small",
+          "downloads": 2347545,
+          "likes": 94,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "timm/vit_small_patch14_dinov2.lvd142m",
+          "downloads": 1314786,
+          "likes": 17,
+          "library": "timm",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/vit-base-patch16-224-in21k",
+          "downloads": 1259174,
+          "likes": 434,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "timm/vit_base_patch14_reg4_dinov2.lvd142m",
+          "downloads": 900256,
+          "likes": 15,
+          "library": "timm",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:image-segmentation",
+      "type": "hf_task",
+      "label": "Image Segmentation",
+      "pipeline_tag": "image-segmentation",
+      "modality": "vision_2d",
+      "input_types": [
+        "raster_flat"
+      ],
+      "output_types": [
+        "mask_pair",
+        "raster_layered"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "ZhengPeng7/BiRefNet",
+          "downloads": 961963,
+          "likes": 691,
+          "library": "birefnet",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "briaai/RMBG-2.0",
+          "downloads": 385487,
+          "likes": 1685,
+          "library": "transformers",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "facebook/mask2former-swin-large-ade-semantic",
+          "downloads": 383308,
+          "likes": 33,
+          "library": "transformers",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "CIDAS/clipseg-rd64-refined",
+          "downloads": 308200,
+          "likes": 142,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "shi-labs/oneformer_cityscapes_swin_large",
+          "downloads": 302477,
+          "likes": 3,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "app:photocraft",
+      "type": "pixos_app",
+      "label": "photocraft"
+    },
+    {
+      "id": "dt:mask_pair",
+      "type": "data_type",
+      "label": "mask_pair"
+    },
+    {
+      "id": "dt:raster_layered",
+      "type": "data_type",
+      "label": "raster_layered"
+    },
+    {
+      "id": "gpu:L4",
+      "type": "colab_gpu",
+      "label": "L4"
+    },
+    {
+      "id": "task:image-text-to-image",
+      "type": "hf_task",
+      "label": "Image-Text-to-Image",
+      "pipeline_tag": "image-text-to-image",
+      "modality": "vision_2d",
+      "input_types": [
+        "raster_flat",
+        "text_prompt"
+      ],
+      "output_types": [
+        "raster_flat"
+      ],
+      "colab_gpu": "L4",
+      "runtime": "comfyui",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "Novice25/Qwen-Image-Edit-Rapid-AIO-GGUF",
+          "downloads": 132114,
+          "likes": 313,
+          "library": "",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "Qwen/Qwen-Image-Layered",
+          "downloads": 119520,
+          "likes": 1202,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "HiDream-ai/HiDream-O1-Image",
+          "downloads": 53460,
+          "likes": 565,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "unsloth/Qwen-Image-Layered-GGUF",
+          "downloads": 46282,
+          "likes": 79,
+          "library": "ggml",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "OS-Software/Qwen3.8-27B-Uncensored-Heretic-v3-GGUF",
+          "downloads": 26715,
+          "likes": 27,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:image-text-to-text",
+      "type": "hf_task",
+      "label": "Image-Text-to-Text",
+      "pipeline_tag": "image-text-to-text",
+      "modality": "multimodal",
+      "input_types": [
+        "raster_flat",
+        "text_prompt"
+      ],
+      "output_types": [
+        "text_prompt"
+      ],
+      "colab_gpu": "L4",
+      "runtime": "vllm",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "microsoft/Florence-2-base",
+          "downloads": 24133070,
+          "likes": 446,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+          "downloads": 7800325,
+          "likes": 1355,
+          "library": "gguf",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Qwen/Qwen3.8-27B-FP8",
+          "downloads": 6776117,
+          "likes": 1029,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "zai-org/GLM-5.3-Flash",
+          "downloads": 5971792,
+          "likes": 3369,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "Qwen/Qwen3.8-27B",
+          "downloads": 5595700,
+          "likes": 22005,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "mod:video",
+      "type": "modality",
+      "label": "video"
+    },
+    {
+      "id": "task:image-text-to-video",
+      "type": "hf_task",
+      "label": "Image-Text-to-Video",
+      "pipeline_tag": "image-text-to-video",
+      "modality": "video",
+      "input_types": [
+        "raster_flat",
+        "text_prompt"
+      ],
+      "output_types": [
+        "video_clip"
+      ],
+      "colab_gpu": "A100",
+      "runtime": "comfyui",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "MiniMaxAI/MiniMax-H3",
+          "downloads": 5974796,
+          "likes": 7464,
+          "library": "minimax-h3",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "unsloth/MiniMax-H3-GGUF",
+          "downloads": 3774406,
+          "likes": 461,
+          "library": "gguf",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "VideoRebirthAI/hyperflow-h3-flash",
+          "downloads": 1032424,
+          "likes": 375,
+          "library": "minimax-h3",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "Abiray/MiniMax-H3-Pruned-GGUF",
+          "downloads": 936048,
+          "likes": 98,
+          "library": "",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "MATLOWAI/minimax-h3-fused-turbo-int8-convrot",
+          "downloads": 422813,
+          "likes": 321,
+          "library": "diffusion-single-file",
+          "license": "other",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "dt:video_clip",
+      "type": "data_type",
+      "label": "video_clip"
+    },
+    {
+      "id": "mod:spatial_3d",
+      "type": "modality",
+      "label": "spatial_3d"
+    },
+    {
+      "id": "task:image-to-3d",
+      "type": "hf_task",
+      "label": "Image-to-3D",
+      "pipeline_tag": "image-to-3d",
+      "modality": "spatial_3d",
+      "input_types": [
+        "raster_flat"
+      ],
+      "output_types": [
+        "mesh_static"
+      ],
+      "colab_gpu": "L4",
+      "runtime": "comfyui",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "microsoft/TRELLIS-image-large",
+          "downloads": 2485384,
+          "likes": 728,
+          "library": "trellis",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "microsoft/TRELLIS.2-4B",
+          "downloads": 2440402,
+          "likes": 1591,
+          "library": "trellis2",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "facebook/VGGT-1B",
+          "downloads": 924234,
+          "likes": 160,
+          "library": "",
+          "license": "cc-by-nc-4.0",
+          "gated": false
+        },
+        {
+          "id": "TencentARC/InstantMesh",
+          "downloads": 386491,
+          "likes": 350,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "tencent/Hunyuan3D-2",
+          "downloads": 335627,
+          "likes": 1891,
+          "library": "hunyuan3d-2",
+          "license": "other",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "app:godot",
+      "type": "pixos_app",
+      "label": "godot"
+    },
+    {
+      "id": "dt:mesh_static",
+      "type": "data_type",
+      "label": "mesh_static"
+    },
+    {
+      "id": "task:image-to-image",
+      "type": "hf_task",
+      "label": "Image-to-Image",
+      "pipeline_tag": "image-to-image",
+      "modality": "vision_2d",
+      "input_types": [
+        "raster_flat",
+        "raster_layered"
+      ],
+      "output_types": [
+        "raster_flat"
+      ],
+      "colab_gpu": "L4",
+      "runtime": "comfyui",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "unsloth/Qwen-Image-Edit-2511-GGUF",
+          "downloads": 1096166,
+          "likes": 666,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "lightx2v/Qwen-Image-Edit-2511-Lightning",
+          "downloads": 916305,
+          "likes": 553,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "black-forest-labs/flux-3-image-klein-comfy",
+          "downloads": 830099,
+          "likes": 4851,
+          "library": "diffusion-single-file",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "black-forest-labs/FLUX.2-klein-4b-fp8",
+          "downloads": 651413,
+          "likes": 105,
+          "library": "diffusion-single-file",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "black-forest-labs/FLUX.2-klein-base-4B",
+          "downloads": 617554,
+          "likes": 203,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:image-to-text",
+      "type": "hf_task",
+      "label": "Image-to-Text",
+      "pipeline_tag": "image-to-text",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "zai-org/GLM-OCR",
+          "downloads": 2374969,
+          "likes": 2253,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "Salesforce/blip-image-captioning-base",
+          "downloads": 1092412,
+          "likes": 908,
+          "library": "transformers",
+          "license": "bsd-3-clause",
+          "gated": false
+        },
+        {
+          "id": "PaddlePaddle/PP-OCRv5_server_det",
+          "downloads": 467653,
+          "likes": 75,
+          "library": "PaddleOCR",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "PaddlePaddle/UVDoc",
+          "downloads": 437598,
+          "likes": 14,
+          "library": "PaddleOCR",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Salesforce/blip-image-captioning-large",
+          "downloads": 384514,
+          "likes": 1509,
+          "library": "transformers",
+          "license": "bsd-3-clause",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:image-to-video",
+      "type": "hf_task",
+      "label": "Image-to-Video",
+      "pipeline_tag": "image-to-video",
+      "modality": "video",
+      "input_types": [
+        "raster_flat"
+      ],
+      "output_types": [
+        "video_clip"
+      ],
+      "colab_gpu": "A100",
+      "runtime": "comfyui",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "Comfy-Org/Wan-2.2",
+          "downloads": 10744561,
+          "likes": 1077,
+          "library": "diffusion-single-file",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Lightricks/LTX-2.5",
+          "downloads": 3088512,
+          "likes": 13863,
+          "library": "diffusion-single-file",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "Lightricks/LTX-Video",
+          "downloads": 1446254,
+          "likes": 2445,
+          "library": "diffusers",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "QuantStack/Wan2.2-I2V-A14B-GGUF",
+          "downloads": 1294096,
+          "likes": 484,
+          "library": "gguf",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "WarmBloodAban/Minimax-h3_Singularity",
+          "downloads": 1125221,
+          "likes": 1031,
+          "library": "minimax-h3",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:keypoint-detection",
+      "type": "hf_task",
+      "label": "Keypoint Detection",
+      "pipeline_tag": "keypoint-detection",
+      "modality": "vision_2d",
+      "input_types": [
+        "raster_flat"
+      ],
+      "output_types": [
+        "keypoints",
+        "mesh_rigged"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "comfyui",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "usyd-community/vitpose-base-simple",
+          "downloads": 331885,
+          "likes": 36,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "usyd-community/vitpose-plus-huge",
+          "downloads": 107003,
+          "likes": 20,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "facebook/sapiens2-pose-1b",
+          "downloads": 95202,
+          "likes": 15,
+          "library": "sapiens2",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "usyd-community/vitpose-plus-large",
+          "downloads": 34132,
+          "likes": 7,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "akore/rtmw-l-256x192",
+          "downloads": 31759,
+          "likes": 2,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "dt:keypoints",
+      "type": "data_type",
+      "label": "keypoints"
+    },
+    {
+      "id": "dt:mesh_rigged",
+      "type": "data_type",
+      "label": "mesh_rigged"
+    },
+    {
+      "id": "task:mask-generation",
+      "type": "hf_task",
+      "label": "Mask Generation",
+      "pipeline_tag": "mask-generation",
+      "modality": "vision_2d",
+      "input_types": [
+        "raster_flat"
+      ],
+      "output_types": [
+        "mask_pair",
+        "raster_layered"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "sam3/comfyui",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "facebook/sam3",
+          "downloads": 1710912,
+          "likes": 8456,
+          "library": "transformers",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "facebook/sam-vit-base",
+          "downloads": 446398,
+          "likes": 178,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "facebook/sam2.1-hiera-large",
+          "downloads": 347506,
+          "likes": 158,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Comfy-Org/BiRefNet",
+          "downloads": 289225,
+          "likes": 67,
+          "library": "diffusion-single-file",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "facebook/sam-vit-huge",
+          "downloads": 228381,
+          "likes": 205,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:object-detection",
+      "type": "hf_task",
+      "label": "Object Detection",
+      "pipeline_tag": "object-detection",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "microsoft/table-transformer-structure-recognition",
+          "downloads": 1180004,
+          "likes": 244,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "PekingU/rtdetr_r101vd_coco_o365",
+          "downloads": 997765,
+          "likes": 35,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "hustvl/yolos-small",
+          "downloads": 756309,
+          "likes": 100,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "PaddlePaddle/PP-DocLayoutV3_safetensors",
+          "downloads": 550348,
+          "likes": 60,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "microsoft/table-transformer-detection",
+          "downloads": 348896,
+          "likes": 446,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:question-answering",
+      "type": "hf_task",
+      "label": "Question Answering",
+      "pipeline_tag": "question-answering",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "deepset/roberta-base-squad2",
+          "downloads": 340716,
+          "likes": 979,
+          "library": "transformers",
+          "license": "cc-by-4.0",
+          "gated": false
+        },
+        {
+          "id": "deepset/bert-large-uncased-whole-word-masking-squad2",
+          "downloads": 196930,
+          "likes": 31,
+          "library": "transformers",
+          "license": "cc-by-4.0",
+          "gated": false
+        },
+        {
+          "id": "monologg/koelectra-small-v2-distilled-korquad-384",
+          "downloads": 166110,
+          "likes": 7,
+          "library": "transformers",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "deepset/tinyroberta-squad2",
+          "downloads": 164159,
+          "likes": 115,
+          "library": "transformers",
+          "license": "cc-by-4.0",
+          "gated": false
+        },
+        {
+          "id": "distilbert/distilbert-base-cased-distilled-squad",
+          "downloads": 147214,
+          "likes": 280,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:reinforcement-learning",
+      "type": "hf_task",
+      "label": "Reinforcement Learning",
+      "pipeline_tag": "reinforcement-learning",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "HumanCompatibleAI/ppo-seals-CartPole-v0",
+          "downloads": 40369,
+          "likes": 20,
+          "library": "stable-baselines3",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "mradermacher/InnoSpark3.2-27B-1102-i1-GGUF",
+          "downloads": 16469,
+          "likes": 0,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "HumanCompatibleAI/ppo-Pendulum-v1",
+          "downloads": 13794,
+          "likes": 6,
+          "library": "stable-baselines3",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "mradermacher/Omni-Edu-Pro-9B-i1-GGUF",
+          "downloads": 10079,
+          "likes": 1,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "rezabyt/qwen35-9b-ft-frc2-150",
+          "downloads": 9174,
+          "likes": 0,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:sentence-similarity",
+      "type": "hf_task",
+      "label": "Sentence Similarity",
+      "pipeline_tag": "sentence-similarity",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "sentence-transformers/all-MiniLM-L6-v2",
+          "downloads": 161473289,
+          "likes": 6201,
+          "library": "sentence-transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "BAAI/bge-m3",
+          "downloads": 36371503,
+          "likes": 4046,
+          "library": "sentence-transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          "downloads": 24619258,
+          "likes": 1520,
+          "library": "sentence-transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "sentence-transformers/all-mpnet-base-v2",
+          "downloads": 18754142,
+          "likes": 1412,
+          "library": "sentence-transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "nomic-ai/nomic-embed-text-v1.5",
+          "downloads": 11132798,
+          "likes": 999,
+          "library": "sentence-transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:summarization",
+      "type": "hf_task",
+      "label": "Summarization",
+      "pipeline_tag": "summarization",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "facebook/bart-large-cnn",
+          "downloads": 1017437,
+          "likes": 1662,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "pszemraj/long-t5-tglobal-base-sci-simplify",
+          "downloads": 224694,
+          "likes": 10,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "sshleifer/distilbart-cnn-12-6",
+          "downloads": 215483,
+          "likes": 331,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/pegasus-xsum",
+          "downloads": 91658,
+          "likes": 235,
+          "library": "transformers",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "philschmid/bart-large-cnn-samsum",
+          "downloads": 62007,
+          "likes": 268,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:table-question-answering",
+      "type": "hf_task",
+      "label": "Table Question Answering",
+      "pipeline_tag": "table-question-answering",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "google/tapas-base-finetuned-wtq",
+          "downloads": 11491,
+          "likes": 250,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "lysandre/tiny-tapas-random-wtq",
+          "downloads": 3715,
+          "likes": 0,
+          "library": "transformers",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "lysandre/tiny-tapas-random-sqa",
+          "downloads": 3289,
+          "likes": 0,
+          "library": "transformers",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "google/tapas-tiny-finetuned-sqa",
+          "downloads": 2660,
+          "likes": 9,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/tapas-base-finetuned-sqa",
+          "downloads": 1772,
+          "likes": 14,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:tabular-classification",
+      "type": "hf_task",
+      "label": "Tabular Classification",
+      "pipeline_tag": "tabular-classification",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "autogluon/mitra-classifier",
+          "downloads": 269695,
+          "likes": 45,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "autogluon/mitra-classifier-2",
+          "downloads": 251498,
+          "likes": 11,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "LG-AI-Research/EXAONE-Tabular",
+          "downloads": 175537,
+          "likes": 14,
+          "library": "",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "Synthefy/Nori",
+          "downloads": 66662,
+          "likes": 15,
+          "library": "synthefy-nori",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "SAP/sap-rpt-1-oss",
+          "downloads": 36258,
+          "likes": 117,
+          "library": "sap-rpt-1-oss",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:tabular-regression",
+      "type": "hf_task",
+      "label": "Tabular Regression",
+      "pipeline_tag": "tabular-regression",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "autogluon/mitra-regressor-2",
+          "downloads": 399141,
+          "likes": 11,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "autogluon/mitra-regressor",
+          "downloads": 354667,
+          "likes": 34,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Prior-Labs/TabPFN-v2-reg",
+          "downloads": 36973,
+          "likes": 68,
+          "library": "tabpfn",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "Synthefy/Nori-1-5",
+          "downloads": 20735,
+          "likes": 0,
+          "library": "synthefy-nori",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "NatLabRockies/routee-powertrain-model-library",
+          "downloads": 5543,
+          "likes": 1,
+          "library": "routee-powertrain",
+          "license": "bsd-3-clause",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:text-classification",
+      "type": "hf_task",
+      "label": "Text Classification",
+      "pipeline_tag": "text-classification",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "BAAI/bge-reranker-v2-m3",
+          "downloads": 14445937,
+          "likes": 1326,
+          "library": "sentence-transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Arunavaonly/Bangla-twoclass-Sentiment-Analyzer",
+          "downloads": 3487214,
+          "likes": 18,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "ProsusAI/finbert",
+          "downloads": 3371502,
+          "likes": 1315,
+          "library": "transformers",
+          "license": "cc-by-nc-sa-4.0",
+          "gated": false
+        },
+        {
+          "id": "distilbert/distilbert-base-uncased-finetuned-sst-2-english",
+          "downloads": 3147138,
+          "likes": 1025,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+          "downloads": 2318670,
+          "likes": 862,
+          "library": "transformers",
+          "license": "cc-by-4.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "mod:text_llm",
+      "type": "modality",
+      "label": "text_llm"
+    },
+    {
+      "id": "task:text-generation",
+      "type": "hf_task",
+      "label": "Text Generation",
+      "pipeline_tag": "text-generation",
+      "modality": "text_llm",
+      "input_types": [
+        "text_prompt"
+      ],
+      "output_types": [
+        "text_prompt"
+      ],
+      "colab_gpu": "A100",
+      "runtime": "vllm",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "openai-community/gpt2",
+          "downloads": 32180050,
+          "likes": 4379,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "Qwen/Qwen3-0.6B",
+          "downloads": 13416305,
+          "likes": 1948,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Qwen/Qwen3-14B",
+          "downloads": 13263625,
+          "likes": 561,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V3.2",
+          "downloads": 12389583,
+          "likes": 1622,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "Qwen/Qwen3-4B-Instruct-2507",
+          "downloads": 11311572,
+          "likes": 1076,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "app:pi",
+      "type": "pixos_app",
+      "label": "pi"
+    },
+    {
+      "id": "task:text-ranking",
+      "type": "hf_task",
+      "label": "Text Ranking",
+      "pipeline_tag": "text-ranking",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "cross-encoder/ms-marco-MiniLM-L6-v2",
+          "downloads": 53030368,
+          "likes": 462,
+          "library": "sentence-transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "cross-encoder/ms-marco-MiniLM-L4-v2",
+          "downloads": 2776965,
+          "likes": 54,
+          "library": "sentence-transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Qwen/Qwen3-Reranker-4B",
+          "downloads": 2678988,
+          "likes": 199,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "hindsight-ai/hs-rerank-1",
+          "downloads": 2502720,
+          "likes": 10,
+          "library": "sentence-transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "Alibaba-NLP/gte-reranker-modernbert-base",
+          "downloads": 1351718,
+          "likes": 113,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:text-to-3d",
+      "type": "hf_task",
+      "label": "Text-to-3D",
+      "pipeline_tag": "text-to-3d",
+      "modality": "spatial_3d",
+      "input_types": [
+        "text_prompt"
+      ],
+      "output_types": [
+        "mesh_static"
+      ],
+      "colab_gpu": "L4",
+      "runtime": "comfyui",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "microsoft/TRELLIS-text-xlarge",
+          "downloads": 14570,
+          "likes": 92,
+          "library": "trellis",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "microsoft/TRELLIS-text-large",
+          "downloads": 6919,
+          "likes": 22,
+          "library": "trellis",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "openai/shap-e",
+          "downloads": 5088,
+          "likes": 302,
+          "library": "diffusers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "bartowski/LLaMA-Mesh-GGUF",
+          "downloads": 4566,
+          "likes": 51,
+          "library": "",
+          "license": "llama3.1",
+          "gated": false
+        },
+        {
+          "id": "AvaLovelace/BrickGPT",
+          "downloads": 2997,
+          "likes": 15,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "mode:both",
+      "type": "exec_mode",
+      "label": "both"
+    },
+    {
+      "id": "task:text-to-image",
+      "type": "hf_task",
+      "label": "Text-to-Image",
+      "pipeline_tag": "text-to-image",
+      "modality": "vision_2d",
+      "input_types": [
+        "text_prompt"
+      ],
+      "output_types": [
+        "raster_flat"
+      ],
+      "colab_gpu": "L4",
+      "runtime": "comfyui",
+      "exec_mode": "both",
+      "top_models": [
+        {
+          "id": "Comfy-Org/Qwen-Image-2.1",
+          "downloads": 8906941,
+          "likes": 1382,
+          "library": "diffusion-single-file",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "Comfy-Org/MiniMax-H3-Image",
+          "downloads": 5052954,
+          "likes": 814,
+          "library": "diffusion-single-file",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "Comfy-Org/Krea-2",
+          "downloads": 4850232,
+          "likes": 924,
+          "library": "diffusion-single-file",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "stabilityai/stable-diffusion-xl-base-1.0",
+          "downloads": 4740897,
+          "likes": 8519,
+          "library": "diffusers",
+          "license": "openrail++",
+          "gated": false
+        },
+        {
+          "id": "unsloth/Qwen-Image-2.1-Turbo-GGUF",
+          "downloads": 2208158,
+          "likes": 117,
+          "library": "gguf",
+          "license": "other",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:text-to-speech",
+      "type": "hf_task",
+      "label": "Text-to-Speech",
+      "pipeline_tag": "text-to-speech",
+      "modality": "audio",
+      "input_types": [
+        "text_prompt"
+      ],
+      "output_types": [
+        "audio_clip"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "tts",
+      "exec_mode": "both",
+      "top_models": [
+        {
+          "id": "hexgrad/Kokoro-82M",
+          "downloads": 13833694,
+          "likes": 7570,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "audio-cpp/audio.cpp-gguf",
+          "downloads": 10015303,
+          "likes": 348,
+          "library": "audio.cpp",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "coqui/XTTS-v2",
+          "downloads": 4637564,
+          "likes": 3997,
+          "library": "coqui",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "k2-fsa/OmniVoice",
+          "downloads": 4344284,
+          "likes": 1762,
+          "library": "omnivoice",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "ResembleAI/chatterbox",
+          "downloads": 2980286,
+          "likes": 1937,
+          "library": "chatterbox",
+          "license": "mit",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:text-to-video",
+      "type": "hf_task",
+      "label": "Text-to-Video",
+      "pipeline_tag": "text-to-video",
+      "modality": "video",
+      "input_types": [
+        "text_prompt"
+      ],
+      "output_types": [
+        "video_clip"
+      ],
+      "colab_gpu": "A100",
+      "runtime": "comfyui",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "QuantStack/Wan2.2-T2V-A14B-GGUF",
+          "downloads": 695130,
+          "likes": 328,
+          "library": "gguf",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "QuantStack/Wan2.2-TI2V-5B-GGUF",
+          "downloads": 579344,
+          "likes": 269,
+          "library": "gguf",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+          "downloads": 434713,
+          "likes": 178,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "alibaba-pai/Wan2.2-VACE-Fun-A14B",
+          "downloads": 389457,
+          "likes": 131,
+          "library": "videox_fun",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "t8star/Vdn-Minimax-H3-Comfy",
+          "downloads": 382941,
+          "likes": 27,
+          "library": "minimax-h3",
+          "license": "other",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:token-classification",
+      "type": "hf_task",
+      "label": "Token Classification",
+      "pipeline_tag": "token-classification",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "w11wo/indonesian-roberta-base-posp-tagger",
+          "downloads": 3703051,
+          "likes": 24,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "StanfordAIMI/stanford-deidentifier-base",
+          "downloads": 1480006,
+          "likes": 94,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "flair/ner-german-large",
+          "downloads": 1265717,
+          "likes": 45,
+          "library": "flair",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "dslim/bert-base-NER",
+          "downloads": 933400,
+          "likes": 752,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "microsoft/llmlingua-2-bert-base-multilingual-cased-meetingbank",
+          "downloads": 925402,
+          "likes": 67,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:translation",
+      "type": "hf_task",
+      "label": "Translation",
+      "pipeline_tag": "translation",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "google-t5/t5-small",
+          "downloads": 16154162,
+          "likes": 708,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google-t5/t5-base",
+          "downloads": 2341109,
+          "likes": 815,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "facebook/nllb-200-distilled-600M",
+          "downloads": 630852,
+          "likes": 1023,
+          "library": "transformers",
+          "license": "cc-by-nc-4.0",
+          "gated": false
+        },
+        {
+          "id": "Helsinki-NLP/opus-mt-en-ru",
+          "downloads": 474029,
+          "likes": 101,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Helsinki-NLP/opus-mt-mul-en",
+          "downloads": 402429,
+          "likes": 89,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:unconditional-image-generation",
+      "type": "hf_task",
+      "label": "Unconditional Image Generation",
+      "pipeline_tag": "unconditional-image-generation",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "Comfy-Org/RelayVSR",
+          "downloads": 442661,
+          "likes": 269,
+          "library": "diffusion-single-file",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/ddpm-cifar10-32",
+          "downloads": 30136,
+          "likes": 105,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/ncsnpp-celebahq-256",
+          "downloads": 8410,
+          "likes": 7,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/ddpm-celebahq-256",
+          "downloads": 3704,
+          "likes": 65,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "CompVis/ldm-celebahq-256",
+          "downloads": 2978,
+          "likes": 51,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:video-classification",
+      "type": "hf_task",
+      "label": "Video Classification",
+      "pipeline_tag": "video-classification",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "facebook/vjepa2-vitl-fpc64-256",
+          "downloads": 398544,
+          "likes": 223,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "microsoft/xclip-large-patch14",
+          "downloads": 158492,
+          "likes": 23,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "facebook/vjepa2-vitg-fpc64-256",
+          "downloads": 96555,
+          "likes": 62,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "KoreaPeter/ms-eff-gcvit-deepfake-b0-kodf",
+          "downloads": 93461,
+          "likes": 3,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "KoreaPeter/ms-eff-gcvit-deepfake-b5-ff-plus-plus",
+          "downloads": 86109,
+          "likes": 2,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:video-text-to-text",
+      "type": "hf_task",
+      "label": "Video-Text-to-Text",
+      "pipeline_tag": "video-text-to-text",
+      "modality": "multimodal",
+      "input_types": [
+        "video_clip",
+        "text_prompt"
+      ],
+      "output_types": [
+        "text_prompt"
+      ],
+      "colab_gpu": "L4",
+      "runtime": "vllm",
+      "exec_mode": "on-demand",
+      "top_models": [
+        {
+          "id": "llava-hf/LLaVA-NeXT-Video-7B-hf",
+          "downloads": 22029,
+          "likes": 129,
+          "library": "transformers",
+          "license": "llama2",
+          "gated": false
+        },
+        {
+          "id": "tencent/WeMM-Video-2B-GGUF",
+          "downloads": 12835,
+          "likes": 8,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "lmms-lab/LLaVA-Video-7B-Qwen2",
+          "downloads": 11425,
+          "likes": 127,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "tencent/WeMM-Video-35BA3B-GGUF",
+          "downloads": 9660,
+          "likes": 7,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "tencent/WeMM-Video-9B-GGUF",
+          "downloads": 9000,
+          "likes": 9,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:video-to-video",
+      "type": "hf_task",
+      "label": "Video-to-Video",
+      "pipeline_tag": "video-to-video",
+      "modality": "video",
+      "input_types": [
+        "video_clip"
+      ],
+      "output_types": [
+        "video_clip"
+      ],
+      "colab_gpu": "A100",
+      "runtime": "comfyui",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "Efficient-Large-Model/Open-H3-Regenerate-2K",
+          "downloads": 3240518,
+          "likes": 262,
+          "library": "minimax-h3",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "numz/SeedVR2_comfyUI",
+          "downloads": 763104,
+          "likes": 341,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "QuantStack/Wan2.2-Animate-14B-GGUF",
+          "downloads": 392739,
+          "likes": 239,
+          "library": "gguf",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "Viggle/Viggle-Remake",
+          "downloads": 366109,
+          "likes": 539,
+          "library": "minimax-h3",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "Wan-AI/Wan2.2-Animate-14B",
+          "downloads": 233141,
+          "likes": 1329,
+          "library": "diffusers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:visual-document-retrieval",
+      "type": "hf_task",
+      "label": "Visual Document Retrieval",
+      "pipeline_tag": "visual-document-retrieval",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "jinaai/jina-embeddings-v4",
+          "downloads": 193638,
+          "likes": 547,
+          "library": "transformers",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "vidore/colqwen2-v1.0",
+          "downloads": 50318,
+          "likes": 122,
+          "library": "colpali",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "vidore/colqwen2.5-v0.2",
+          "downloads": 30059,
+          "likes": 106,
+          "library": "colpali",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "nvidia/Nemotron-3.5-Embed-1B-BF16",
+          "downloads": 28135,
+          "likes": 74,
+          "library": "sentence-transformers",
+          "license": "other",
+          "gated": false
+        },
+        {
+          "id": "TomoroAI/tomoro-colqwen3-embed-4b",
+          "downloads": 26695,
+          "likes": 36,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:visual-question-answering",
+      "type": "hf_task",
+      "label": "Visual Question Answering",
+      "pipeline_tag": "visual-question-answering",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "Salesforce/blip-vqa-base",
+          "downloads": 359304,
+          "likes": 196,
+          "library": "transformers",
+          "license": "bsd-3-clause",
+          "gated": false
+        },
+        {
+          "id": "dandelin/vilt-b32-finetuned-vqa",
+          "downloads": 40500,
+          "likes": 425,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/deplot",
+          "downloads": 33170,
+          "likes": 331,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "TIGER-Lab/VideoScore2",
+          "downloads": 27312,
+          "likes": 5,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "OpenMed/Qwen3.5-2B-MedVL",
+          "downloads": 14180,
+          "likes": 15,
+          "library": "",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:zero-shot-classification",
+      "type": "hf_task",
+      "label": "Zero-Shot Classification",
+      "pipeline_tag": "zero-shot-classification",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "facebook/bart-large-mnli",
+          "downloads": 3619626,
+          "likes": 1643,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+          "downloads": 685691,
+          "likes": 412,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "cross-encoder/nli-deberta-v3-small",
+          "downloads": 277370,
+          "likes": 19,
+          "library": "sentence-transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli",
+          "downloads": 271605,
+          "likes": 325,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "MoritzLaurer/deberta-v3-large-zeroshot-v2.0",
+          "downloads": 216569,
+          "likes": 147,
+          "library": "transformers",
+          "license": "mit",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:zero-shot-image-classification",
+      "type": "hf_task",
+      "label": "Zero-Shot Image Classification",
+      "pipeline_tag": "zero-shot-image-classification",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "openai/clip-vit-base-patch32",
+          "downloads": 16350178,
+          "likes": 1293,
+          "library": "transformers",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "openai/clip-vit-large-patch14",
+          "downloads": 8601728,
+          "likes": 2154,
+          "library": "transformers",
+          "license": "check",
+          "gated": false
+        },
+        {
+          "id": "laion/CLIP-ViT-B-32-laion2B-s34B-b79K",
+          "downloads": 5560167,
+          "likes": 157,
+          "library": "open_clip",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "laion/CLIP-ViT-L-14-laion2B-s32B-b82K",
+          "downloads": 2511823,
+          "likes": 82,
+          "library": "open_clip",
+          "license": "mit",
+          "gated": false
+        },
+        {
+          "id": "google/siglip2-giant-opt-patch16-384",
+          "downloads": 2132039,
+          "likes": 59,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    },
+    {
+      "id": "task:zero-shot-object-detection",
+      "type": "hf_task",
+      "label": "Zero-Shot Object Detection",
+      "pipeline_tag": "zero-shot-object-detection",
+      "modality": "other",
+      "input_types": [
+        "unknown"
+      ],
+      "output_types": [
+        "unknown"
+      ],
+      "colab_gpu": "T4",
+      "runtime": "transformers",
+      "exec_mode": "batch",
+      "top_models": [
+        {
+          "id": "google/owlv2-base-patch16-ensemble",
+          "downloads": 1436133,
+          "likes": 154,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "IDEA-Research/grounding-dino-base",
+          "downloads": 1366189,
+          "likes": 233,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "IDEA-Research/grounding-dino-tiny",
+          "downloads": 638122,
+          "likes": 128,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/owlvit-base-patch32",
+          "downloads": 133299,
+          "likes": 159,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        },
+        {
+          "id": "google/owlv2-base-patch16-finetuned",
+          "downloads": 78632,
+          "likes": 8,
+          "library": "transformers",
+          "license": "apache-2.0",
+          "gated": false
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source": "mod:multimodal",
+      "target": "task:any-to-any",
+      "rel": "contains"
+    },
+    {
+      "source": "task:any-to-any",
+      "target": "gpu:A100",
+      "rel": "runs_on",
+      "runtime": "vllm"
+    },
+    {
+      "source": "task:any-to-any",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:any-to-any",
+      "target": "app:opencode",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:any-to-any",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:any-to-any",
+      "target": "app:artcraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:any-to-any",
+      "rel": "input_to"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:any-to-any",
+      "rel": "input_to"
+    },
+    {
+      "source": "dt:audio_clip",
+      "target": "task:any-to-any",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:any-to-any",
+      "target": "dt:text_prompt",
+      "rel": "emits"
+    },
+    {
+      "source": "task:any-to-any",
+      "target": "dt:raster_flat",
+      "rel": "emits"
+    },
+    {
+      "source": "task:any-to-any",
+      "target": "dt:audio_clip",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:audio-classification",
+      "rel": "contains"
+    },
+    {
+      "source": "task:audio-classification",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:audio-classification",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:audio-classification",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:audio-classification",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:audio-classification",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:audio-text-to-text",
+      "rel": "contains"
+    },
+    {
+      "source": "task:audio-text-to-text",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:audio-text-to-text",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:audio-text-to-text",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:audio-text-to-text",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:audio-text-to-text",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:audio-to-audio",
+      "rel": "contains"
+    },
+    {
+      "source": "task:audio-to-audio",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:audio-to-audio",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:audio-to-audio",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:audio-to-audio",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:audio-to-audio",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:audio",
+      "target": "task:automatic-speech-recognition",
+      "rel": "contains"
+    },
+    {
+      "source": "task:automatic-speech-recognition",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "whisper"
+    },
+    {
+      "source": "task:automatic-speech-recognition",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:automatic-speech-recognition",
+      "target": "app:ffmpeg",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:automatic-speech-recognition",
+      "target": "app:opencode",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:audio_clip",
+      "target": "task:automatic-speech-recognition",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:automatic-speech-recognition",
+      "target": "dt:text_prompt",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:vision_2d",
+      "target": "task:depth-estimation",
+      "rel": "contains"
+    },
+    {
+      "source": "task:depth-estimation",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:depth-estimation",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:depth-estimation",
+      "target": "app:blender",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:depth-estimation",
+      "target": "app:artcraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:depth-estimation",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:depth-estimation",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:depth-estimation",
+      "target": "dt:raster_hdr",
+      "rel": "emits"
+    },
+    {
+      "source": "task:depth-estimation",
+      "target": "dt:depth_map",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:document-question-answering",
+      "rel": "contains"
+    },
+    {
+      "source": "task:document-question-answering",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:document-question-answering",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:document-question-answering",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:document-question-answering",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:document-question-answering",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:feature-extraction",
+      "rel": "contains"
+    },
+    {
+      "source": "task:feature-extraction",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:feature-extraction",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:feature-extraction",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:feature-extraction",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:feature-extraction",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:fill-mask",
+      "rel": "contains"
+    },
+    {
+      "source": "task:fill-mask",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:fill-mask",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:fill-mask",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:fill-mask",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:fill-mask",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:image-classification",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-classification",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:image-classification",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-classification",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:image-classification",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-classification",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:image-feature-extraction",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-feature-extraction",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:image-feature-extraction",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-feature-extraction",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:image-feature-extraction",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-feature-extraction",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:vision_2d",
+      "target": "task:image-segmentation",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-segmentation",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:image-segmentation",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-segmentation",
+      "target": "app:photocraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-segmentation",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:image-segmentation",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-segmentation",
+      "target": "dt:mask_pair",
+      "rel": "emits"
+    },
+    {
+      "source": "task:image-segmentation",
+      "target": "dt:raster_layered",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:vision_2d",
+      "target": "task:image-text-to-image",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-text-to-image",
+      "target": "gpu:L4",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:image-text-to-image",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-text-to-image",
+      "target": "app:photocraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-text-to-image",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:image-text-to-image",
+      "rel": "input_to"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:image-text-to-image",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-text-to-image",
+      "target": "dt:raster_flat",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:multimodal",
+      "target": "task:image-text-to-text",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-text-to-text",
+      "target": "gpu:L4",
+      "rel": "runs_on",
+      "runtime": "vllm"
+    },
+    {
+      "source": "task:image-text-to-text",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-text-to-text",
+      "target": "app:opencode",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-text-to-text",
+      "target": "app:photocraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-text-to-text",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:image-text-to-text",
+      "rel": "input_to"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:image-text-to-text",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-text-to-text",
+      "target": "dt:text_prompt",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:video",
+      "target": "task:image-text-to-video",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-text-to-video",
+      "target": "gpu:A100",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:image-text-to-video",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-text-to-video",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-text-to-video",
+      "target": "app:artcraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-text-to-video",
+      "target": "app:ffmpeg",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:image-text-to-video",
+      "rel": "input_to"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:image-text-to-video",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-text-to-video",
+      "target": "dt:video_clip",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:spatial_3d",
+      "target": "task:image-to-3d",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-to-3d",
+      "target": "gpu:L4",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:image-to-3d",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-to-3d",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-to-3d",
+      "target": "app:blender",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-to-3d",
+      "target": "app:godot",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:image-to-3d",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-to-3d",
+      "target": "dt:mesh_static",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:vision_2d",
+      "target": "task:image-to-image",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-to-image",
+      "target": "gpu:L4",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:image-to-image",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-to-image",
+      "target": "app:photocraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-to-image",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-to-image",
+      "target": "app:artcraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:image-to-image",
+      "rel": "input_to"
+    },
+    {
+      "source": "dt:raster_layered",
+      "target": "task:image-to-image",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-to-image",
+      "target": "dt:raster_flat",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:image-to-text",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-to-text",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:image-to-text",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-to-text",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:image-to-text",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-to-text",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:video",
+      "target": "task:image-to-video",
+      "rel": "contains"
+    },
+    {
+      "source": "task:image-to-video",
+      "target": "gpu:A100",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:image-to-video",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:image-to-video",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-to-video",
+      "target": "app:artcraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:image-to-video",
+      "target": "app:ffmpeg",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:image-to-video",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:image-to-video",
+      "target": "dt:video_clip",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:vision_2d",
+      "target": "task:keypoint-detection",
+      "rel": "contains"
+    },
+    {
+      "source": "task:keypoint-detection",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:keypoint-detection",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:keypoint-detection",
+      "target": "app:blender",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:keypoint-detection",
+      "target": "app:artcraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:keypoint-detection",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:keypoint-detection",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:keypoint-detection",
+      "target": "dt:keypoints",
+      "rel": "emits"
+    },
+    {
+      "source": "task:keypoint-detection",
+      "target": "dt:mesh_rigged",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:vision_2d",
+      "target": "task:mask-generation",
+      "rel": "contains"
+    },
+    {
+      "source": "task:mask-generation",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "sam3/comfyui"
+    },
+    {
+      "source": "task:mask-generation",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:mask-generation",
+      "target": "app:photocraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:mask-generation",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:raster_flat",
+      "target": "task:mask-generation",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:mask-generation",
+      "target": "dt:mask_pair",
+      "rel": "emits"
+    },
+    {
+      "source": "task:mask-generation",
+      "target": "dt:raster_layered",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:object-detection",
+      "rel": "contains"
+    },
+    {
+      "source": "task:object-detection",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:object-detection",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:object-detection",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:object-detection",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:object-detection",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:question-answering",
+      "rel": "contains"
+    },
+    {
+      "source": "task:question-answering",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:question-answering",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:question-answering",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:question-answering",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:question-answering",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:reinforcement-learning",
+      "rel": "contains"
+    },
+    {
+      "source": "task:reinforcement-learning",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:reinforcement-learning",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:reinforcement-learning",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:reinforcement-learning",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:reinforcement-learning",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:sentence-similarity",
+      "rel": "contains"
+    },
+    {
+      "source": "task:sentence-similarity",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:sentence-similarity",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:sentence-similarity",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:sentence-similarity",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:sentence-similarity",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:summarization",
+      "rel": "contains"
+    },
+    {
+      "source": "task:summarization",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:summarization",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:summarization",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:summarization",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:summarization",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:table-question-answering",
+      "rel": "contains"
+    },
+    {
+      "source": "task:table-question-answering",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:table-question-answering",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:table-question-answering",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:table-question-answering",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:table-question-answering",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:tabular-classification",
+      "rel": "contains"
+    },
+    {
+      "source": "task:tabular-classification",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:tabular-classification",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:tabular-classification",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:tabular-classification",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:tabular-classification",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:tabular-regression",
+      "rel": "contains"
+    },
+    {
+      "source": "task:tabular-regression",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:tabular-regression",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:tabular-regression",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:tabular-regression",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:tabular-regression",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:text-classification",
+      "rel": "contains"
+    },
+    {
+      "source": "task:text-classification",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:text-classification",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:text-classification",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:text-classification",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:text-classification",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:text_llm",
+      "target": "task:text-generation",
+      "rel": "contains"
+    },
+    {
+      "source": "task:text-generation",
+      "target": "gpu:A100",
+      "rel": "runs_on",
+      "runtime": "vllm"
+    },
+    {
+      "source": "task:text-generation",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:text-generation",
+      "target": "app:opencode",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:text-generation",
+      "target": "app:pi",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:text-generation",
+      "target": "app:godot",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:text-generation",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:text-generation",
+      "target": "dt:text_prompt",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:text-ranking",
+      "rel": "contains"
+    },
+    {
+      "source": "task:text-ranking",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:text-ranking",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:text-ranking",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:text-ranking",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:text-ranking",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:spatial_3d",
+      "target": "task:text-to-3d",
+      "rel": "contains"
+    },
+    {
+      "source": "task:text-to-3d",
+      "target": "gpu:L4",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:text-to-3d",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:text-to-3d",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:text-to-3d",
+      "target": "app:blender",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:text-to-3d",
+      "target": "app:godot",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:text-to-3d",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:text-to-3d",
+      "target": "dt:mesh_static",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:vision_2d",
+      "target": "task:text-to-image",
+      "rel": "contains"
+    },
+    {
+      "source": "task:text-to-image",
+      "target": "gpu:L4",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:text-to-image",
+      "target": "mode:both",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:text-to-image",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:text-to-image",
+      "target": "app:photocraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:text-to-image",
+      "target": "app:artcraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:text-to-image",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:text-to-image",
+      "target": "dt:raster_flat",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:audio",
+      "target": "task:text-to-speech",
+      "rel": "contains"
+    },
+    {
+      "source": "task:text-to-speech",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "tts"
+    },
+    {
+      "source": "task:text-to-speech",
+      "target": "mode:both",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:text-to-speech",
+      "target": "app:ffmpeg",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:text-to-speech",
+      "target": "app:godot",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:text-to-speech",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:text-to-speech",
+      "target": "dt:audio_clip",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:video",
+      "target": "task:text-to-video",
+      "rel": "contains"
+    },
+    {
+      "source": "task:text-to-video",
+      "target": "gpu:A100",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:text-to-video",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:text-to-video",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:text-to-video",
+      "target": "app:artcraft",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:text-to-video",
+      "target": "app:ffmpeg",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:text-to-video",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:text-to-video",
+      "target": "dt:video_clip",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:token-classification",
+      "rel": "contains"
+    },
+    {
+      "source": "task:token-classification",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:token-classification",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:token-classification",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:token-classification",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:token-classification",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:translation",
+      "rel": "contains"
+    },
+    {
+      "source": "task:translation",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:translation",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:translation",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:translation",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:translation",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:unconditional-image-generation",
+      "rel": "contains"
+    },
+    {
+      "source": "task:unconditional-image-generation",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:unconditional-image-generation",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:unconditional-image-generation",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:unconditional-image-generation",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:unconditional-image-generation",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:video-classification",
+      "rel": "contains"
+    },
+    {
+      "source": "task:video-classification",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:video-classification",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:video-classification",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:video-classification",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:video-classification",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:multimodal",
+      "target": "task:video-text-to-text",
+      "rel": "contains"
+    },
+    {
+      "source": "task:video-text-to-text",
+      "target": "gpu:L4",
+      "rel": "runs_on",
+      "runtime": "vllm"
+    },
+    {
+      "source": "task:video-text-to-text",
+      "target": "mode:on-demand",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:video-text-to-text",
+      "target": "app:opencode",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:video-text-to-text",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:video_clip",
+      "target": "task:video-text-to-text",
+      "rel": "input_to"
+    },
+    {
+      "source": "dt:text_prompt",
+      "target": "task:video-text-to-text",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:video-text-to-text",
+      "target": "dt:text_prompt",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:video",
+      "target": "task:video-to-video",
+      "rel": "contains"
+    },
+    {
+      "source": "task:video-to-video",
+      "target": "gpu:A100",
+      "rel": "runs_on",
+      "runtime": "comfyui"
+    },
+    {
+      "source": "task:video-to-video",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:video-to-video",
+      "target": "app:comfyui",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "task:video-to-video",
+      "target": "app:ffmpeg",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:video_clip",
+      "target": "task:video-to-video",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:video-to-video",
+      "target": "dt:video_clip",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:visual-document-retrieval",
+      "rel": "contains"
+    },
+    {
+      "source": "task:visual-document-retrieval",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:visual-document-retrieval",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:visual-document-retrieval",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:visual-document-retrieval",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:visual-document-retrieval",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:visual-question-answering",
+      "rel": "contains"
+    },
+    {
+      "source": "task:visual-question-answering",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:visual-question-answering",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:visual-question-answering",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:visual-question-answering",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:visual-question-answering",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:zero-shot-classification",
+      "rel": "contains"
+    },
+    {
+      "source": "task:zero-shot-classification",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:zero-shot-classification",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:zero-shot-classification",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:zero-shot-classification",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:zero-shot-classification",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:zero-shot-image-classification",
+      "rel": "contains"
+    },
+    {
+      "source": "task:zero-shot-image-classification",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:zero-shot-image-classification",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:zero-shot-image-classification",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:zero-shot-image-classification",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:zero-shot-image-classification",
+      "target": "dt:unknown",
+      "rel": "emits"
+    },
+    {
+      "source": "mod:other",
+      "target": "task:zero-shot-object-detection",
+      "rel": "contains"
+    },
+    {
+      "source": "task:zero-shot-object-detection",
+      "target": "gpu:T4",
+      "rel": "runs_on",
+      "runtime": "transformers"
+    },
+    {
+      "source": "task:zero-shot-object-detection",
+      "target": "mode:batch",
+      "rel": "scheduled_as"
+    },
+    {
+      "source": "task:zero-shot-object-detection",
+      "target": "app:media_triage",
+      "rel": "feeds_app"
+    },
+    {
+      "source": "dt:unknown",
+      "target": "task:zero-shot-object-detection",
+      "rel": "input_to"
+    },
+    {
+      "source": "task:zero-shot-object-detection",
+      "target": "dt:unknown",
+      "rel": "emits"
+    }
+  ]
+}

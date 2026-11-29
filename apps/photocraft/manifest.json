@@ -1,0 +1,11 @@
+{
+  "name": "photocraft",
+  "binaries": ["photocraft-cli", "photocraft"],
+  "protocols": ["cli", "control_socket", "mcp"],
+  "input_types": ["raster_layered", "raster_flat"],
+  "output_types": ["raster_layered", "raster_flat"],
+  "operations": ["extract_mask", "composite_layer", "grade", "batch", "interactive_mask"],
+  "waypipe_gui": true,
+  "headless": true,
+  "bridges": {}
+}

@@ -24,11 +24,12 @@ import threading
 import time
 
 
-def _safe_addnstr(win, y, x, text, attr=0):
+def _safe_addnstr(win, y, x, text, n=None, attr=0):
     """Crash-proof curses write: clamps coords, avoids bottom-right cell.
 
-    Never raises: wraps addnstr in try/except curses.error so a resize
-    mid-draw or a tiny terminal can never kill the TUI.
+    Call as (win, y, x, text[, maxlen[, attr]]). Never raises: wraps
+    addnstr in try/except curses.error so a resize mid-draw or a tiny
+    terminal can never kill the TUI.
     """
     try:
         h, w = win.getmaxyx()
@@ -42,7 +43,14 @@ def _safe_addnstr(win, y, x, text, attr=0):
     # terminals it auto-scrolls and raises or corrupts the screen.
     if y == h - 1 and x >= w - 1:
         return
-    max_len = max(0, w - x - 1)
+    room = max(0, w - x - 1)
+    if n is not None:
+        try:
+            max_len = max(0, min(int(n), room))
+        except (TypeError, ValueError):
+            max_len = room
+    else:
+        max_len = room
     if max_len <= 0:
         return
     try:
@@ -267,6 +275,36 @@ def _collect_history(colab_mod):
     return rows
 
 
+def _collect_services():
+    """Warm service leases via queue_ctl (never raises; [] if unavailable)."""
+    try:
+        from colab.queue_ctl import list_services
+    except ImportError:
+        try:
+            from queue_ctl import list_services  # noqa
+        except ImportError:
+            return []
+    try:
+        return list_services()
+    except Exception:
+        return []
+
+
+def _collect_queue_summary():
+    """Cold batch-queue summary via queue_ctl (never raises; {} if unavailable)."""
+    try:
+        from colab.queue_ctl import queue_summary
+    except ImportError:
+        try:
+            from queue_ctl import queue_summary  # noqa
+        except ImportError:
+            return {}
+    try:
+        return queue_summary()
+    except Exception:
+        return {}
+
+
 def _collect_jobs(colab_mod):
     """Flow queue jobs (never raises)."""
     try:
@@ -402,10 +440,11 @@ def _draw(stdscr, state):
     def _title(y, x0, label, focused):
         _safe_addnstr(stdscr, y, x0 + 1, label, w - x0 - 2, c_focus if focused else curses.A_BOLD)
 
-    # --- Pane 1: LIVE RUNTIMES ---
+    # --- Pane 1: LIVE SERVICES (Warm / On-Demand) ---
     y0, y1, x0, x1 = rt_box
-    _title(y0, x0, "LIVE RUNTIMES" + (" (focused)" if pane == "runtimes" else ""), pane == "runtimes")
+    _title(y0, x0, "LIVE SERVICES (warm)" + (" (focused)" if pane == "runtimes" else ""), pane == "runtimes")
     sessions = state["sessions"]
+    svc_by_session = {s.get("session"): s for s in state.get("services", [])}
     if not sessions:
         _safe_addnstr(stdscr, y0 + 1, x0 + 2, "idle — paste a link below or press [w]", x1 - x0 - 3, c_dim)
     else:
@@ -421,7 +460,9 @@ def _draw(stdscr, state):
             elif health == "BOOTING" and s.get("ports") != "-":
                 health = "BOOTING…"
             acct_tag = f"{s.get('account', '')}:" if acct == "ALL" else ""
-            line = f"{marker} {acct_tag}{s['name']:<14} {s['gpu']:<6} {s.get('uptime', '-'):<6} {s.get('burn', '-'):<8} {s['ports']:<10} {health}"
+            lease = svc_by_session.get(s["name"])
+            pin = f" [PIN:{lease['mode']}]" if lease and not lease.get("idle_expired") else ""
+            line = f"{marker} {acct_tag}{s['name']:<14} {s['gpu']:<6} {s.get('uptime', '-'):<6} {s.get('burn', '-'):<8} {s['ports']:<10} {health}{pin}"
             if idx == state["row_idx"] and pane == "runtimes":
                 attr = c_sel
             elif s["orphaned"]:
@@ -430,20 +471,40 @@ def _draw(stdscr, state):
                 attr = c_ok
             _safe_addnstr(stdscr, y, x0 + 1, line, x1 - x0 - 2, attr)
 
-    # --- Pane 2: RUNTIME & BOOT HISTORY ---
+    # --- Pane 2: FILE-TYPE BATCH QUEUES (Cold / 0 CU) or BOOT HISTORY ([H] toggles) ---
     y0, y1, x0, x1 = hi_box
-    _title(y0, x0, "RUNTIME & BOOT HISTORY" + (" (focused)" if pane == "history" else ""), pane == "history")
-    hist = state["history"]
-    _safe_addnstr(stdscr, y0 + 1, x0 + 2, f"{'WORKFLOW':<13} {'GPU':<5} {'AVG':<7} {'RUNS':>4} {'OK%':>4}", x1 - x0 - 3, curses.A_BOLD)
-    for idx, r in enumerate(hist[:max(1, y1 - y0 - 2)]):
-        y = y0 + 2 + idx
-        if y > y1:
-            break
-        marker = ">" if (idx == state["hist_idx"] and pane == "history") else " "
-        meas = "" if r.get("measured") else "~"
-        line = f"{marker} {r['workflow']:<13} {r['gpu']:<5} {meas}{r['avg_txt']:<6} {r['runs']:>4} {r['ok_pct']:>3}%"
-        attr = c_sel if (idx == state["hist_idx"] and pane == "history") else (c_ok if r.get("measured") else c_dim)
-        _safe_addnstr(stdscr, y, x0 + 1, line, x1 - x0 - 2, attr)
+    show_queues = state.get("pane2_mode", "queues") == "queues"
+    p2_focused = pane in ("queues", "history")
+    p2_title = ("FILE-TYPE BATCH QUEUES (cold/0CU) [H]=history"
+                if show_queues else "RUNTIME & BOOT HISTORY [H]=queues")
+    _title(y0, x0, p2_title + (" (focused)" if p2_focused else ""), p2_focused)
+    if show_queues:
+        qsum = state.get("queue_summary") or {}
+        per_type = qsum.get("per_type", {})
+        if not per_type:
+            _safe_addnstr(stdscr, y0 + 1, x0 + 2, "[E] enqueue file/glob · queues empty (0 CU)", x1 - x0 - 3, c_dim)
+        else:
+            _safe_addnstr(stdscr, y0 + 1, x0 + 2, f"{'FILE-TYPE':<15} {'QUEUED':>6} {'RUN':>4} {'DONE':>5} {'ERR':>4}", x1 - x0 - 3, curses.A_BOLD)
+            for idx, (ft, c) in enumerate(sorted(per_type.items())[:max(1, y1 - y0 - 2)]):
+                y = y0 + 2 + idx
+                if y > y1:
+                    break
+                marker = ">" if (idx == state["hist_idx"] and p2_focused) else " "
+                line = f"{marker} {ft:<15} {c.get('queued', 0):>6} {c.get('running', 0):>4} {c.get('done', 0):>5} {c.get('error', 0):>4}"
+                attr = c_sel if (idx == state["hist_idx"] and p2_focused) else c_dim
+                _safe_addnstr(stdscr, y, x0 + 1, line, x1 - x0 - 2, attr)
+    else:
+        hist = state["history"]
+        _safe_addnstr(stdscr, y0 + 1, x0 + 2, f"{'WORKFLOW':<13} {'GPU':<5} {'AVG':<7} {'RUNS':>4} {'OK%':>4}", x1 - x0 - 3, curses.A_BOLD)
+        for idx, r in enumerate(hist[:max(1, y1 - y0 - 2)]):
+            y = y0 + 2 + idx
+            if y > y1:
+                break
+            marker = ">" if (idx == state["hist_idx"] and pane in ("queues", "history")) else " "
+            # avg_txt already carries "~" for unmeasured priors; don't add another.
+            line = f"{marker} {r['workflow']:<13} {r['gpu']:<5} {r['avg_txt']:<6} {r['runs']:>4} {r['ok_pct']:>3}%"
+            attr = c_sel if (idx == state["hist_idx"] and pane in ("queues", "history")) else (c_ok if r.get("measured") else c_dim)
+            _safe_addnstr(stdscr, y, x0 + 1, line, x1 - x0 - 2, attr)
 
     # --- Pane 3: FLOW PIPELINE QUEUE ---
     _title(flow_y0, 0, "FLOW PIPELINE QUEUE" + (" (focused)" if pane == "flows" else ""), pane == "flows")
@@ -472,12 +533,170 @@ def _draw(stdscr, state):
         _safe_addnstr(stdscr, h - 2, 0, f"> {buf}█"[:w - 1], w - 1, curses.A_BOLD)
     else:
         _safe_addnstr(stdscr, h - 2, 0, "> [i] Paste HF / Civitai URL or command (serve, draft, flow, down)", w - 1, c_dim)
-    _safe_addnstr(stdscr, h - 1, 0, "[Tab] pane [0-9] acct [i] input [Enter] act [a] approve [w] serve [M] matrix [q] quit"[:w - 1], w - 1, c_dim)
+    _safe_addnstr(stdscr, h - 1, 0, "[Tab] pane [H] queues/hist [P] pin [K] reap [E] enqueue [F] plan [S] matrix [q] quit"[:w - 1], w - 1, c_dim)
     stdscr.refresh()
 
 
-def run_tui(colab_mod, initial_account=None, hub=None):
+def tui_socket_path():
+    """Unix socket path for live TUI control (`tui-ctl`).
+
+    Prefers $PIX_SOCKET_DIR, then $XDG_RUNTIME_DIR/pixos, then /tmp/pixos.
+    Creates the parent dir (best effort) so the server can bind.
+    """
+    base = os.environ.get("PIX_SOCKET_DIR")
+    if not base:
+        xdg = os.environ.get("XDG_RUNTIME_DIR")
+        base = os.path.join(xdg, "pixos") if xdg else "/tmp/pixos"
+    try:
+        os.makedirs(base, exist_ok=True)
+    except Exception:
+        pass
+    return os.path.join(base, "colab-tui.sock")
+
+
+def tui_ctl_send(payload, timeout=2.0):
+    """Send a control payload to a running TUI; return the JSON reply dict.
+
+    Raises SystemExit with a helpful message when no TUI is listening.
+    """
+    import socket as _sock
+    path = tui_socket_path()
+    try:
+        s = _sock.socket(_sock.AF_UNIX, _sock.SOCK_STREAM)
+        s.settimeout(timeout)
+        s.connect(path)
+    except Exception:
+        raise SystemExit(f"no colab TUI running (socket {path} unreachable)")
+    try:
+        s.sendall((json.dumps(payload) + "\n").encode())
+        buf = b""
+        while not buf.endswith(b"\n"):
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+    finally:
+        try:
+            s.close()
+        except Exception:
+            pass
+    try:
+        return json.loads(buf.decode() or "{}")
+    except Exception:
+        raise SystemExit("colab TUI returned an unreadable reply")
+
+
+def _start_ipc_server(ipc_queue):
+    """Start a non-blocking Unix-socket IPC server (daemon thread).
+
+    The socket thread NEVER calls curses: it only appends
+    (req_dict, reply_box) to ipc_queue; the main curses loop drains the
+    queue each frame, handles the request, and fills reply_box["reply"].
+    Returns (stop_event, thread, socket_path).
+    """
+    import socket as _sock
+    path = tui_socket_path()
+    try:
+        if os.path.exists(path):
+            os.unlink(path)
+    except Exception:
+        pass
+    srv = _sock.socket(_sock.AF_UNIX, _sock.SOCK_STREAM)
+    try:
+        srv.bind(path)
+    except OSError:
+        return None, None, path
+    srv.listen(5)
+    srv.settimeout(0.5)
+    stop_ev = threading.Event()
+
+    def _serve():
+        while not stop_ev.is_set():
+            try:
+                conn, _ = srv.accept()
+            except Exception:
+                continue
+            try:
+                conn.settimeout(1.5)
+                data = b""
+                while not data.endswith(b"\n"):
+                    chunk = conn.recv(65536)
+                    if not chunk:
+                        break
+                    data += chunk
+                try:
+                    req = json.loads(data.decode() or "{}")
+                except Exception:
+                    req = {}
+                reply_box = {}
+                ipc_queue.append((req, reply_box))
+                # Wait for the main loop to fill the reply (up to 1.5s).
+                deadline = time.time() + 1.5
+                while "reply" not in reply_box and time.time() < deadline:
+                    time.sleep(0.02)
+                reply = reply_box.get("reply", {"ok": False,
+                                                "error": "tui busy"})
+                try:
+                    conn.sendall((json.dumps(reply) + "\n").encode())
+                except Exception:
+                    pass
+            finally:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+        try:
+            srv.close()
+        except Exception:
+            pass
+
+    t = threading.Thread(target=_serve, daemon=True)
+    t.start()
+    return stop_ev, t, path
+
+
+def snapshot_state(colab_mod, account="ALL", hub=None):
+    """Return the 3-pane state dict (hub/account/accounts/sessions/history/jobs).
+
+    Headless: no TTY required.
+    """
+    accounts = ["ALL"] + _discover_accounts(colab_mod)
+    acct = account if account in accounts else "ALL"
+    all_accts = [a for a in accounts if a != "ALL"]
+    try:
+        sessions = _collect_sessions(colab_mod, acct, all_accts, hub=hub)
+    except Exception:
+        sessions = []
+    try:
+        history = _collect_history(colab_mod)
+    except Exception:
+        history = []
+    try:
+        jobs = _collect_jobs(colab_mod)
+    except Exception:
+        jobs = []
+    try:
+        services = _collect_services()
+    except Exception:
+        services = []
+    try:
+        queues = _collect_queue_summary()
+    except Exception:
+        queues = {}
+    return {"hub": hub, "account": acct, "accounts": accounts,
+            "sessions": sessions, "services": services, "queues": queues,
+            "history": history, "jobs": jobs}
+
+
+def run_tui(colab_mod, initial_account=None, hub=None, initial_pane="runtimes",
+            prefill=None, focus_job=None, watch_job=None, snapshot=False):
     """Launch the interactive curses mission-control dashboard for `pixos colab`."""
+    if snapshot:
+        print(json.dumps(snapshot_state(colab_mod,
+                                        initial_account or "ALL",
+                                        hub=hub or _hub()), indent=2))
+        return
+    ipc_holder = {}
     hub = hub or _hub()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         colab_mod.cmd_status(argparse.Namespace(json=False, account=initial_account))
@@ -511,7 +730,11 @@ def run_tui(colab_mod, initial_account=None, hub=None):
         state = {
             "accounts": tabs,
             "acct_idx": acct_idx,
-            "pane": "runtimes",
+            "pane": initial_pane if initial_pane in (
+                "runtimes", "queues", "history", "flows") else "runtimes",
+            "pane2_mode": "queues",
+            "services": [],
+            "queue_summary": {},
             "row_idx": 0,
             "hist_idx": 0,
             "flow_idx": 0,
@@ -545,12 +768,22 @@ def run_tui(colab_mod, initial_account=None, hub=None):
                 jobs = _collect_jobs(colab_mod)
             except Exception:
                 jobs = []
+            try:
+                services = _collect_services()
+            except Exception:
+                services = []
+            try:
+                qsum = _collect_queue_summary()
+            except Exception:
+                qsum = {}
             if token != state.get("refresh_token"):
                 return
             if state["accounts"][state["acct_idx"]] == acct:
                 state["sessions"] = rows
                 state["history"] = hist
                 state["jobs"] = jobs
+                state["services"] = services
+                state["queue_summary"] = qsum
                 if state["row_idx"] >= len(rows):
                     state["row_idx"] = max(0, len(rows) - 1)
                 if state["hist_idx"] >= len(hist):
@@ -746,8 +979,92 @@ def run_tui(colab_mod, initial_account=None, hub=None):
         # and on explicit quota/r/manual refresh.
         refresh(fetch_usage=False)
         prev_health = {}
+        if prefill:
+            state["input_mode"] = True
+            state["input_buf"] = list(prefill)
+            _set_feedback("Prefilled via CLI — Enter to dispatch, Esc to cancel",
+                          "dim")
+        if focus_job:
+            state["pending_focus_job"] = focus_job
+            state["pane"] = "flows"
+        # Live control socket (`tui-ctl`); drained every frame below.
+        ipc_queue = []
+        _ipc_stop, _ipc_thread, _ipc_path = _start_ipc_server(ipc_queue)
+        ipc_holder.update(stop=_ipc_stop, path=_ipc_path)
+
+        def _drain_ipc():
+            while ipc_queue:
+                req, reply_box = ipc_queue.pop(0)
+                cmd = (req.get("cmd") or "").lower()
+                if cmd == "focus" and req.get("pane") in (
+                        "runtimes", "queues", "history", "flows"):
+                    state["pane"] = req["pane"]
+                    if req["pane"] in ("queues", "history"):
+                        state["pane2_mode"] = req["pane"]
+                    reply_box["reply"] = {"ok": True, "pane": state["pane"]}
+                elif cmd == "feedback":
+                    _set_feedback(req.get("msg", ""),
+                                  req.get("kind", "dim"))
+                    reply_box["reply"] = {"ok": True}
+                elif cmd == "inject":
+                    state["input_mode"] = True
+                    state["input_buf"] = list(req.get("text", ""))
+                    _set_feedback("Injected via CLI — Enter to dispatch, "
+                                  "Esc to cancel", "dim")
+                    reply_box["reply"] = {"ok": True}
+                elif cmd == "switch_account":
+                    acct = req.get("account")
+                    if acct in state["accounts"]:
+                        state["acct_idx"] = state["accounts"].index(acct)
+                        refresh(fetch_usage=True)
+                        reply_box["reply"] = {"ok": True,
+                                              "account": acct}
+                    else:
+                        reply_box["reply"] = {"ok": False,
+                                              "error": f"unknown account {acct!r}"}
+                elif cmd == "refresh":
+                    refresh(fetch_usage=True)
+                    reply_box["reply"] = {"ok": True}
+                elif cmd == "snapshot":
+                    reply_box["reply"] = {"ok": True,
+                                          "pane": state.get("pane"),
+                                          "account": state["accounts"][state["acct_idx"]],
+                                          "accounts": state["accounts"],
+                                          "sessions": state["sessions"],
+                                          "jobs": state["jobs"],
+                                          "feedback": state.get("feedback")}
+                else:
+                    reply_box["reply"] = {"ok": False,
+                                          "error": f"unknown cmd {cmd!r}"}
 
         while True:
+            _drain_ipc()
+            if watch_job and state.get("jobs"):
+                for _j in state["jobs"]:
+                    if str(_j.get("id")) == str(watch_job):
+                        stages = _j.get("stages") or []
+                        if stages and all(
+                                str(st.get("status", "")).lower() in (
+                                    "done", "waiting_approval", "error")
+                                for st in stages):
+                            _set_feedback(f"Job {watch_job} settled.", "ok")
+                            try:
+                                if _ipc_stop is not None:
+                                    _ipc_stop.set()
+                            finally:
+                                try:
+                                    if os.path.exists(_ipc_path):
+                                        os.unlink(_ipc_path)
+                                except Exception:
+                                    pass
+                            return
+            if focus_job and state.get("jobs") and \
+                    state.get("pending_focus_job"):
+                for _i, _j in enumerate(state["jobs"]):
+                    if str(_j.get("id")) == str(focus_job):
+                        state["flow_idx"] = _i
+                        state.pop("pending_focus_job", None)
+                        break
             if time.time() - state["last_refresh"] > 30.0:
                 refresh()
             for s in state["sessions"]:
@@ -807,8 +1124,108 @@ def run_tui(colab_mod, initial_account=None, hub=None):
             if ch in (ord("q"), 27):
                 break
             elif ch == 9:  # Tab: cycle pane focus
-                order = ("runtimes", "history", "flows")
+                order = ("runtimes", "queues", "flows")
                 state["pane"] = order[(order.index(pane) + 1) % len(order)]
+                if state["pane"] == "queues":
+                    state["pane2_mode"] = "queues"
+            elif ch in (ord("H"),) :
+                # Toggle pane 2 between batch queues and boot history.
+                state["pane2_mode"] = ("history" if state.get("pane2_mode") == "queues"
+                                       else "queues")
+                state["pane"] = state["pane2_mode"]
+                state["hist_idx"] = 0
+            elif ch == ord("P") and sel:
+                try:
+                    from colab.queue_ctl import (is_protected, pin_service,
+                                                 unpin_service)
+                except ImportError:
+                    try:
+                        from queue_ctl import (is_protected, pin_service,  # noqa
+                                               unpin_service)
+                    except ImportError:
+                        _set_feedback("queue_ctl unavailable", "warn")
+                        is_protected = pin_service = unpin_service = None
+                if pin_service is not None:
+                    if is_protected(sel["name"]):
+                        unpin_service(sel["name"])
+                        _set_feedback(f"Unpinned {sel['name']}", "ok")
+                    else:
+                        mode = _prompt_line(stdscr, "Pin mode (inpaint/llm/space/rig/comfy)",
+                                           "inpaint") or "inpaint"
+                        mode = mode.strip() or "inpaint"
+                        try:
+                            pin_service(sel["name"], mode,
+                                        port=(sel.get("ports_list") or [None])[0])
+                            _set_feedback(f"Pinned {sel['name']} [{mode}]", "ok")
+                        except ValueError as e:
+                            _set_feedback(str(e), "warn")
+                    refresh()
+            elif ch == ord("E"):
+                path = _prompt_line(stdscr, "Enqueue file/glob")
+                if path:
+                    op = _prompt_line(stdscr, "Op (e.g. decimate, grade)", "") or ""
+                    try:
+                        from colab.queue_ctl import enqueue_item
+                    except ImportError:
+                        try:
+                            from queue_ctl import enqueue_item  # noqa
+                        except ImportError:
+                            enqueue_item = None
+                    if enqueue_item is None:
+                        _set_feedback("queue_ctl unavailable", "warn")
+                    else:
+                        import glob as _g
+                        n = 0
+                        for m in (_g.glob(path) or [path]):
+                            enqueue_item(m, op.strip()); n += 1
+                        _set_feedback(f"Enqueued {n} item(s) at 0 CU", "ok")
+                    refresh()
+            elif ch == ord("F"):
+                try:
+                    from colab.queue_ctl import build_batch_plan
+                except ImportError:
+                    try:
+                        from queue_ctl import build_batch_plan  # noqa
+                    except ImportError:
+                        build_batch_plan = None
+                if build_batch_plan is None:
+                    _set_feedback("queue_ctl unavailable", "warn")
+                else:
+                    plan = build_batch_plan()
+                    _set_feedback(f"0-CU plan: {len(plan['groups'])} boot group(s) — "
+                                  + ", ".join(f"{g['file_type']}::{g['model']}x{g['count']}"
+                                              for g in plan["groups"][:3]), "ok")
+            elif ch == ord("S"):
+                # App Capability Matrix: live manifest.json + binary presence.
+                import shutil as _sh2
+                roots = [os.path.join(os.path.dirname(
+                    os.path.dirname(os.path.dirname(__file__))), "apps"),
+                    "apps", "/home/super/pixos/apps"]
+                apps = ["photocraft", "artcraft", "blender",
+                        "comfy-ui", "godot"]
+                lines = ["App Capability Matrix (manifest + binary):"]
+                for app in apps:
+                    man, bins, present = None, [], []
+                    for rt in roots:
+                        mp = os.path.join(rt, app, "manifest.json")
+                        if os.path.isfile(mp):
+                            try:
+                                man = json.load(open(mp))
+                                break
+                            except Exception:
+                                pass
+                    if man:
+                        bins = man.get("binaries", [])
+                        present = [b for b in bins if _sh2.which(b)]
+                        ops = len(man.get("operations", []))
+                        lines.append(f"  {app:<12} ops={ops:<3} "
+                                     f"bin={','.join(bins) or '-'} "
+                                     f"{'OK' if present else 'missing'}")
+                    else:
+                        lines.append(f"  {app:<12} no manifest")
+                _set_feedback(" | ".join(lines[1:3]), "dim")
+                _run_outside_curses(
+                    stdscr, lambda: print("\n".join(lines)))
             elif ch == ord("0"):
                 state["acct_idx"] = 0
                 state["row_idx"] = 0
@@ -823,14 +1240,14 @@ def run_tui(colab_mod, initial_account=None, hub=None):
                 state["input_mode"] = True
                 state["input_buf"] = []
             elif ch in (curses.KEY_UP, ord("k")):
-                if pane == "history" and state["history"]:
+                if pane in ("queues", "history") and state["history"]:
                     state["hist_idx"] = (state["hist_idx"] - 1) % len(state["history"])
                 elif pane == "flows" and state["jobs"]:
                     state["flow_idx"] = (state["flow_idx"] - 1) % len(state["jobs"])
                 elif state["sessions"]:
                     state["row_idx"] = (state["row_idx"] - 1) % len(state["sessions"])
             elif ch in (curses.KEY_DOWN, ord("j")):
-                if pane == "history" and state["history"]:
+                if pane in ("queues", "history") and state["history"]:
                     state["hist_idx"] = (state["hist_idx"] + 1) % len(state["history"])
                 elif pane == "flows" and state["jobs"]:
                     state["flow_idx"] = (state["flow_idx"] + 1) % len(state["jobs"])
@@ -840,7 +1257,7 @@ def run_tui(colab_mod, initial_account=None, hub=None):
                 _set_feedback("Refreshing…", "dim")
                 refresh(fetch_usage=True)
             elif ch in (10, 13):  # Enter: act on focused pane
-                if pane == "history" and state["history"]:
+                if pane in ("queues", "history") and state["history"]:
                     hrow = state["history"][state["hist_idx"]]
                     _do_serve(hrow["workflow"], acct_arg)
                     _set_feedback(f"Serving {hrow['workflow']}…", "ok")
@@ -975,20 +1392,34 @@ def run_tui(colab_mod, initial_account=None, hub=None):
                     )
                 refresh(fetch_usage=True)
             elif ch == ord("K"):
-                hub_host = state.get("hub")
-                if hub_host:
-                    _run_outside_curses(
-                        stdscr,
-                        lambda: colab_mod.delegate_to_hub(hub_host, ["down", "--all", "--idle", "0"]),
-                    )
+                # Reap unpinned only: pinned warm services are protected.
+                try:
+                    from colab.queue_ctl import is_protected as _prot
+                except ImportError:
+                    try:
+                        from queue_ctl import is_protected as _prot  # noqa
+                    except ImportError:
+                        _prot = lambda _s: False
+                pinned = [s["name"] for s in state["sessions"]
+                          if _prot(s["name"])]
+                if pinned:
+                    _set_feedback(f"Reap skipped {len(pinned)} pinned: "
+                                  + ", ".join(pinned[:4]), "warn")
                 else:
-                    _run_outside_curses(
-                        stdscr,
-                        lambda: colab_mod.cmd_down(
-                            argparse.Namespace(name=None, all=True, idle=0, account=sel_acct_arg if sel else acct_arg)
-                        ),
-                    )
-                refresh(fetch_usage=True)
+                    hub_host = state.get("hub")
+                    if hub_host:
+                        _run_outside_curses(
+                            stdscr,
+                            lambda: colab_mod.delegate_to_hub(hub_host, ["down", "--all", "--idle", "0"]),
+                        )
+                    else:
+                        _run_outside_curses(
+                            stdscr,
+                            lambda: colab_mod.cmd_down(
+                                argparse.Namespace(name=None, all=True, idle=0, account=sel_acct_arg if sel else acct_arg)
+                            ),
+                        )
+                    refresh(fetch_usage=True)
             elif ch == ord("w"):
                 wfs = colab_mod.load_workflows()
                 names = sorted(wfs)
@@ -1195,10 +1626,20 @@ def run_tui(colab_mod, initial_account=None, hub=None):
     # try/finally around _run_outside_curses() (def_prog_mode/endwin +
     # reset_prog_mode) guarantees an inner crash never leaves the shell
     # stuck in raw/no-echo mode. No curses calls happen in worker
-    # threads — they only mutate plain dicts/lists in `state`.
+    # threads — socket/IPC threads only mutate plain dicts/lists in
+    # `state`/`ipc_queue`; only _main() draws to stdscr.
     try:
         curses.wrapper(_main)
     finally:
+        # Stop the live-control socket thread and remove the socket file.
+        try:
+            if ipc_holder.get("stop") is not None:
+                ipc_holder["stop"].set()
+            _path = ipc_holder.get("path")
+            if _path and os.path.exists(_path):
+                os.unlink(_path)
+        except Exception:
+            pass
         try:
             curses.endwin()
         except Exception:
