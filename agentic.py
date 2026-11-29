@@ -34,8 +34,9 @@ def emit_event(event_type, payload=None, ndjson=False):
 
 
 def _mod(mod_name, colab_mod=None):
-    if colab_mod is not None:
-        return colab_mod
+    # NOTE: colab_mod is the `colab.colab` command module (CU tables, resolve
+    # helpers), NOT a package handle — always import the real submodule so
+    # launch.classify_url / red.* / registry.* resolve to their own modules.
     try:
         return __import__(f"colab.{mod_name}", fromlist=["x"])
     except ImportError:
@@ -244,6 +245,14 @@ def cmd_create(args, colab_mod=None):
         name=getattr(args, "name", None),
         seed=getattr(args, "seed", 42) or 42,
         backend=getattr(args, "backend", "colab") or "colab")
+    # --no-drive recorded on the job: stages must prefer VM-local /tmp/pixos_out
+    # and backhaul over SSH instead of assuming Drive is mounted.
+    if getattr(args, "no_drive", False) or getattr(args, "ndjson", False):
+        try:
+            job["no_drive"] = True
+            flow_mod.save_job(job)
+        except Exception:
+            pass
     if getattr(args, "json", False) or getattr(args, "ndjson", False):
         emit_event("job.enqueued",
                    {"job_id": job["job_id"], "flow": flow_path},

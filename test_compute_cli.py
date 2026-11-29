@@ -119,3 +119,65 @@ def test_wrapper_executable_and_syntax():
     with open(p) as f:
         head = f.read(400)
     assert "compute.cli" in head and "PYTHONPATH" in head
+
+
+def test_launch_parser_accepts_no_drive(capsys):
+    from colab import launch as L
+    with pytest.raises(SystemExit) as ei:
+        L.main(["--help"])
+    assert ei.value.code == 0
+
+
+def test_notebook_cell_falls_back_to_tmp():
+    import sys
+    sys.path.insert(0, "/home/super/pixos/cli/src")
+    from compute import notebook_kit as nk
+    prof = {"model_id": "hf:x/y", "model_name": "x/y",
+            "target_gpu": "T4", "runtime": "diffusers",
+            "quant_format": "safetensors", "exec_mode": "batch",
+            "refusal_posture": "aligned", "content_tier": "standard",
+            "safety_basis": "implicit", "safety_confidence": 0.5}
+    cells = nk.build_env_cell(prof, "slug")
+    src = "\n".join("".join(c["source"]) for c in cells)
+    assert "/tmp/pixos_out" in src
+    assert "Drive mount skipped" in src
+
+
+def test_ssh_host_sanitizes_email_accounts():
+    import sys
+    sys.path.insert(0, "/home/super/pixos/cli/src")
+    from colab.colab import _ssh_host
+    assert _ssh_host("comfyui", "pixelsbyparada@gmail.com") == \
+        "colab-pixelsbyparada-gmail-com-comfyui"
+    assert "@" not in _ssh_host("comfyui", "a@b.com")
+    assert _ssh_host("comfyui") == "colab-comfyui"
+
+
+def test_comfy_bootstrap_installs_requirements():
+    import sys
+    sys.path.insert(0, "/home/super/pixos/cli/src")
+    from colab.comfy import comfy_bootstrap_cmd
+    cmd = comfy_bootstrap_cmd("/tmp/pixos_out/comfy")
+    assert "pip install -q -r" in cmd and "requirements.txt" in cmd
+    assert "--depth 1" in cmd
+
+
+def test_account_env_hydrates_keyring_from_pix_keys(tmp_path, monkeypatch):
+    import json as _json
+    import sys
+    sys.path.insert(0, "/home/super/pixos/cli/src")
+    from colab import colab as C
+    pixdir = tmp_path / "pixhome" / ".config" / "pix"
+    pixdir.mkdir(parents=True)
+    (pixdir / "keys.json").write_text(_json.dumps(
+        {"accounts": {"t@x.com": {"colab": {"key": "tok123"}}}}))
+    colabdir = tmp_path / "colabhome"
+    monkeypatch.setenv("REAL_HOME", str(tmp_path / "pixhome"))
+    monkeypatch.setattr(C, "REAL_HOME", str(tmp_path / "pixhome"))
+    monkeypatch.setattr(C, "PIX_COLAB_DIR", str(colabdir))
+    env = C._account_env("t@x.com")
+    kr = os.path.join(str(colabdir), "t@x.com", "data",
+                      "python_keyring", "keyring_pass.cfg")
+    assert os.path.isfile(kr)
+    assert "tok123" in open(kr).read()
+    assert env["PYTHON_KEYRING_BACKEND"] == "keyrings.alt.file.PlaintextKeyring"

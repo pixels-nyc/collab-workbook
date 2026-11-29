@@ -142,7 +142,15 @@ def build_env_cell(profile, slug):
         "!mkdir -p \"$OUT_DIR\"",
         "!nvidia-smi --query-gpu=name,memory.total --format=csv",
         "t0 = time.time()",
-        f"print('model:', {profile['model_id']!r}, '| gpu:', {profile['target_gpu']!r})",
+        "try:",
+        "    from google.colab import drive",
+        "    drive.mount('/content/drive')",
+        f"    OUT_DIR = '/content/drive/MyDrive/collab creative/outputs/{slug}'",
+        "except Exception as e:",
+        "    print(f'Drive mount skipped ({e}); using VM-local /tmp/pixos_out')",
+        f"    OUT_DIR = '/tmp/pixos_out/{slug}'",
+        "import os as _os; _os.makedirs(OUT_DIR, exist_ok=True)",
+        f"print('model:', {profile['model_id']!r}, '| gpu:', {profile['target_gpu']!r}, '| out:', OUT_DIR)",
     ]
     cells = []
     if profile["refusal_posture"] in ("abliterated", "uncensored") \

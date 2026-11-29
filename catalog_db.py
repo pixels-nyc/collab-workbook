@@ -85,8 +85,6 @@ CREATE TABLE IF NOT EXISTS model_evals (
     user_notes      TEXT DEFAULT '',
     artifact_path   TEXT DEFAULT '',
     artifact_sha256 TEXT DEFAULT '',
-    criteria_tags   TEXT DEFAULT '[]',     -- JSON list of canonical tags e.g. ["realistic","IP-not-present"]
-    criteria_scores TEXT DEFAULT '{}',     -- JSON dict of criterion -> 1..5 score
     created_at      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_evals_model ON model_evals(model_id);
@@ -112,19 +110,19 @@ def connect_db(db_path=DEFAULT_DB):
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     con = sqlite3.connect(db_path)
     con.row_factory = sqlite3.Row
-    con.executescript(SCHEMA_SQL)
+    # Tables first (no indexes yet): stale DBs may lack newer columns and
+    # CREATE INDEX on a missing column would fail before migration runs.
+    for stmt in [s for s in SCHEMA_SQL.split(";") if "CREATE TABLE" in s]:
+        con.execute(stmt)
     con.executescript(EVAL_SCHEMA_SQL)
-    # Migrate existing model_evals tables (CREATE TABLE IF NOT EXISTS skips them).
-    existing_evals = {r["name"] for r in con.execute("PRAGMA table_info(model_evals)").fetchall()}
-    for col, ddl in (("criteria_tags", "TEXT DEFAULT '[]'"),
-                     ("criteria_scores", "TEXT DEFAULT '{}'")):
-        if col not in existing_evals:
-            con.execute(f"ALTER TABLE model_evals ADD COLUMN {col} {ddl}")
     # Migrate pre-safety databases: CREATE TABLE IF NOT EXISTS won't add columns.
     existing = {r["name"] for r in con.execute("PRAGMA table_info(models)").fetchall()}
     for col, ddl in SAFETY_MIGRATIONS:
         if col not in existing:
             con.execute(f"ALTER TABLE models ADD COLUMN {col} {ddl}")
+    # Indexes after migration so they see the migrated columns.
+    for stmt in [s for s in SCHEMA_SQL.split(";") if "CREATE INDEX" in s]:
+        con.execute(stmt)
     con.commit()
     return con
 

@@ -214,21 +214,3 @@ class SiteDriver:
 
     def __exit__(self, *args: Any) -> None:
         self.close()
-
-
-# ---------------------------------------------------------------------------
-# Catalog (API-only) adapter contract — WO-STUDIO-BUS-001.
-#
-# This lives alongside, NOT instead of, SiteDriver above. SiteDriver owns CDP
-# browser drivers; SiteAdapter owns REST/API catalog ingest (HF Hub, Civitai
-# REST v1) that feeds cli/src/compute/catalog_db.py. The canonical
-# implementation is box/catalog/base.py; the names below are re-exported here
-# so both `box.sites.base` and `box.catalog.base` resolve the same registry.
-# ---------------------------------------------------------------------------
-
-from box.catalog.base import (  # noqa: E402,F401
-    ADAPTER_REGISTRY as SITE_REGISTRY,
-    CatalogAdapter as SiteAdapter,
-    resolve_adapter as resolve_site,
-    register_adapter as register_site,
-)

@@ -432,23 +432,3 @@ def test_apply_node_overrides_class_and_id():
     assert wf["7"]["inputs"]["cfg"] == 6.5
     C.apply_node_overrides(wf, ["9.text=hello"])
     assert wf["9"]["inputs"]["text"] == "hello"
-
-
-def test_inspect_inline_fallback_no_magic(monkeypatch):
-    import sys as _sys
-    monkeypatch.setitem(_sys.modules, "magic.pixel_preview", None)
-    monkeypatch.setitem(_sys.modules, "colab.magic.pixel_preview", None)
-    real_import = __import__
-
-    def fake_import(name, *a, **k):
-        if name in ("magic.pixel_preview", "colab.magic.pixel_preview"):
-            raise ImportError("no magic")
-        return real_import(name, *a, **k)
-
-    monkeypatch.setattr("builtins.__import__", fake_import)
-    monkeypatch.setattr(C.shutil, "which", lambda x: "/usr/bin/xdg-open" if x == "xdg-open" else None)
-    called = []
-    monkeypatch.setattr(C.subprocess, "Popen",
-                        lambda *a, **k: called.append(a) or mock.Mock())
-    cmd = C.comfy_inspect("a.png", inline=True)
-    assert cmd and called

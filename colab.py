@@ -290,6 +290,22 @@ def _account_env(account=None):
     name = account or "default"
     data_dir = _ensure_private_dir(os.path.join(PIX_COLAB_DIR, name, "data"))
     _ensure_private_dir(PIX_COLAB_DIR)
+    # Hydrate keyring_pass.cfg from pix keys.json when missing, so stored
+    # OAuth tokens work headlessly without a browser round-trip.
+    try:
+        kr_path = os.path.join(data_dir, "python_keyring", "keyring_pass.cfg")
+        if not os.path.isfile(kr_path) and account:
+            tok = None
+            try:
+                with open(os.path.join(REAL_HOME, ".config", "pix", "keys.json")) as f:
+                    store = json.load(f)
+                tok = ((store.get("accounts") or {}).get(account) or {}).get("colab", {}).get("key")
+            except Exception:
+                tok = None
+            if tok:
+                write_keyring_token(tok, account)
+    except Exception:
+        pass
     env = os.environ.copy()
     env["PYTHON_KEYRING_BACKEND"] = "keyrings.alt.file.PlaintextKeyring"
     env["XDG_DATA_HOME"] = data_dir
@@ -320,7 +336,12 @@ def _run(cmd, check=True, capture=False, timeout=120, env=None):
 
 
 def _ssh_host(name, account=None):
-    return f"colab-{account}-{name}" if account else f"colab-{name}"
+    # OpenSSH splits Host on "@" before ~/.ssh/config matching, so sanitize
+    # email accounts (colab-a@b.com-x -> unresolvable gmail.com-x).
+    if account:
+        safe = re.sub(r"[^a-zA-Z0-9_-]", "-", str(account))
+        return f"colab-{safe}-{name}"
+    return f"colab-{name}"
 
 
 def _host_block(host, proxy_cmd):
@@ -328,7 +349,9 @@ def _host_block(host, proxy_cmd):
             f"    HostName colab\n"
             f"    ProxyCommand {proxy_cmd}\n"
             f"    StrictHostKeyChecking no\n"
-            f"    UserKnownHostsFile /dev/null\n")
+            f"    UserKnownHostsFile /dev/null\n"
+            f"    ServerAliveInterval 15\n"
+            f"    ServerAliveCountMax 3\n")
 
 
 def _read_conf():
@@ -705,17 +728,25 @@ def cmd_up(args):
         else:
             cmd.append("--high-mem")
     _run(cmd, env=env)
-    if args.mount_drive:
-        _run(_colab_cmd(["drivemount", "-s", args.name], acct), env=env)
-        out = _run(_colab_cmd(["ssh", "-s", args.name, "--",
-                               "bash", "-lc", f"test -d '{DRIVE_DIR}'"], acct),
-                   capture=True, check=False, env=env)
-        if out.returncode != 0:
-            sys.exit(f"error: {DRIVE_DIR} not found after drivemount.")
-        print(f"Drive mounted: {DRIVE_DIR}")
-        if acct:
-            print("hint: if Drive approval fails with a 400 error, approve the URL "
-                  "in an incognito window (Google authuser=0 issue on secondary accounts).")
+    if args.mount_drive and not getattr(args, "no_drive", False):
+        try:
+            _run(_colab_cmd(["drivemount", "-s", args.name], acct), env=env)
+            out = _run(_colab_cmd(["ssh", "-s", args.name, "--",
+                                   "bash", "-lc", f"test -d '{DRIVE_DIR}'"], acct),
+                       capture=True, check=False, env=env)
+            if out.returncode != 0:
+                raise RuntimeError(f"{DRIVE_DIR} not found after drivemount")
+            print(f"Drive mounted: {DRIVE_DIR}")
+        except (RuntimeError, SystemExit) as e:
+            print(f"warn: Drive mount failed ({e}); falling back to VM-local /tmp/pixos_out.")
+            print("hint: outputs will pull back over SSH into ~/pixos/media/inbox/.")
+            _run(_colab_cmd(["ssh", "-s", args.name, "--",
+                             "bash", "-lc", "mkdir -p /tmp/pixos_out"], acct),
+                 capture=True, check=False, env=env)
+        else:
+            if acct:
+                print("hint: if Drive approval fails with a 400 error, approve the URL "
+                      "in an incognito window (Google authuser=0 issue on secondary accounts).")
     write_host_block(args.name, acct)
     if getattr(args, "expose_tailscale", False):
         print("note: --expose-tailscale recorded; run "
@@ -743,6 +774,44 @@ def cmd_tunnel(args):
     except KeyboardInterrupt:
         pass
     print("Tunnel closed.")
+
+
+def cmd_fetch(args):
+    """Pull remote path(s) via colab download, sanitized scp fallback."""
+    _colab()
+    acct = _resolve_account(args)
+    env = _account_env(acct)
+    dest = os.path.expanduser(args.local_path)
+    if args.remote_path and any(ch in args.remote_path for ch in ("*", "?", "[")):
+        os.makedirs(dest if os.path.isdir(dest) or not os.path.splitext(dest)[1]
+                    else os.path.dirname(dest) or ".", exist_ok=True)
+    r = _run(_colab_cmd(["download", "-s", args.name, args.remote_path, dest], acct),
+              env=env, capture=True, check=False)
+    if r.returncode == 0:
+        print(f"fetched {args.remote_path} -> {dest}")
+        return 0
+    # Fallback: sanitized direct scp through the session SSH host.
+    host = _ssh_host(args.name, acct)
+    safe_remote = args.remote_path.replace("'", "'\\''")
+    safe_dest = dest.replace("'", "'\\''")
+    r2 = _run(["scp", "-o", "StrictHostKeyChecking=no",
+               f"{host}:'{safe_remote}'", safe_dest],
+              env=env, capture=True, check=False)
+    if r2.returncode != 0:
+        err = (r2.stderr or r.stderr or "")[-400:]
+        sys.exit(f"error: fetch failed: {err}")
+    print(f"fetched (scp fallback) {args.remote_path} -> {dest}")
+    return 0
+
+
+def cmd_exec(args):
+    """Run a command on a live Colab session via its SSH path (1s peeks)."""
+    _colab()
+    acct = _resolve_account(args)
+    env = _account_env(acct)
+    r = _run(_colab_cmd(["ssh", "-s", args.name, "--"] + list(args.cmd),
+                        acct), env=env, capture=False, check=False)
+    return getattr(r, "returncode", 0)
 
 
 def _wait_http(port, timeout=600):
@@ -821,8 +890,11 @@ def cmd_creative(args):
     _colab()
     acct = _resolve_account(args)
     env = _account_env(acct)
+    _nd = getattr(args, "no_drive", False)
     up = argparse.Namespace(name="creative", gpu=args.gpu, high_mem=False,
-                            mount_drive=True, account=acct)
+                            mount_drive=not _nd,
+                            no_drive=_nd,
+                            account=acct)
     if getattr(args, "pool", False) and not getattr(args, "account", None):
         from colab.pool import route_parallel
         route = route_parallel(sys.modules[__name__],
@@ -830,7 +902,8 @@ def cmd_creative(args):
         if route["creative"]:
             acct = None if route["creative"] == "default" else route["creative"]
             up = argparse.Namespace(name="creative", gpu=args.gpu,
-                                    high_mem=False, mount_drive=True,
+                                    high_mem=False, mount_drive=not _nd,
+                                    no_drive=_nd,
                                     account=acct)
             print(f"pool: routing creative to '{route['creative']}'.")
     cmd_up(up)
@@ -1167,7 +1240,10 @@ def cmd_serve(args):
     if not reused:
         burn_gate(gpu, getattr(args, "yes", False))
         cmd_up(argparse.Namespace(name=sess, gpu=gpu, high_mem=False,
-                                  mount_drive=(runtime == "comfyui"), account=acct))
+                                  mount_drive=bool(getattr(args, "mount_drive", False)
+                                      and not getattr(args, "no_drive", False)),
+                                  no_drive=getattr(args, "no_drive", False),
+                                  account=acct))
     t_vm = time.time() - t0
     ok = True
     try:
@@ -1184,8 +1260,10 @@ def cmd_serve(args):
         elif runtime == "comfyui":
             if not reused:
                 from colab.comfy import comfy_bootstrap_cmd
+                _comfy_dir = "/tmp/pixos_out/comfy" if getattr(args, "no_drive", False) \
+                    else f"{CREATIVE_DIR}/comfy"
                 _run(_colab_cmd(["ssh", "-s", sess, "--", "bash", "-lc",
-                                 comfy_bootstrap_cmd(f"{CREATIVE_DIR}/comfy", port)], acct),
+                                 comfy_bootstrap_cmd(_comfy_dir, port)], acct),
                      timeout=600, env=env)
             if repo:
                 cmd_pull(argparse.Namespace(session=sess, repo=repo, include="*.safetensors", account=acct))
@@ -1620,6 +1698,10 @@ def build_parser():
     cr.add_argument("--plan", action="store_true", help="plan only")
     cr.add_argument("--enqueue-only", action="store_true", help="enqueue only")
     cr.add_argument("--fictional-only", action="store_true", help="fictional-only")
+    cr.add_argument("--no-drive", action="store_true",
+                    help="skip Drive mount; VM writes to /tmp/pixos_out, pulls back over SSH")
+    cr.add_argument("--mount-drive", action="store_true",
+                    help="explicitly mount Drive (default off for headless/ndjson runs)")
     cr.add_argument("--json", action="store_true", help="JSON output")
     cr.add_argument("--ndjson", action="store_true", help="NDJSON output")
     _add_account_arg(cr)
@@ -1646,6 +1728,8 @@ def build_parser():
     u.add_argument("--high-mem", action="store_true", help="high-RAM shape (T4/A100 only)")
     u.add_argument("--mount-drive", action="store_true",
                    help="mount Google Drive and verify collab creative dir")
+    u.add_argument("--no-drive", action="store_true",
+                   help="skip Drive mount; fall back to /tmp/pixos_out + SSH pull")
     u.add_argument("--idle-stop", type=int, default=None, metavar="MIN",
                    help="auto-stop GPU after MIN idle minutes (<=2%% util)")
     u.add_argument("--ttl", type=int, default=None, metavar="MIN",
@@ -1654,6 +1738,20 @@ def build_parser():
                    help="expose session port on the tailnet with bearer token auth")
     _add_account_arg(u)
     u.set_defaults(func=cmd_up)
+
+    ex = sub.add_parser("exec", help="Run a command on a live Colab session (nvidia-smi, logs, ls).")
+    ex.add_argument("name", help="session name")
+    ex.add_argument("cmd", nargs=argparse.REMAINDER,
+                    help="command + args (prefix with -- to separate)")
+    _add_account_arg(ex)
+    ex.set_defaults(func=cmd_exec)
+
+    ft = sub.add_parser("fetch", help="Pull remote file(s) from a session to local disk.")
+    ft.add_argument("session", help="session name")
+    ft.add_argument("remote_path", help="remote path (file or glob)")
+    ft.add_argument("local_path", help="local destination file or directory")
+    _add_account_arg(ft)
+    ft.set_defaults(func=cmd_fetch)
 
     t = sub.add_parser("tunnel", help="Private SSH local port forward.")
     t.add_argument("name", help="session name")
@@ -1685,6 +1783,8 @@ def build_parser():
                     help="auto-route creative to the next-richest CU account")
     cr.add_argument("--min-cu", type=float, default=20.0,
                     help="CU floor for pool eligibility (default: 20)")
+    cr.add_argument("--no-drive", action="store_true",
+                    help="skip Drive mount; fall back to /tmp/pixos_out + SSH pull")
     _add_account_arg(cr)
     cr.set_defaults(func=cmd_creative)
 
@@ -1742,6 +1842,8 @@ def build_parser():
                     help="auto-stop GPU after MIN minutes total")
     sv.add_argument("--expose-tailscale", action="store_true",
                     help="expose session port on the tailnet with bearer token auth")
+    sv.add_argument("--no-drive", action="store_true",
+                    help="skip Drive mount; fall back to /tmp/pixos_out + SSH pull")
     _add_account_arg(sv)
     sv.set_defaults(func=cmd_serve)
 
@@ -1837,7 +1939,7 @@ def build_parser():
 
     try:
         from compute import catalog_db as _cc
-        cc = sub.add_parser("catalog", help="Compute catalog database.",
+        cc = sub.add_parser("catalog-db", help="Compute catalog database.",
                             add_help=False)
         cc.add_argument("catalog_args", nargs=argparse.REMAINDER)
         cc.set_defaults(func=lambda a: __import__("compute.catalog_db", fromlist=["main"]).main(

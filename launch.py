@@ -104,9 +104,14 @@ def build_agent_notebook(kind, ref, meta, raw_url, slug):
     )
     setup_cell = (
         "import os\n"
-        "from google.colab import drive\n"
-        "drive.mount('/content/drive', force_remount=False)\n"
-        f"OUT_DIR = '/content/drive/MyDrive/collab creative/outputs/{slug}'\n"
+        f"SLUG = '{slug}'\n"
+        "try:\n"
+        "    from google.colab import drive\n"
+        "    drive.mount('/content/drive', force_remount=False)\n"
+        f"    OUT_DIR = '/content/drive/MyDrive/collab creative/outputs/{slug}'\n"
+        "except Exception as e:\n"
+        "    print(f'Drive mount skipped ({e}); using VM-local /tmp/pixos_out')\n"
+        f"    OUT_DIR = '/tmp/pixos_out/{slug}'\n"
         "os.makedirs(OUT_DIR, exist_ok=True)\n"
         "os.environ['HF_HOME'] = '/tmp/hf_cache'\n"
         "!nvidia-smi --query-gpu=name,memory.total --format=csv,noheader"
@@ -230,7 +235,7 @@ def save_notebook_to_vm_drive(colab_mod, sess, slug, nb_dict, acct=None):
 
 
 def launch_url(raw_url, colab_mod, gpu=None, notebook=False, fictional_only=False,
-               open_browser=True, assume_yes=False, account=None):
+               open_browser=True, assume_yes=False, account=None, mount_drive=False):
     kind, ref = classify_url(raw_url)
     acct = account or colab_mod.read_active_profile()
     env = colab_mod._account_env(acct)
@@ -244,6 +249,7 @@ def launch_url(raw_url, colab_mod, gpu=None, notebook=False, fictional_only=Fals
         colab_mod.cmd_serve(argparse.Namespace(
             target="comfyui", session=sess, gpu=(gpu or "L4"), port=8188,
             yes=assume_yes, account=acct))
+        # NOTE: mount_drive threaded via cmd_serve --mount-drive when needed
         red.main(["pull", sess, ref, "--fictional-only"] + (["-a", acct] if acct else []))
         port = 8188
         slug = re.sub(r"[^a-zA-Z0-9_-]", "-", meta.get("name", f"civitai-{mid}").lower())[:32]
@@ -284,7 +290,8 @@ def launch_url(raw_url, colab_mod, gpu=None, notebook=False, fictional_only=Fals
         use_gpu = (gpu or smeta["recommended_gpu"]).upper()
         colab_mod.burn_gate(use_gpu, assume_yes)
         colab_mod.cmd_up(argparse.Namespace(
-            name=sess, gpu=use_gpu, high_mem=False, mount_drive=True, account=acct))
+            name=sess, gpu=use_gpu, high_mem=False, mount_drive=mount_drive,
+            account=acct))
         port = 7860
         gradio_pin = f"gradio=={smeta['sdk_version']} " if (smeta["sdk"] == "gradio" and smeta["sdk_version"]) else ""
         app = smeta["app_file"].replace("'", "")
@@ -334,6 +341,69 @@ def launch_url(raw_url, colab_mod, gpu=None, notebook=False, fictional_only=Fals
     return {"kind": kind, "ref": ref, "session": sess, "port": port}
 
 
+VM_OUT_FALLBACK = "/tmp/pixos_out"
+
+
+def pull_vm_outputs(sess, colab_mod, remote_dir, local_dir, account=None, patterns=("*.png", "*.jpg", "*.webp", "*.mp4")):
+    """SCP generated outputs from the VM over the existing SSH tunnel.
+
+    Used when Drive mount failed: VM wrote to /tmp/pixos_out/<slug> and we
+    backhaul straight into ~/pixos/media/inbox/ with .pixos.json sidecars.
+    Returns list of local paths. Never raises (logs + returns partial).
+    """
+    import glob as _glob
+    os.makedirs(local_dir, exist_ok=True)
+    pulled = []
+    try:
+        for pat in patterns:
+            ls = colab_mod._run(
+                colab_mod._colab_cmd(["ssh", "-s", sess, "--", "bash", "-lc",
+                                      f"ls -1 {remote_dir}/{pat} 2>/dev/null"], account),
+                capture=True, check=False)
+            remote_files = [l.strip() for l in (ls.stdout or "").splitlines() if l.strip()]
+            for rf in remote_files:
+                base = os.path.basename(rf)
+                local = os.path.join(local_dir, base)
+                # Binary-safe: bypass text-mode _run, subprocess directly.
+                import subprocess as _sp
+                env = colab_mod._account_env(account)
+                cmd = colab_mod._colab_cmd(["ssh", "-s", sess, "--", "cat", rf], account)
+                try:
+                    raw = _sp.run(cmd, capture_output=True, timeout=300, env=env)
+                except Exception as e:
+                    print(f"warn: pull failed for {rf}: {e}")
+                    continue
+                class _R: pass
+                r = _R()
+                r.returncode, r.stdout, r.stderr = raw.returncode, raw.stdout, raw.stderr
+                if r.returncode != 0 or not r.stdout:
+                    try:
+                        txt = r.stderr.decode() if isinstance(r.stderr, bytes) else (r.stderr or "")
+                    except Exception:
+                        txt = ""
+                    print(f"warn: pull failed for {rf}: {txt[:160]}")
+                    continue
+                data = r.stdout if isinstance(r.stdout, bytes) else r.stdout.encode()
+                with open(local, "wb") as f:
+                    f.write(data)
+                sidecar = local + ".pixos.json"
+                if not os.path.isfile(sidecar):
+                    import hashlib as _hl
+                    with open(sidecar, "w") as f:
+                        f.write(json.dumps({
+                            "source": "colab-vm", "session": sess,
+                            "remote_path": rf,
+                            "sha256": _hl.sha256(data).hexdigest(),
+                            "pulled_at": __import__("datetime").datetime.now(
+                                __import__("datetime").timezone.utc).isoformat(timespec="seconds"),
+                        }, indent=2))
+                pulled.append(local)
+                print(f"pulled {rf} -> {local}")
+    except Exception as e:
+        print(f"warn: pull_vm_outputs partial ({e}); kept {len(pulled)} files")
+    return pulled
+
+
 def main(argv=None):
     from colab import colab as colab_mod
     p = argparse.ArgumentParser(prog="pixos colab launch",
@@ -343,6 +413,10 @@ def main(argv=None):
     p.add_argument("--notebook", action="store_true", help="also save .ipynb to Drive & open Colab notebook URL")
     p.add_argument("--fictional-only", action="store_true", help="attest fictional-only for Civitai/red models")
     p.add_argument("--no-browser", action="store_true", help="do not auto-open chrome-box")
+    p.add_argument("--no-drive", action="store_true",
+                   help="skip Drive mount; VM writes to /tmp/pixos_out and pulls back over SSH")
+    p.add_argument("--mount-drive", action="store_true",
+                   help="explicitly mount Drive (default off for headless runs)")
     p.add_argument("--draft-only", action="store_true",
                    help="draft a 4-cell agent-ready .ipynb locally with 0 CU spent (no GPU allocated)")
     p.add_argument("--out", default=None, help="output directory for --draft-only notebooks")
@@ -357,6 +431,7 @@ def main(argv=None):
         args.url, colab_mod, gpu=args.gpu, notebook=args.notebook,
         fictional_only=args.fictional_only, open_browser=not args.no_browser,
         assume_yes=args.yes, account=args.account,
+        mount_drive=args.mount_drive and not args.no_drive,
     )
 
 

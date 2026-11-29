@@ -210,11 +210,48 @@ def _repo_root():
         os.path.dirname(os.path.abspath(__file__))))
 
 
+def cmd_install_desktop(root):
+    """Symlink .desktop entries; return (linked[], snippet)."""
+    apps = os.path.expanduser("~/.local/share/applications")
+    os.makedirs(apps, exist_ok=True)
+    linked = []
+    for fn in ("pixos-asset-pipeline.desktop", "pixos-manga-studio.desktop"):
+        src = os.path.join(root, "desktop", "studio", fn)
+        if os.path.isfile(src):
+            dst = os.path.join(apps, fn)
+            try:
+                if os.path.islink(dst) or os.path.isfile(dst):
+                    os.remove(dst)
+                os.symlink(src, dst)
+                linked.append(dst)
+            except OSError:
+                pass
+    snippet = (
+        "# pixelbar custom capsule: Colab AI Runtime\n"
+        "[capsule:colab-ai-runtime]\n"
+        "exec = python3 -m compute.capsule_state --json\n"
+        "click = python3 gtk/views/studio_capsule_popover.py\n"
+        "tab-scorer = pixos-asset-pipeline-hub --tab scorer\n")
+    return linked, snippet
+
+
 def cmd_doctor(args, extra):
     p = argparse.ArgumentParser(prog="pixos-studio doctor")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--install-desktop", action="store_true",
+                   help="symlink .desktop entries + print pixelbar snippet")
     t = p.parse_args(extra)
     root = _repo_root()
+    if t.install_desktop:
+        linked, snippet = cmd_install_desktop(root)
+        if t.json or args.json:
+            print(json.dumps({"linked": linked, "pixelbar": snippet},
+                             indent=2))
+        else:
+            for dst in linked:
+                print(f"linked {dst}")
+            print(snippet, end="")
+        return EXIT_OK
     modules = {}
     for m in ("queue_ctl", "model_mgr", "catalog_db", "eval_tracker",
               "notebook_kit", "capsule_state",

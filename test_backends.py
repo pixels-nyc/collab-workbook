@@ -101,15 +101,15 @@ def test_ssh_target_port_parsing(monkeypatch):
     assert seen["cmd"][-1] == "user@host"
 
 
-def test_auto_backend_local_when_open(monkeypatch):
-    monkeypatch.setattr(b, "_port_open", lambda *a, **k: True)
-    assert b.backend_forward("auto", "comfyui", 8188) == "http://localhost:8188"
-
-
 def test_split_ssh_target_parsing():
     assert b._split_ssh_target("user@host:2222") == ("user@host", "2222")
     assert b._split_ssh_target("user@host") == ("user@host", None)
     assert b._split_ssh_target("host:22") == ("host", "22")
+
+
+def test_auto_backend_local_when_open(monkeypatch):
+    monkeypatch.setattr(b, "_port_open", lambda *a, **k: True)
+    assert b.backend_forward("auto", "comfyui", 8188) == "http://localhost:8188"
 
 
 def test_auto_backend_falls_back_to_colab(monkeypatch):

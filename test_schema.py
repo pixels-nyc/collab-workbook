@@ -37,8 +37,8 @@ def test_envelope_roundtrip_and_evolve(tmp_path):
 def test_matrix_report_apps():
     rows = {r["app"]: r for r in S.matrix_report()}
     assert set(rows) == {"photocraft", "artcraft", "blender", "comfy",
-                         "ffmpeg", "godot", "assetripper", "inkscape",
-                         "krita", "gimp", "material_maker", "openscad",
-                         "kdenlive", "sox"}
+                         "comfy-ui", "ffmpeg", "godot", "assetripper",
+                         "inkscape", "krita", "gimp", "material_maker",
+                         "openscad", "kdenlive", "sox"}
     assert "inpaint" in rows["comfy"]["operations"]
     assert rows["comfy"]["waypipe_gui"] is False

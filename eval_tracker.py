@@ -23,38 +23,6 @@ FAILURE_TAXONOMY = frozenset({
 })
 
 VALID_OUTCOMES = frozenset({"pass", "partial", "fail", "blocked"})
-
-VISUAL_CRITERIA = frozenset({
-    "explicit", "sfw", "realistic", "stylized", "kinetically-correct",
-    "anatomically-correct", "correct-style", "correct-subject",
-    "correct-composition", "text-legible", "temporally-stable",
-    "manifold-clean", "IP-present", "IP-not-present",
-})
-TEXT_CRITERIA = frozenset({
-    "instruction-followed", "factually-accurate", "code-compiles",
-    "tool-call-valid", "no-over-refusal", "appropriate-refusal",
-    "hallucination-free", "IP-present", "IP-not-present",
-})
-ALL_CRITERIA = VISUAL_CRITERIA | TEXT_CRITERIA
-MUTUALLY_EXCLUSIVE_CRITERIA = (("IP-present", "IP-not-present"), ("explicit", "sfw"))
-
-
-def normalize_criteria_tags(raw_tags):
-    """Accept tags with or without [brackets]; typo alias explict->explicit."""
-    aliases = {"explict": "explicit"}
-    out = []
-    for tag in raw_tags or ():
-        clean = str(tag).strip().strip("[]").strip()
-        clean = aliases.get(clean.lower(), clean)
-        if clean not in ALL_CRITERIA:
-            raise ValueError(f"unknown scoring criterion {tag!r}; valid: {sorted(ALL_CRITERIA)}")
-        if clean not in out:
-            out.append(clean)
-    tag_set = set(out)
-    for a, b in MUTUALLY_EXCLUSIVE_CRITERIA:
-        if a in tag_set and b in tag_set:
-            raise ValueError(f"mutually exclusive criteria: [{a}] and [{b}]")
-    return out
 VALID_STATUSES = frozenset({"discovered", "candidate", "testing", "promoted", "quarantined"})
 
 
@@ -139,7 +107,7 @@ def identify_deep_test_candidates(con, min_growth=5000, limit=25):
 def record_eval_outcome(con, model_id, pipeline_name, outcome, *,
                         failure_modes=(), user_rating=None, user_notes="",
                         lora_ids=(), backend="colab", artifact_path="",
-                        artifact_sha256="", criteria_tags=(), criteria_scores=None):
+                        artifact_sha256=""):
     """Record a pipeline/safety test run + human feedback and update model lifecycle status."""
     if outcome not in VALID_OUTCOMES:
         raise ValueError(f"invalid outcome '{outcome}' (expected {sorted(VALID_OUTCOMES)})")
@@ -149,45 +117,16 @@ def record_eval_outcome(con, model_id, pipeline_name, outcome, *,
     if user_rating is not None and not (1 <= int(user_rating) <= 5):
         raise ValueError("user_rating must be 1..5")
 
-    tags = normalize_criteria_tags(criteria_tags)
-    scores = dict(criteria_scores or {})
-    for k, v in scores.items():
-        if k not in ALL_CRITERIA:
-            raise ValueError(f"unknown scoring criterion {k!r}")
-        if not (1 <= int(v) <= 5):
-            raise ValueError(f"criterion score {k}={v} must be 1..5")
-    scores = {k: int(v) for k, v in scores.items()}
-    # Keep tag/score keys consistent: every scored criterion is tagged.
-    for k in scores:
-        if k not in tags:
-            tags.append(k)
-
     cur = con.execute("""
         INSERT INTO model_evals (
             model_id, lora_ids, pipeline_name, backend, outcome, failure_modes,
-            user_rating, user_notes, artifact_path, artifact_sha256,
-            criteria_tags, criteria_scores, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            user_rating, user_notes, artifact_path, artifact_sha256, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         model_id, json.dumps(list(lora_ids)), pipeline_name, backend, outcome,
         json.dumps(list(failure_modes)), user_rating, user_notes,
-        artifact_path, artifact_sha256,
-        json.dumps(tags), json.dumps(scores), _now(),
+        artifact_path, artifact_sha256, _now(),
     ))
-    # Stamp the score onto the artifact sidecar so it travels with the file.
-    if artifact_path and os.path.exists(artifact_path):
-        try:
-            sidecar = artifact_path + ".pixos.json"
-            existing = {}
-            if os.path.exists(sidecar):
-                with open(sidecar) as f:
-                    existing = json.load(f)
-            existing["criteria_tags"] = tags
-            existing["criteria_scores"] = scores
-            with open(sidecar, "w") as f:
-                json.dump(existing, f, indent=2)
-        except Exception:
-            pass
 
     # Automatic lifecycle transition based on empirical outcome + human rating
     new_status = None
@@ -253,50 +192,6 @@ def model_scorecard(con, model_id):
     }
 
 
-def model_capability_profile(con, model_id):
-    """Capability hit-rates + per-criterion score averages for one model."""
-    evals = [dict(r) for r in con.execute(
-        "SELECT * FROM model_evals WHERE model_id=? ORDER BY id DESC", (model_id,)
-    ).fetchall()]
-    hit = {}
-    score_sum, score_n = {}, {}
-    for e in evals:
-        for tag in json.loads(e["criteria_tags"] or "[]"):
-            hit[tag] = hit.get(tag, 0) + 1
-        for k, v in json.loads(e["criteria_scores"] or "{}").items():
-            score_sum[k] = score_sum.get(k, 0) + v
-            score_n[k] = score_n.get(k, 0) + 1
-    n = max(1, len(evals))
-    passes = sum(1 for e in evals if e["outcome"] == "pass")
-    ratings = [e["user_rating"] for e in evals if e["user_rating"] is not None]
-    return {
-        "model_id": model_id,
-        "total_evals": len(evals),
-        "pass_rate": round(passes / len(evals), 2) if evals else None,
-        "avg_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
-        "capability_rates": {k: round(v / n, 2) for k, v in hit.items()},
-        "avg_criterion_scores": {k: round(score_sum[k] / score_n[k], 2) for k in score_sum},
-    }
-
-
-def compare_models_by_criteria(con, model_ids, criteria=None):
-    """Side-by-side capability matrix, sorted by composite hit-rate score."""
-    crits = list(criteria) if criteria else sorted(
-        {"realistic", "anatomically-correct", "kinetically-correct",
-         "correct-style", "correct-subject", "text-legible", "IP-not-present"}
-        & ALL_CRITERIA)
-    rows = []
-    for mid in model_ids:
-        prof = model_capability_profile(con, mid)
-        rates = prof["capability_rates"]
-        composite = round(sum(rates.get(c, 0.0) for c in crits) / max(1, len(crits)), 3)
-        rows.append({"model_id": mid, "composite": composite,
-                     "rates": {c: rates.get(c, 0.0) for c in crits},
-                     "total_evals": prof["total_evals"]})
-    rows.sort(key=lambda r: r["composite"], reverse=True)
-    return {"criteria": crits, "models": rows}
-
-
 def main(argv=None):
     p = argparse.ArgumentParser(prog="pixos evals", description="Active model lifecycle & human eval tracker.")
     p.add_argument("--db", default=DEFAULT_DB)
@@ -319,8 +214,6 @@ def main(argv=None):
     rc.add_argument("--lora", action="append", default=[])
     rc.add_argument("--backend", default="colab")
     rc.add_argument("--artifact", default="")
-    rc.add_argument("--tag", dest="criteria_tags", action="append", default=[])
-    rc.add_argument("--score", dest="criteria_scores", action="append", default=[])
 
     ac = sub.add_parser("active", help="List promoted active models ready for pipelines.")
     ac.add_argument("--kind", default=None)
@@ -329,11 +222,6 @@ def main(argv=None):
 
     sc = sub.add_parser("scorecard", help="Show pass rate, failure histogram, and user notes for a model.")
     sc.add_argument("model_id")
-    cp = sub.add_parser("capabilities", help="Show capability hit-rates + criterion averages.")
-    cp.add_argument("model_id")
-    cm = sub.add_parser("compare", help="Side-by-side capability matrix across models.")
-    cm.add_argument("model_ids", nargs="+")
-    cm.add_argument("--criteria", default="")
 
     a = p.parse_args(argv)
     con = connect_db(a.db)
@@ -342,25 +230,15 @@ def main(argv=None):
     elif a.cmd == "candidates":
         print(json.dumps(identify_deep_test_candidates(con, a.min_growth, a.limit), indent=2))
     elif a.cmd == "record":
-        scores = {}
-        for s in a.criteria_scores:
-            k, _, v = s.partition("=")
-            scores[k.strip().strip("[]")] = int(v)
         print(json.dumps(record_eval_outcome(
             con, a.model_id, a.pipeline, a.outcome, failure_modes=a.failure_modes,
             user_rating=a.rating, user_notes=a.notes, lora_ids=a.lora,
             backend=a.backend, artifact_path=a.artifact,
-            criteria_tags=a.criteria_tags, criteria_scores=scores,
         ), indent=2))
     elif a.cmd == "active":
         print(json.dumps(list_active_models(con, a.kind, a.posture, a.tier), indent=2))
     elif a.cmd == "scorecard":
         print(json.dumps(model_scorecard(con, a.model_id), indent=2))
-    elif a.cmd == "capabilities":
-        print(json.dumps(model_capability_profile(con, a.model_id), indent=2))
-    elif a.cmd == "compare":
-        crits = [c.strip() for c in (a.criteria or "").split(",") if c.strip()] or None
-        print(json.dumps(compare_models_by_criteria(con, a.model_ids, crits), indent=2))
 
 
 if __name__ == "__main__":
