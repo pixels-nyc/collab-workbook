@@ -387,10 +387,85 @@ def evolve_envelope(parent_path, child_path, *, app="", operation="", job_id="",
     return env
 
 
+def _repo_apps_dir():
+    here = os.path.dirname(os.path.abspath(__file__))
+    repo = os.path.abspath(os.path.join(here, "..", "..", ".."))
+    return os.path.join(repo, "apps")
+
+
+def _user_apps_dir():
+    return os.path.join(os.path.expanduser("~"), ".config", "pix", "apps")
+
+
+def load_app_manifests(search_dirs=None):
+    """Merge apps/*/manifest.json + ~/.config/pix/apps/*/manifest.json.
+
+    User dir takes precedence. Returns {name: manifest dict} with defaults
+    filled: gui_binary, launch_args (["{target}"]), launch_args_empty ([]),
+    operations (list or {op: template}), protocols, types, flags.
+    """
+    if search_dirs is None:
+        search_dirs = [_repo_apps_dir(), _user_apps_dir()]
+    merged = {}
+    for d in search_dirs:
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for name in names:
+            mp = os.path.join(d, name, "manifest.json")
+            if not os.path.isfile(mp):
+                continue
+            try:
+                with open(mp) as f:
+                    m = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(m, dict):
+                continue
+            m = dict(m)
+            m.setdefault("name", name)
+            bins = m.get("binaries") or []
+            m["binaries"] = list(bins)
+            m.setdefault("gui_binary", bins[0] if bins else name)
+            m.setdefault("launch_args", ["{target}"])
+            m.setdefault("launch_args_empty", [])
+            m.setdefault("operations", [])
+            m.setdefault("protocols", [])
+            m.setdefault("input_types", [])
+            m.setdefault("output_types", [])
+            m.setdefault("waypipe_gui", False)
+            m.setdefault("headless", True)
+            merged[m["name"]] = m
+    return merged
+
+
+def get_app_matrix(search_dirs=None):
+    """Manifest-first matrix: manifests override builtin APP_MATRIX entries."""
+    manifests = load_app_manifests(search_dirs)
+    matrix = {}
+    for name, m in manifests.items():
+        ops = m.get("operations", [])
+        ops = tuple(ops.keys()) if isinstance(ops, dict) else tuple(ops)
+        matrix[name] = AppCapability(
+            name=name,
+            binaries=tuple(m.get("binaries", ())),
+            protocols=tuple(m.get("protocols", ())),
+            input_types=tuple(m.get("input_types", ())),
+            output_types=tuple(m.get("output_types", ())),
+            operations=ops,
+            waypipe_gui=bool(m.get("waypipe_gui", False)),
+            headless=bool(m.get("headless", True)),
+        )
+    for name, cap in APP_MATRIX.items():
+        matrix.setdefault(name, cap)
+    return matrix
+
+
 def matrix_report():
     """Return live capability + local binary availability matrix."""
     rows = []
-    for name, cap in APP_MATRIX.items():
+    for name, cap in get_app_matrix().items():
         found = next((b for b in cap.binaries if shutil.which(b)), None)
         rows.append({
             "app": name,

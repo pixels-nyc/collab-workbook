@@ -39,6 +39,87 @@ BRIDGES_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "bridges
 ADAPTERS = {}
 
 
+def _load_manifests(search_dirs=None):
+    try:
+        from colab.schema import load_app_manifests
+    except ImportError:
+        from cli.src.colab.schema import load_app_manifests
+    return load_app_manifests(search_dirs)
+
+
+def _resolve_bin(manifest):
+    bins = [manifest.get("gui_binary")] + list(manifest.get("binaries", []))
+    bins = [b for b in bins if b]
+    for b in bins:
+        found = shutil.which(b)
+        if found:
+            return found
+    return None
+
+
+def _format_template(template, ctx):
+    out = []
+    for tok in template:
+        try:
+            out.append(str(tok).format(**ctx))
+        except (KeyError, IndexError, ValueError):
+            out.append(str(tok))
+    return [t for t in out if t != ""]
+
+
+def launch_app(app_name, target_path="", waypipe_host=None, detached=True,
+               search_dirs=None):
+    """Launch any manifest-declared app locally or via waypipe-launch.sh.
+
+    Purely manifest-driven: binary + argv come from manifest.json
+    (gui_binary/binaries, launch_args/launch_args_empty with {target}).
+    No app-name branches.
+    """
+    manifests = _load_manifests(search_dirs)
+    if app_name not in manifests:
+        raise ValueError(f"unknown app '{app_name}'")
+    m = manifests[app_name]
+    exe = _resolve_bin(m)
+    if not exe and not waypipe_host:
+        raise FileNotFoundError(
+            f"no binary found for '{app_name}' (tried {m.get('binaries')})")
+    bin_cmd = exe or m.get("gui_binary") or (m.get("binaries") or [app_name])[0]
+
+    if target_path:
+        app_cmd = [bin_cmd] + _format_template(
+            m.get("launch_args", ["{target}"]), {"target": target_path})
+    else:
+        app_cmd = [bin_cmd] + _format_template(
+            m.get("launch_args_empty", []), {"target": target_path})
+
+    if target_path and os.path.isfile(target_path):
+        try:
+            from colab.schema import envelope_path, read_envelope, write_envelope
+        except ImportError:
+            from cli.src.colab.schema import envelope_path, read_envelope, write_envelope
+        if not os.path.isfile(envelope_path(target_path)):
+            env = read_envelope(target_path)
+            env.app_binding.primary_app = app_name
+            write_envelope(target_path, env)
+
+    if waypipe_host:
+        if os.path.isfile(WAYPIPE_LAUNCHER) and os.access(WAYPIPE_LAUNCHER, os.X_OK):
+            cmd = [WAYPIPE_LAUNCHER, waypipe_host] + app_cmd
+        elif shutil.which("waypipe"):
+            cmd = ["waypipe", "ssh", waypipe_host] + app_cmd
+        else:
+            raise FileNotFoundError(f"no waypipe launcher for host '{waypipe_host}'")
+    else:
+        cmd = app_cmd
+
+    if detached:
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    else:
+        subprocess.run(cmd, check=True)
+    return {"app": app_name, "cmd": cmd, "waypipe_host": waypipe_host}
+
+
 def register_adapter(name):
     def _wrap(fn):
         ADAPTERS[name] = fn
@@ -383,13 +464,36 @@ def run_artcraft(job, st, prev_artifact, out_file, env):
     return out_file, {"editable_source": st.get("project_path", "")}
 
 
-def dispatch_stage(job, st, prev_artifact, out_file):
-    """Execute any registered app adapter and evolve its .pixos.json sidecar."""
-    runner = st.get("runner")
-    if runner not in ADAPTERS:
+def _run_declarative_op(job, st, prev_artifact, out_file, prev_env):
+    """Run a manifest-declared {op: template} headless op (zero Python code).
+
+    Template vars: {bin}, {input}, {output}, plus stage args as {arg_key}.
+    """
+    runner, op = st.get("runner"), st.get("op")
+    manifests = _load_manifests()
+    m = manifests.get(runner) or {}
+    ops = m.get("operations") or {}
+    if not isinstance(ops, dict) or op not in ops:
         raise RuntimeError(f"no scaffold adapter registered for runner '{runner}'")
+    exe = _resolve_bin(m)
+    if not exe:
+        raise RuntimeError(f"no binary found for '{runner}'")
+    ctx = {"bin": exe, "input": prev_artifact or "", "output": out_file}
+    ctx.update({k: v for k, v in (st.get("args") or {}).items()})
+    cmd = _format_template(ops[op], ctx)
+    subprocess.run(cmd, check=True)
+    return out_file, {}
+
+
+def dispatch_stage(job, st, prev_artifact, out_file):
+    """Execute any registered app adapter (or manifest-declared op) + evolve sidecar."""
+    runner = st.get("runner")
     prev_env = read_envelope(prev_artifact) if prev_artifact else None
-    result_path, binding_updates = ADAPTERS[runner](job, st, prev_artifact, out_file, prev_env)
+    if runner in ADAPTERS:
+        result_path, binding_updates = ADAPTERS[runner](job, st, prev_artifact, out_file, prev_env)
+    else:
+        result_path, binding_updates = _run_declarative_op(
+            job, st, prev_artifact, out_file, prev_env)
     evolve_envelope(
         prev_artifact,
         result_path,
@@ -404,8 +508,13 @@ def dispatch_stage(job, st, prev_artifact, out_file):
     return result_path
 
 
-def validate_workflow(flow_spec):
+def validate_workflow(flow_spec, search_dirs=None):
     """Compile-time check of runners, operations, and data-type edges (0 CU)."""
+    try:
+        from colab.schema import get_app_matrix
+    except ImportError:
+        from cli.src.colab.schema import get_app_matrix
+    matrix = get_app_matrix(search_dirs)
     errors = []
     stages = flow_spec.get("stages") or []
     prev_types = None
@@ -416,7 +525,7 @@ def validate_workflow(flow_spec):
         runner = st.get("runner")
         if runner in ("media", "export"):
             continue
-        cap = APP_MATRIX.get(runner)
+        cap = matrix.get(runner)
         if not cap:
             errors.append(f"stage[{i}] '{st.get('id')}': unknown runner '{runner}'")
             continue
@@ -598,6 +707,10 @@ def main(argv=None):
     ini.add_argument("--engine", default="godot")
     ini.add_argument("--waypipe-host", default=None)
     ini.add_argument("--out", required=True)
+    ln = sub.add_parser("launch", help="Launch a creative app locally or over Waypipe with .pixos.json tracking.")
+    ln.add_argument("app")
+    ln.add_argument("target", nargs="?", default="")
+    ln.add_argument("--waypipe-host", default=None)
     a = p.parse_args(argv)
     if a.cmd == "matrix":
         print(json.dumps({"apps": matrix_report()}, indent=2))
@@ -609,6 +722,8 @@ def main(argv=None):
         print(json.dumps(res, indent=2))
         if not res["valid"]:
             sys.exit(2)
+    elif a.cmd == "launch":
+        print(json.dumps(launch_app(a.app, a.target, a.waypipe_host), indent=2))
     elif a.cmd == "init":
         spec = scaffold_workflow(a.goal, a.input, a.engine, a.waypipe_host)
         with open(a.out, "w") as f:

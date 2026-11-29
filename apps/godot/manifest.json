@@ -5,6 +5,7 @@
   "input_types": ["mesh_3d"],
   "output_types": ["mesh_3d"],
   "operations": ["export_engine", "headless_import"],
+  "launch_args": ["--path", "{target}", "--editor"],
   "waypipe_gui": true,
   "headless": true,
   "bridges": {}
