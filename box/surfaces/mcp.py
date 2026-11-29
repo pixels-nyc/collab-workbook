@@ -80,6 +80,7 @@ TOOLS = [
                 "model": {"type": "string", "description": "Optional Gemini model name/alias to select before sending"},
                 "wait": {"type": "boolean", "default": True},
                 "timeout": {"type": "number", "default": 120.0},
+                "thread_key": {"type": "string", "description": "Stable harness thread key (e.g. pixos:main) for conversation isolation"},
             },
             "required": ["prompt"],
         },

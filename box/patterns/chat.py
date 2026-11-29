@@ -201,12 +201,44 @@ class ChatInterfacePattern:
         new_chat: bool = False,
         model: Optional[str] = None,
         on_delta: Optional[Callable[[str], None]] = None,
+        thread_key: Optional[str] = None,
     ) -> dict[str, Any]:
         t0 = time.monotonic()
+        site_name = getattr(self, "name", "gemini")
+        profile = getattr(getattr(self, "browser", None), "profile", "default") or "default"
+        store = None
+        prev_turns = 0
+        if thread_key and not new_chat:
+            try:
+                from box.core.thread_store import ThreadStore
+                store = ThreadStore()
+                rec = store.get(thread_key, site=site_name, profile=str(profile))
+                if rec and rec.get("chat_id") and rec["chat_id"] != self.current_chat_id():
+                    self.open_chat(rec["chat_id"])
+                prev_turns = int(rec.get("turn_count", 0)) if rec else 0
+            except Exception:
+                store = None
         if new_chat:
             self.new_chat()
         else:
             self.ensure_on_site()
+        if on_delta is None:
+            try:
+                from compute.island_telemetry import IslandEvent, IslandPublisher
+                _pub = IslandPublisher()
+                _seen = [0]
+
+                def on_delta(val: object, _prev: object = None) -> None:  # noqa: F811
+                    _seen[0] = len(str(val or ""))
+                    try:
+                        _pub.publish(IslandEvent(job_id="box", ai_type="tool",
+                                                 phase="processing", model=site_name,
+                                                 detail=f"streaming · {_seen[0]} chars"),
+                                     force=True)
+                    except Exception:
+                        pass
+            except Exception:
+                pass
 
         selected_model: Optional[str] = None
         if model:
@@ -258,4 +290,18 @@ class ChatInterfacePattern:
             )
         result["chat_id"] = self.current_chat_id()
         result["elapsed_s"] = round(time.monotonic() - t0, 2)
+        if thread_key and result["chat_id"]:
+            result["thread_key"] = thread_key
+            if store is None:
+                try:
+                    from box.core.thread_store import ThreadStore
+                    store = ThreadStore()
+                except Exception:
+                    store = None
+            if store is not None:
+                try:
+                    store.bind(thread_key, site=site_name, profile=str(profile),
+                               chat_id=result["chat_id"], turn_count=prev_turns + 2)
+                except Exception:
+                    pass
         return result

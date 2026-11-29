@@ -140,6 +140,7 @@ class Box:
         wait: bool = True,
         timeout: float = 120.0,
         on_delta: Optional[Callable[[str], None]] = None,
+        thread_key: Optional[str] = None,
     ) -> dict:
         with self.site("gemini", chat_id=chat) as g:
             if chat:
@@ -154,6 +155,7 @@ class Box:
                     new_chat=new_chat,
                     model=model,
                     on_delta=on_delta,
+                    thread_key=thread_key,
                 ),
             }
 

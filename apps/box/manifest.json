@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "box",
+  "name": "PixOS Box CDP WebDriver & MCP Server",
+  "ai_type": "tool",
+  "surface": "mcp_stdio",
+  "mcp_cmd": ["python3", "-m", "box", "mcp"],
+  "http_endpoint": "http://127.0.0.1:8765",
+  "capabilities": ["cdp-webdriver", "wait-rules", "tab-leases", "thread-store", "site-scaffold", "extract"]
+}
