@@ -9,6 +9,7 @@ from typing import Optional
 
 from compute.colab_driver import ColabServiceDriver
 from compute.container_driver import ContainerServiceDriver
+from compute.exe_driver import ExeDevServiceDriver
 from compute.free_api_driver import FreeApiServiceDriver
 from compute.service_driver import ServiceSpec
 from compute.service_router import ServiceRouter
@@ -20,8 +21,9 @@ def build_router(pix_dir: Optional[Path] = None) -> ServiceRouter:
     docker = ContainerServiceDriver("docker")
     free_api = FreeApiServiceDriver(pix_dir=pdir)
     colab = ColabServiceDriver(pix_dir=pdir)
+    exe_dev = ExeDevServiceDriver()
     return ServiceRouter(
-        {"kiri": kiri, "docker": docker, "free_api": free_api, "colab": colab},
+        {"kiri": kiri, "docker": docker, "free_api": free_api, "colab": colab, "exe_dev": exe_dev},
         pix_dir=pdir,
     )
 

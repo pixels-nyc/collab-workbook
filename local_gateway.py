@@ -22,6 +22,10 @@ from typing import Any, Callable, Optional
 from colab.account_scope import doctor_accounts
 from colab.service_runner import no_proxy_opener
 from compute.island_telemetry import IslandEvent, IslandPublisher
+from compute.tps_pool import UpstreamPool, UpstreamSlot, extract_completion_tokens
+
+# Backwards compat: Upstream is UpstreamSlot.
+Upstream = UpstreamSlot
 
 
 @dataclass
@@ -46,28 +50,41 @@ class LocalComputeGateway:
         pix_dir: Optional[Path] = None,
         publisher: Optional[IslandPublisher] = None,
         on_failover: Optional[Callable[[Upstream, str], None]] = None,
+        on_success: Optional[Callable[[], None]] = None,
+        feeder: Optional[Any] = None,
+        auto_boot_default: bool = False,
+        ledger: Optional[Any] = None,
+        strategy: str = "failover",
         req_timeout_s: float = 120.0,
     ):
         if not upstreams:
             raise ValueError("LocalComputeGateway requires at least one Upstream")
-        self.upstreams = list(upstreams)
+        self.pool = UpstreamPool(
+            [u if isinstance(u, UpstreamSlot) else UpstreamSlot(u.name, u.base_url) for u in upstreams],
+            strategy=strategy,
+        )
+        # Single source of truth: pool owns the slots.
+        self.upstreams = self.pool.slots
         self.host = host
         self.port = port
         self._pix_dir = pix_dir or (Path.home() / ".config" / "pix")
         self._publisher = publisher
         self._on_failover = on_failover
+        self._on_success = on_success
+        self._feeder = feeder
+        self._auto_boot_default = auto_boot_default
+        self._ledger = ledger
+        self._last_prompt_t = 0.0
+        self._auth_token_env: Optional[str] = None
         self._req_timeout_s = req_timeout_s
         self._opener = no_proxy_opener()
-        self._lock = threading.Lock()
-        self._active_idx = 0
-        self.failover_count = 0
         self._server: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
 
     def _emit_island(self, phase: str, detail: str) -> None:
         if self._publisher is None:
             return
-        cur = self.upstreams[self._active_idx]
+        cur = self.pool.slots[self.pool._active_idx]
         self._publisher.publish(
             IslandEvent(job_id="gateway", ai_type="llm", phase=phase, model=cur.name, detail=detail),
             force=True,
@@ -75,28 +92,27 @@ class LocalComputeGateway:
 
     def health_snapshot(self) -> dict[str, Any]:
         colab_doc = doctor_accounts(pix_dir=self._pix_dir, hydrate=False)
-        with self._lock:
-            active = self.upstreams[self._active_idx]
-            ups = [
-                {"name": u.name, "base_url": u.base_url, "healthy": u.healthy, "last_error": u.last_error}
-                for u in self.upstreams
-            ]
-        return {
+        snap = self.pool.snapshot()
+        snap.update({
             "ok": True,
-            "active_upstream": active.name,
-            "failover_count": self.failover_count,
             "colab_accounts_total": len(colab_doc["accounts"]),
             "colab_accounts_eligible": colab_doc["eligible_count"],
-            "upstreams": ups,
-        }
+            "pending_approvals": self._ledger.pending_count() if self._ledger else 0,
+        })
+        return snap
 
-    def forward(self, method: str, path: str, body: Optional[bytes], content_type: str = "application/json") -> tuple[int, str, bytes]:
-        with self._lock:
-            order = list(range(self._active_idx, len(self.upstreams))) + list(range(0, self._active_idx))
+    @property
+    def failover_count(self) -> int:
+        return self.pool.failover_count
+
+    def forward(self, method: str, path: str, body: Optional[bytes], content_type: str = "application/json",
+                req_headers: Optional[dict[str, str]] = None) -> tuple[int, str, bytes]:
+        import time as _t
+        order = self.pool.candidate_order()
 
         errors: list[str] = []
         for idx in order:
-            up = self.upstreams[idx]
+            up = self.pool.begin_request(idx)
             url = f"{up.base_url.rstrip('/')}{path}"
             payload = body
             if payload and up.model_override and path.endswith("/chat/completions"):
@@ -110,37 +126,55 @@ class LocalComputeGateway:
             if up.api_key:
                 headers["Authorization"] = f"Bearer {up.api_key}"
             req = urllib.request.Request(url, data=payload, headers=headers, method=method)
+            t0 = _t.monotonic()
             try:
                 with self._opener.open(req, timeout=self._req_timeout_s) as resp:
                     resp_body = resp.read()
                     resp_ct = resp.headers.get("Content-Type", "application/json")
-                    with self._lock:
-                        up.healthy = True
-                        up.last_error = ""
-                        if idx != self._active_idx:
-                            self._active_idx = idx
-                            self.failover_count += 1
-                            self._emit_island("ready", f"active: {up.name}")
+                    toks = extract_completion_tokens(resp_body)
+                    switched, was_unhealthy = self.pool.record_success(
+                        idx, elapsed_s=_t.monotonic() - t0, completion_tokens=toks)
+                    if switched or was_unhealthy:
+                        self._emit_island("ready", f"active: {up.name}")
+                    if self._on_success:
+                        self._on_success()
                     return resp.status, resp_ct, resp_body
             except urllib.error.HTTPError as exc:
                 err_msg = f"HTTP {exc.code}"
                 if exc.code < 500 and exc.code != 429:
+                    self.pool.record_error(idx, f"HTTP {exc.code} (client)")
                     return exc.code, "application/json", exc.read()
-                up.healthy = False
-                up.last_error = err_msg
+                self.pool.record_error(idx, err_msg)
                 errors.append(f"{up.name}: {err_msg}")
                 if self._on_failover:
                     self._on_failover(up, err_msg)
             except Exception as exc:
                 err_msg = f"{type(exc).__name__}: {exc}"
-                up.healthy = False
-                up.last_error = err_msg
+                self.pool.record_error(idx, err_msg)
                 errors.append(f"{up.name}: {err_msg}")
                 if self._on_failover:
                     self._on_failover(up, err_msg)
 
-        self._emit_island("failed", "all upstreams down")
-        err_payload = json.dumps({"error": {"message": "All compute upstreams unavailable", "details": errors}}).encode("utf-8")
+        hdrs = {k.lower(): v for k, v in (req_headers or {}).items()}
+        allow_auto = self._auto_boot_default or hdrs.get("x-pixos-auto-boot", "").lower() in ("1", "true", "yes")
+        caller = hdrs.get("x-pixos-caller", "interactive")
+        if allow_auto and self._feeder is not None:
+            started = self._feeder.trigger_boot(f"opt-in:{caller}")
+            msg = "Auto-boot triggered; retry shortly" if started else "Compute boot already in progress"
+        else:
+            # Notify-only: never spend CU silently; log to ledger + prompt human
+            now = time.monotonic()
+            if now - self._last_prompt_t >= 30.0:
+                self._last_prompt_t = now
+                if self._ledger is not None:
+                    try:
+                        self._ledger.request_action(action="boot_colab", runtime="colab",
+                                                    caller=caller, tier="T4", pre_approved=False)
+                    except Exception:
+                        pass
+                self._emit_island("needs_boot", f"{caller}: POST /control/boot to start")
+            msg = "All compute upstreams unavailable (interactive notify sent; POST /control/boot or pass X-PixOS-Auto-Boot: 1)"
+        err_payload = json.dumps({"error": {"message": msg, "details": errors}}).encode("utf-8")
         return 503, "application/json", err_payload
 
     def _make_handler(self):
@@ -154,18 +188,62 @@ class LocalComputeGateway:
                 self.end_headers()
                 self.wfile.write(data)
 
+            def _authorized(self) -> bool:
+                import os as _os
+                if not gw._auth_token_env:
+                    return True
+                expected = _os.environ.get(gw._auth_token_env, "")
+                if not expected:
+                    return True
+                got = self.headers.get("Authorization", "")
+                return got == f"Bearer {expected}"
+
             def do_GET(self):
                 if self.path == "/healthz":
                     self._send(200, "application/json", json.dumps(gw.health_snapshot(), indent=2).encode("utf-8"))
                     return
-                code, ct, data = gw.forward("GET", self.path, None)
+                if not self._authorized():
+                    self._send(401, "application/json", json.dumps({"error": "missing or invalid Authorization bearer"}).encode())
+                    return
+                if self.path == "/control/ledger":
+                    items = gw._ledger.list_recent(limit=20) if gw._ledger else []
+                    self._send(200, "application/json", json.dumps({"ok": True, "actions": items}).encode())
+                    return
+                code, ct, data = gw.forward("GET", self.path, None, req_headers=dict(self.headers))
                 self._send(code, ct, data)
 
             def do_POST(self):
+                if self.path not in ("/control/boot", "/control/down") and not self._authorized():
+                    self._send(401, "application/json", json.dumps({"error": "missing or invalid Authorization bearer"}).encode())
+                    return
+                if self.path == "/control/boot":
+                    if gw._feeder is None:
+                        self._send(501, "application/json", json.dumps({"ok": False, "error": "feeder_not_attached"}).encode())
+                        return
+                    started = gw._feeder.trigger_boot("user-action")
+                    self._send(202, "application/json", json.dumps({"ok": True, "started": started, "session": gw._feeder.session_name, "tier": gw._feeder.tier}).encode())
+                    return
+                if self.path == "/control/down":
+                    stopped = bool(gw._feeder and gw._feeder.maybe_idle_teardown(now=float("inf")))
+                    self._send(200, "application/json", json.dumps({"ok": True, "stopped": stopped}).encode())
+                    return
+                if self.path == "/control/ledger":
+                    items = gw._ledger.list_recent(limit=20) if gw._ledger else []
+                    self._send(200, "application/json", json.dumps({"ok": True, "actions": items}).encode())
+                    return
+                if self.path.startswith("/control/approve/"):
+                    aid = self.path.rsplit("/", 1)[-1]
+                    rec = gw._ledger.decide(aid, approve=True, actor="human") if gw._ledger else None
+                    if rec is not None and rec.get("status") == "approved" and gw._feeder is not None:
+                        gw._feeder.trigger_boot(f"approved:{aid}")
+                    ok = rec is not None and rec.get("status") == "approved"
+                    self._send(200 if ok else 404, "application/json",
+                                json.dumps({"ok": ok, "action": rec}).encode())
+                    return
                 length = int(self.headers.get("Content-Length", "0"))
                 body = self.rfile.read(length) if length > 0 else b""
                 ct = self.headers.get("Content-Type", "application/json")
-                code, resp_ct, data = gw.forward("POST", self.path, body, content_type=ct)
+                code, resp_ct, data = gw.forward("POST", self.path, body, content_type=ct, req_headers=dict(self.headers))
                 self._send(code, resp_ct, data)
 
             def log_message(self, format, *args):
@@ -193,6 +271,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--upstream", action="append", default=[], help="name=url (repeatable in priority order)")
+    p.add_argument("--auto-boot", action="store_true", help="auto-boot Colab on failover (spends CU!)")
+    p.add_argument("--idle-down-s", type=float, default=900.0, help="idle seconds before auto-teardown")
+    p.add_argument("--tier", default="T4", help="Colab GPU tier for auto-boot")
+    p.add_argument("--strategy", default="failover", choices=("failover", "least_inflight"),
+                   help="upstream selection: failover (save CU) or least_inflight (share TPS)")
+    p.add_argument("--auth-token-env", default=None,
+                   help="env var holding a bearer token; when set, non-/healthz routes require Authorization: Bearer <token>")
     args = p.parse_args(argv)
 
     ups: list[Upstream] = []
@@ -200,12 +285,28 @@ def main(argv: Optional[list[str]] = None) -> int:
         name, url = item.split("=", 1) if "=" in item else ("upstream", item)
         ups.append(Upstream(name=name.strip(), base_url=url.strip()))
 
-    gw = LocalComputeGateway(ups, host=args.host, port=args.port, publisher=IslandPublisher())
+    pub = IslandPublisher()
+    from compute.auto_feeder import ColabAutoFeeder
+    from compute.approval_ledger import ComputeLedger
+    feeder = ColabAutoFeeder(tier=args.tier, idle_down_s=args.idle_down_s, publisher=pub)
+    ledger = ComputeLedger()
+
+    def _on_failover(up, err: str) -> None:
+        feeder.trigger_boot(f"{up.name}:{err}")
+
+    gw = LocalComputeGateway(ups, host=args.host, port=args.port, publisher=pub,
+                             feeder=feeder, auto_boot_default=args.auto_boot, ledger=ledger,
+                             strategy=args.strategy,
+                             on_failover=_on_failover, on_success=feeder.touch)
+    if args.auth_token_env:
+        gw._auth_token_env = args.auth_token_env
     _, bound_port = gw.start_background()
-    print(f"PixOS LocalComputeGateway listening on http://{args.host}:{bound_port} ({len(ups)} upstreams)", flush=True)
+    mode = "auto-boot ON" if args.auto_boot else "notify-only (POST /control/boot or X-PixOS-Auto-Boot: 1 to boot)"
+    print(f"PixOS LocalComputeGateway listening on http://{args.host}:{bound_port} ({len(ups)} upstreams) [{mode}]", flush=True)
     try:
         while True:
-            time.sleep(3600)
+            time.sleep(30)
+            feeder.maybe_idle_teardown()
     except KeyboardInterrupt:
         gw.stop()
     return 0

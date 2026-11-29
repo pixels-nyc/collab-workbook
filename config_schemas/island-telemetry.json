@@ -14,6 +14,7 @@
   },
   "phases": {
     "queued":        { "label": "queued",     "tone": "muted" },
+    "needs_boot":    { "label": "tap to boot","tone": "warn" },
     "booting":       { "label": "booting",    "tone": "info" },
     "loading":       { "label": "loading",    "tone": "info" },
     "waiting_ready": { "label": "warming",    "tone": "info" },
