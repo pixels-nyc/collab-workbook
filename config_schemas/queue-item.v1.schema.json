@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixos.local/schemas/queue-item.v1.schema.json",
+  "title": "pixos batch queue item (queues.jsonl)",
+  "type": "object",
+  "required": ["id", "path", "file_type", "op", "model", "prompt", "priority", "status", "created_at"],
+  "properties": {
+    "id": {"type": "string"},
+    "path": {"type": "string"},
+    "file_type": {"type": "string"},
+    "op": {"type": "string"},
+    "model": {"type": "string"},
+    "prompt": {"type": "string"},
+    "priority": {"type": "integer"},
+    "status": {"type": "string"},
+    "created_at": {"type": "number"}
+  }
+}

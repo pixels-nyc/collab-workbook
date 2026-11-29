@@ -18,7 +18,8 @@ sys.path.insert(0, os.path.join(COLAB_DIR, "..", ".."))
 
 def _load_compute(name):
     spec = importlib.util.spec_from_file_location(
-        f"compute_{name}", os.path.join(COLAB_DIR, f"{name}.py"))
+        f"compute_{name}", os.path.join(COLAB_DIR, "..", "compute",
+                                        f"{name}.py"))
     mod = importlib.util.module_from_spec(spec)
     sys.modules[f"compute.{name}"] = mod
     spec.loader.exec_module(mod)

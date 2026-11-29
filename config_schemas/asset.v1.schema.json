@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixos.local/schemas/asset.v1.schema.json",
+  "title": "pixos.asset/v1 — .pixos.json sidecar envelope",
+  "type": "object",
+  "required": ["schema", "sha256", "path", "data_type", "mime", "bucket", "updated_at"],
+  "properties": {
+    "schema": {"const": "pixos.asset/v1"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "path": {"type": "string", "minLength": 1},
+    "data_type": {"type": "string", "minLength": 1},
+    "mime": {"type": "string", "minLength": 1},
+    "bucket": {"type": "string", "minLength": 1},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "specs": {"type": "object"},
+    "lineage": {
+      "type": "object",
+      "properties": {
+        "parents": {"type": "array", "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+        "safety_markers": {"type": "array", "items": {"type": "string"}},
+        "fictional_only_attested": {"type": "boolean"}
+      }
+    },
+    "app_binding": {
+      "type": "object",
+      "properties": {
+        "primary_app": {"type": "string"},
+        "control_uri": {"type": "string"},
+        "editable_source": {"type": "string"},
+        "mask_path": {"type": "string"}
+      }
+    }
+  }
+}

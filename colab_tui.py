@@ -305,6 +305,53 @@ def _collect_queue_summary():
         return {}
 
 
+SCORER_CRITERIA = ("explicit", "realistic", "kinetically-correct",
+                     "anatomically-correct", "correct-style",
+                     "correct-subject", "IP-present", "IP-not-present",
+                     "text-legible")
+
+
+def scorer_toggle(selected, key):
+    """Toggle a criterion with mutual exclusion; returns new sorted list.
+
+    Pure helper (no curses) so unit tests can verify exclusion rules.
+    """
+    sel = set(selected)
+    if key in sel:
+        sel.discard(key)
+    else:
+        sel.add(key)
+        if key == "IP-present":
+            sel.discard("IP-not-present")
+        elif key == "IP-not-present":
+            sel.discard("IP-present")
+    return sorted(sel)
+
+
+def _estimate_bucket(bucket_items, gpu="L4"):
+    """(eta_text, cu_text, boot_warn): lazy runtime_timing, fallback '—'.
+
+    Never raises; returns placeholder when runtime_timing isn't merged.
+    """
+    try:
+        from compute.runtime_timing import estimate_timing
+    except ImportError:
+        try:
+            from runtime_timing import estimate_timing  # noqa
+        except ImportError:
+            return "—", "—", False
+    try:
+        est = estimate_timing(bucket_items, gpu=gpu)
+        total_s = est.get("total_s") or est.get("eta_s") or 0
+        cu = est.get("total_cu") or est.get("cu") or 0
+        m, s = divmod(int(total_s), 60)
+        eta = f"~{m}m{s:02d}s" if m else f"~{s}s"
+        boot_pct = est.get("boot_overhead_pct", 0)
+        return eta, f"{cu:.2f} CU", boot_pct > 60
+    except Exception:
+        return "—", "—", False
+
+
 def _collect_jobs(colab_mod):
     """Flow queue jobs (never raises)."""
     try:
@@ -459,6 +506,28 @@ def _draw(stdscr, state):
                 health = "READY ✓"
             elif health == "BOOTING" and s.get("ports") != "-":
                 health = "BOOTING…"
+            elif health == "BOOTING":
+                # Elapsed vs expected boot time (fallback when unknown).
+                up_s = s.get("uptime_s") or 0
+                exp_s = None
+                try:
+                    from compute.runtime_timing import estimate_timing as _et
+                except ImportError:
+                    try:
+                        from runtime_timing import estimate_timing as _et  # noqa
+                    except ImportError:
+                        _et = None
+                if _et is not None:
+                    try:
+                        exp_s = (_et([{"model": s.get("gpu", "")}],
+                                     gpu=s.get("gpu", "L4")) or {}).get("total_s")
+                    except Exception:
+                        exp_s = None
+                if up_s and exp_s:
+                    health = (f"BOOTING {up_s // 60}m{up_s % 60:02d}s/"
+                              f"~{int(exp_s) // 60}m{int(exp_s) % 60:02d}s")
+                elif up_s:
+                    health = f"BOOTING {up_s // 60}m{up_s % 60:02d}s/…"
             acct_tag = f"{s.get('account', '')}:" if acct == "ALL" else ""
             lease = svc_by_session.get(s["name"])
             pin = f" [PIN:{lease['mode']}]" if lease and not lease.get("idle_expired") else ""
@@ -516,6 +585,26 @@ def _draw(stdscr, state):
                 line = f"{marker} {ft:<15} {c.get('queued', 0):>6} {c.get('running', 0):>4} {c.get('done', 0):>5} {c.get('error', 0):>4}"
                 attr = c_sel if (idx == state["hist_idx"] and p2_focused) else c_dim
                 _safe_addnstr(stdscr, y, x0 + 1, line, x1 - x0 - 2, attr)
+                # ETA + cost per bucket on the line below when space allows.
+                if y + 1 <= y1 and c.get("queued"):
+                    try:
+                        from compute.queue_ctl import list_queue as _lq
+                    except ImportError:
+                        try:
+                            from queue_ctl import list_queue as _lq  # noqa
+                        except ImportError:
+                            _lq = None
+                    if _lq is not None:
+                        try:
+                            items = _lq(file_type=ft, status="queued")
+                            eta, cu, warn = _estimate_bucket(items)
+                            el = f"    └ ETA {eta} · {cu}"
+                            if warn:
+                                el += " !boot>60%"
+                            _safe_addnstr(stdscr, y + 1, x0 + 1, el, x1 - x0 - 2,
+                                           c_warn if warn else c_dim)
+                        except Exception:
+                            pass
     else:
         hist = state["history"]
         _safe_addnstr(stdscr, y0 + 1, x0 + 2, f"{'WORKFLOW':<13} {'GPU':<5} {'AVG':<7} {'RUNS':>4} {'OK%':>4}", x1 - x0 - 3, curses.A_BOLD)
@@ -1268,6 +1357,65 @@ def run_tui(colab_mod, initial_account=None, hub=None, initial_pane="runtimes",
                     else:
                         _set_feedback("Nothing queued to cancel", "dim")
                     refresh()
+            elif ch == ord("R"):
+                # Interactive output criteria scorer ([1-9] toggle, Enter rates).
+                toggled = []
+                while True:
+                    stdscr.erase()
+                    h, w = stdscr.getmaxyx()
+                    _safe_addnstr(stdscr, 0, 0, " Quick-scorer  ([1-9] toggle · Enter rate · q/Esc cancel) ", w - 1, curses.A_BOLD)
+                    for i, crit in enumerate(SCORER_CRITERIA):
+                        mark = "●" if crit in toggled else "○"
+                        ln = f"  [{i + 1}] [{mark}] {crit}"
+                        _safe_addnstr(stdscr, 2 + i, 2, ln, w - 3,
+                                       curses.A_REVERSE if crit in toggled else 0)
+                    _safe_addnstr(stdscr, 2 + len(SCORER_CRITERIA) + 1, 2,
+                                   f"selected: {', '.join(toggled) or '—'}", w - 3, c_dim)
+                    stdscr.refresh()
+                    k = stdscr.getch()
+                    if k in (ord("q"), 27):
+                        toggled = None
+                        break
+                    elif ord("1") <= k <= ord("9"):
+                        idx = k - ord("1")
+                        if idx < len(SCORER_CRITERIA):
+                            toggled = scorer_toggle(
+                                toggled, SCORER_CRITERIA[idx])
+                    elif k in (10, 13):
+                        break
+                if toggled is not None:
+                    rating = _prompt_line(stdscr, "Overall rating 1-5")
+                    if rating is not None and rating.strip() in "12345":
+                        note = _prompt_line(stdscr, "Short note (optional)", "") or ""
+                        try:
+                            from compute.eval_tracker import record_eval_outcome
+                        except ImportError:
+                            try:
+                                from eval_tracker import (  # noqa
+                                    record_eval_outcome)
+                            except ImportError:
+                                record_eval_outcome = None
+                        if record_eval_outcome is None:
+                            _set_feedback("eval_tracker unavailable", "warn")
+                        else:
+                            target = (sel["name"] if sel else None) or "manual"
+                            try:
+                                import sqlite3 as _sq
+                                _con = _sq.connect(os.environ.get(
+                                    "PIXOS_CATALOG_DB", ":memory:"))
+                                record_eval_outcome(
+                                    _con, target, "tui-quick-score", "pass",
+                                    user_rating=int(rating.strip()),
+                                    user_notes=note.strip(),
+                                    criteria_tags=tuple(toggled))
+                                _con.close()
+                                _set_feedback(
+                                    f"Scored {target} {rating.strip()}/5 "
+                                    f"[{', '.join(toggled) or 'no tags'}]", "ok")
+                            except Exception as e:
+                                _set_feedback(f"Score failed: {e}", "warn")
+                    else:
+                        _set_feedback("Scoring cancelled", "dim")
             elif ch == ord("W"):
                 # Model Weight Manager overlay (scrollable, q/Esc/W exits).
                 try:

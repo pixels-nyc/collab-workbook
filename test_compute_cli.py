@@ -12,13 +12,13 @@ import sys
 import pytest
 
 COMPUTE_DIR = os.path.join(os.path.dirname(__file__))
-REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.join(COMPUTE_DIR, "..", "..", "..")
 sys.path.insert(0, os.path.join(COMPUTE_DIR, ".."))
 
 
 def _load_cli():
     spec = importlib.util.spec_from_file_location(
-        "compute_cli_test", os.path.join(COMPUTE_DIR, "compute_cli.py"))
+        "compute_cli_test", os.path.join(COMPUTE_DIR, "cli.py"))
     mod = importlib.util.module_from_spec(spec)
     sys.modules["compute.cli"] = mod
     spec.loader.exec_module(mod)
@@ -111,11 +111,11 @@ def test_missing_module_exit_6(monkeypatch):
 
 def test_wrapper_executable_and_syntax():
     import subprocess as _sp
-    p = os.path.join(REPO_ROOT, "pixos-studio")
+    p = os.path.join(REPO_ROOT, "cli", "agent-bin", "pixos-studio")
     assert os.path.isfile(p)
     assert os.access(p, os.X_OK), "pixos-studio must be executable"
     r = _sp.run(["bash", "-n", p])
     assert r.returncode == 0
     with open(p) as f:
         head = f.read(400)
-    assert "compute.cli" in head
+    assert "compute.cli" in head and "PYTHONPATH" in head

@@ -25,10 +25,10 @@ def parse_backend_spec(spec):
     kind, _, detail = spec.partition(":")
     kind = kind.strip().lower()
     detail = detail.strip()
-    if kind in ("local", "colab", "runpod", "fleet", "ssh", "auto"):
+    if kind in ("local", "colab", "runpod", "fleet", "ssh"):
         return kind, detail
     sys.exit(f"error: unknown backend '{spec}'. "
-             "expected local|fleet:<host>|colab[:account]|runpod|ssh:<target>[:port]|auto.")
+             "expected local|fleet:<host>|colab[:account]|runpod|ssh:<target>[:port].")
 
 
 def _port_open(port, host="127.0.0.1"):
@@ -39,24 +39,12 @@ def _port_open(port, host="127.0.0.1"):
         return False
 
 
-def _ssh_forward(ssh_target, remote_port, local_port, ssh_port=None):
-    if _port_open(local_port):
-        return None
-    cmd = ["ssh", "-N", "-o", "ServerAliveInterval=30"]
-    if ssh_port:
-        cmd += ["-p", str(ssh_port)]
-    cmd += ["-L", f"{local_port}:localhost:{remote_port}", ssh_target]
+def _ssh_forward(ssh_target, remote_port, local_port):
+    cmd = ["ssh", "-N", "-o", "ServerAliveInterval=30",
+           "-L", f"{local_port}:localhost:{remote_port}", ssh_target]
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL)
     return proc
-
-
-def _split_ssh_target(detail):
-    """Split 'user@host[:port]' into (target, port|None)."""
-    if ":" in detail and detail.rsplit(":", 1)[1].isdigit():
-        target, port = detail.rsplit(":", 1)
-        return target, port
-    return detail, None
 
 
 def _load_colab():
@@ -188,13 +176,9 @@ def backend_forward(spec, name, remote_port, local_port=None):
     if kind == "ssh":
         if not detail:
             sys.exit("error: ssh backend needs a target: ssh:<target>[:port].")
-        target, ssh_port = _split_ssh_target(detail)
-        _ssh_forward(target, remote_port, local_port, ssh_port)
+        target = detail.rsplit(":", 1)[0] if detail.count(":") > 1 else detail
+        _ssh_forward(target, remote_port, local_port)
         return f"http://localhost:{local_port}"
-    if kind == "auto":
-        if _port_open(remote_port):
-            return f"http://localhost:{remote_port}"
-        return backend_forward("colab", name, remote_port, local_port)
     sys.exit(f"error: unknown backend '{spec}'.")
 
 

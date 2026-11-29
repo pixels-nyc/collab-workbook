@@ -1,0 +1,14 @@
+{
+  "name": "artcraft-to-video",
+  "input": "artcraft:stage",
+  "engine": "raw",
+  "backend": "colab",
+  "stages": [
+    {"id": "stage3d", "runner": "artcraft", "op": "interactive_stage", "out": "stage/" },
+    {"id": "control", "runner": "comfy-ui", "op": "controlnet", "out": "frames/",
+     "gate": "approve"},
+    {"id": "i2v", "runner": "comfy-ui", "op": "img2vid", "out": "raw.mp4"},
+    {"id": "loud", "runner": "ffmpeg", "op": "loudnorm", "out": "master.mp4"},
+    {"id": "stage", "runner": "media", "op": "stage", "out": "final/"}
+  ]
+}

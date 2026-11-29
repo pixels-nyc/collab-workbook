@@ -1,0 +1,13 @@
+{
+  "name": "manga-chapter-redraw",
+  "input": "chapter01.psd",
+  "engine": "raw",
+  "backend": "auto",
+  "stages": [
+    {"id": "mask_edit",  "runner": "photocraft",   "op": "interactive_mask", "out": "page_masked.psd"},
+    {"id": "extract",    "runner": "photocraft",   "op": "extract_mask", "mask_layer": "inpaint_mask", "out": "panel_base.png"},
+    {"id": "inpaint",    "runner": "comfy",        "op": "inpaint", "workflow": "flux_asset.json", "out": "panel_redrawn.png", "gate": "approve"},
+    {"id": "composite",  "runner": "photocraft",   "op": "composite_layer", "layer_name": "ai_redraw", "out": "page_final.psd"},
+    {"id": "stage",      "runner": "media",        "bucket": "approved"}
+  ]
+}

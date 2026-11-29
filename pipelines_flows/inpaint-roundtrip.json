@@ -1,0 +1,13 @@
+{
+  "name": "inpaint-roundtrip",
+  "input": "photocraft:layer",
+  "engine": "godot",
+  "backend": "colab",
+  "stages": [
+    {"id": "mask", "runner": "photocraft", "op": "extract_mask", "out": "mask.png"},
+    {"id": "inpaint", "runner": "comfy-ui", "op": "inpaint", "out": "filled.png",
+     "gate": "approve", "args": {"model": "flux-inpaint"}},
+    {"id": "composite", "runner": "photocraft", "op": "composite_layer", "out": "comp.psd"},
+    {"id": "stage", "runner": "media", "op": "stage", "out": "final/"}
+  ]
+}

@@ -13,7 +13,7 @@ import tempfile
 import pytest
 
 COLAB_DIR = os.path.join(os.path.dirname(__file__))
-REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.join(COLAB_DIR, "..", "..", "..")
 sys.path.insert(0, os.path.join(COLAB_DIR, "..", ".."))
 
 
@@ -232,9 +232,6 @@ def test_schemas_manifests_flows_parse_and_match_fields():
 
 def test_sync_script_syntax():
     import subprocess as _sp
-    p = os.path.join(REPO_ROOT, "scripts/sync-collab-workbook.sh")
-    if not os.path.isfile(p):
-        # Flat workbook snapshot: sync script lives upstream in pixos.
-        return
-    r = _sp.run(["bash", "-n", p])
+    r = _sp.run(["bash", "-n",
+                 os.path.join(REPO_ROOT, "scripts/sync-collab-workbook.sh")])
     assert r.returncode == 0

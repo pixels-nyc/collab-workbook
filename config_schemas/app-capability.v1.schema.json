@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixos.local/schemas/app-capability.v1.schema.json",
+  "title": "pixos app capability manifest",
+  "type": "object",
+  "required": ["name", "binaries", "protocols", "input_types", "output_types", "operations"],
+  "properties": {
+    "name": {"type": "string", "minLength": 1},
+    "binaries": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "protocols": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "input_types": {"type": "array", "items": {"type": "string"}},
+    "output_types": {"type": "array", "items": {"type": "string"}},
+    "operations": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "waypipe_gui": {"type": "boolean"},
+    "headless": {"type": "boolean"},
+    "bridges": {"type": "object"}
+  }
+}

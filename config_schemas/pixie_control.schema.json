@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixos.local/schemas/pixie_control.schema.json",
+  "title": "PiX OS Pixie Control Schema",
+  "description": "Canonical cross-language schema (Python, Rust, TypeScript) for Pixie choice-tree results, TUI control profiles, guardrail rules, and control snapshots.",
+  "oneOf": [
+    { "$ref": "#/$defs/ChoiceResult" },
+    { "$ref": "#/$defs/TUIControlProfile" },
+    { "$ref": "#/$defs/GuardrailRule" },
+    { "$ref": "#/$defs/ControlSnapshot" }
+  ],
+  "$defs": {
+    "ChoiceMode": {
+      "type": "string",
+      "enum": ["gut", "impulse", "llm", "manual"]
+    },
+    "ChoiceResult": {
+      "type": "object",
+      "description": "Normalized decision output from Pixie choice-tree evaluation (gut, Tier 1.5, impulse, llm, or manual).",
+      "properties": {
+        "ok": { "type": "boolean" },
+        "mode": { "$ref": "#/$defs/ChoiceMode" },
+        "source": { "type": "string" },
+        "selected": { "type": "string" },
+        "label": { "type": "string" },
+        "keys": { "type": "string" },
+        "action": { "type": "string" },
+        "next_flow": { "type": "string" },
+        "confidence": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "risk_blocked": { "type": "boolean" },
+        "requires_human": { "type": "boolean" },
+        "fallback_used": { "type": "boolean" },
+        "blocked_branches": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "reason": { "type": "string" },
+        "suggested": { "type": "string" },
+        "model": { "type": "string" },
+        "tier": { "type": "string" },
+        "classifier": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "scores": {
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        },
+        "latency_ms": {
+          "type": "number",
+          "minimum": 0.0
+        }
+      },
+      "required": [
+        "ok",
+        "mode",
+        "source",
+        "selected",
+        "confidence",
+        "risk_blocked",
+        "requires_human",
+        "fallback_used",
+        "latency_ms"
+      ],
+      "additionalProperties": true
+    },
+    "TUIControlProfile": {
+      "type": "object",
+      "description": "Declarative TUI harness control profile for parsing and dispatching interactive menus and prompts.",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "harness": { "type": "string", "minLength": 1 },
+        "control_type": {
+          "type": "string",
+          "enum": ["interview_menu", "confirm_prompt", "text_input", "permission_gate", "custom"]
+        },
+        "key_sequence": { "type": "string" },
+        "enter": { "type": "boolean", "default": true },
+        "literal": { "type": "boolean", "default": true },
+        "options_pattern": { "type": "string" },
+        "recommended_markers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "accept_markers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "deny_markers": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "auto_dispatch": { "type": "boolean", "default": false },
+        "timeout_sec": { "type": "number", "minimum": 0.0 },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": ["id", "harness", "control_type"],
+      "additionalProperties": true
+    },
+    "GuardrailRule": {
+      "type": "object",
+      "description": "Safety guardrail rule blocking or flagging destructive commands and risky transitions.",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "pattern": { "type": "string", "minLength": 1 },
+        "action": {
+          "type": "string",
+          "enum": ["block", "require_human", "warn", "allow"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "high", "medium", "low"]
+        },
+        "description": { "type": "string" },
+        "enabled": { "type": "boolean", "default": true },
+        "scopes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "replacement": { "type": "string" }
+      },
+      "required": ["id", "name", "pattern", "action", "severity"],
+      "additionalProperties": true
+    },
+    "ControlSnapshot": {
+      "type": "object",
+      "description": "Point-in-time snapshot of an agent pane/surface control state for cross-runtime inspection and dispatch.",
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time" },
+        "target": { "type": "string" },
+        "harness": { "type": "string" },
+        "session": { "type": "string" },
+        "pane_id": { "type": "string" },
+        "auto_level": { "type": "integer", "minimum": 0 },
+        "pane_tail": { "type": "string" },
+        "parsed_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "num": { "type": ["integer", "string", "null"] },
+              "label": { "type": "string" },
+              "cursor": { "type": "boolean" },
+              "index": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["label"],
+            "additionalProperties": true
+          }
+        },
+        "active_guardrails": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/GuardrailRule" }
+        },
+        "last_choice": { "$ref": "#/$defs/ChoiceResult" },
+        "profile_id": { "type": "string" },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": ["timestamp", "target", "harness"],
+      "additionalProperties": true
+    }
+  }
+}

@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import json
 import os
-import shlex
 import shutil
 import subprocess
 
@@ -35,8 +34,7 @@ def sha256_file(path, chunk=65536):
 
 
 def sidecar_paths(asset_path):
-    return [asset_path + ".pixos.json", asset_path + ".meta.json",
-            asset_path + ".provenance.json"]
+    return [asset_path + ".meta.json", asset_path + ".provenance.json"]
 
 
 def load_index(root=MEDIA_ROOT):
@@ -94,27 +92,18 @@ def push_bundle(asset_path, remote=None, remote_dir=None, peer_host=None,
         digest = sha256_file(asset_path)
     except (OSError, FileNotFoundError):
         digest = None
-    remote_index = "$HOME/pixos/media/index.jsonl"
-    subprocess.run(["ssh", peer, f"mkdir -p {shlex.quote(remote_dir)}"],
-                   check=True)
+    cmd_mkdir = ["ssh", peer, f"mkdir -p {remote_dir}"]
+    subprocess.run(cmd_mkdir, check=True)
     token = digest if digest else os.path.basename(asset_path)
     check = subprocess.run(
-        ["ssh", peer,
-         f"grep -Fq {shlex.quote(token)} {remote_index} 2>/dev/null"],
+        ["ssh", peer, f"grep -F {token} "
+         f"{remote_dir}/index.jsonl 2>/dev/null"],
         capture_output=True, text=True)
-    if check.returncode == 0:
+    if check.returncode == 0 and check.stdout.strip():
         return {"pushed": False, "reason": "already present"}
     files = [asset_path] + [s for s in sidecar_paths(asset_path)
                             if os.path.exists(s)]
     subprocess.run(["scp"] + files + [f"{peer}:{remote_dir}/"], check=True)
-    if digest:
-        row = {"sha256": digest, "bucket": remote_bucket,
-               "fname": os.path.basename(asset_path),
-               "source": "push_bundle"}
-        subprocess.run(
-            ["ssh", peer,
-             f"printf '%s\\n' {shlex.quote(json.dumps(row))} >> {remote_index}"],
-            check=True)
     return {"pushed": True, "files": files}
 
 
