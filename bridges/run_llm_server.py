@@ -93,10 +93,22 @@ def build_llama_cmd(args):
     return cmd
 
 
+def _no_proxy_opener(timeout=10):
+    """Opener that bypasses env proxies (Colab VMs often set http_proxy)."""
+    return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPHandler(),
+    )
+
+
 def _http_get(url, timeout=10):
     req = urllib.request.Request(url, headers={"Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with _no_proxy_opener().open(req, timeout=timeout) as r:
         return r.status, r.read().decode()
+
+
+def _phase(msg):
+    print(f"[bridge] {msg}", flush=True)
 
 
 def wait_ready(port, timeout=600):
@@ -133,7 +145,7 @@ def smoke_probe(port, prompt, model="default", timeout=180):
         f"http://127.0.0.1:{port}/v1/chat/completions", data=body,
         headers={"Content-Type": "application/json"})
     t0 = time.time()
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with _no_proxy_opener().open(req, timeout=timeout) as r:
         raw = r.read().decode()
     dt = time.time() - t0
     ttft_ms = round(dt * 1000, 1)
@@ -152,8 +164,9 @@ def smoke_probe(port, prompt, model="default", timeout=180):
 
 def run(args):
     os.makedirs(args.out, exist_ok=True)
-    log = open(LOG_FILE, "w")
+    log = open(LOG_FILE, "w", buffering=1)  # unbuffered: tail sees phases live
     t_boot = time.time()
+    _phase(f"boot engine={args.engine} model={args.model} port={args.port}")
     if args.engine == "vllm":
         ensure_vllm()
         cmd = build_vllm_cmd(args)
@@ -171,14 +184,18 @@ def run(args):
                                   capture_output=True, text=True).stdout
             raise RuntimeError(f"server died on launch:\n{tail}")
         try:
+            _phase("wait_ready: polling /v1/models")
             wait_ready(args.port, args.timeout)
+            _phase("wait_ready: OK")
         except RuntimeError as e:
             tail = subprocess.run(["tail", "-n", "30", LOG_FILE],
                                   capture_output=True, text=True).stdout
             raise RuntimeError(f"{e}\n--- tail {LOG_FILE} ---\n{tail}")
         boot_s = round(time.time() - t_boot, 1)
+        _phase("probe: sending chat completion")
         ttft_ms, tps, chars = smoke_probe(args.port, args.probe_prompt,
                                            model=args.model)
+        _phase(f"probe: done ttft={ttft_ms}ms tps={tps} chars={chars}")
         report = {
             "model_id": args.model,
             "engine": args.engine,
@@ -190,8 +207,11 @@ def run(args):
             "endpoint": f"http://127.0.0.1:{args.port}/v1",
             "pid": proc.pid,
         }
-        with open(os.path.join(args.out, "run_report.json"), "w") as f:
+        _tmp = os.path.join(args.out, "run_report.json.tmp")
+        with open(_tmp, "w") as f:
             json.dump(report, f, indent=2)
+        os.replace(_tmp, os.path.join(args.out, "run_report.json"))
+        _phase("report: written run_report.json")
         print(f"Ready: http://127.0.0.1:{args.port}/v1 (model {args.model})")
         print(f"boot {boot_s}s · ttft {ttft_ms}ms · {tps} tok/s · pid {proc.pid}")
         print("OpenCode: pixos colab env --port "

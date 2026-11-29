@@ -198,8 +198,8 @@ def queue_inpaint_job(base_path, mask_path, prompt, strength=0.85, steps=20, mod
                             "title": "Studio",
                             "detail": str(cap.get("text", "queued"))[:120],
                             "priority": 6,
-                            "on_click": "pixos-capsule-toggle",
-                            "on_right_click": "pixos-asset-pipeline-hub"})
+                            "on_click": "/home/super/pixos/cli/agent-bin/pixos-capsule-toggle",
+                            "on_right_click": "/home/super/pixos/cli/agent-bin/pixos-asset-pipeline-hub"})
         rt = os.environ.get("XDG_RUNTIME_DIR", "/run/user/1000")
         wd = os.environ.get("WAYLAND_DISPLAY", "wayland-1")
         for sock in (f"{rt}/pixelbar-wayland-head0.sock",
@@ -224,6 +224,44 @@ def queue_inpaint_job(base_path, mask_path, prompt, strength=0.85, steps=20, mod
     except Exception as e:
         print(f"events notify failed: {e}")
     return item
+
+
+def clear_studio_island_if_drained():
+    """Resolve the studio island once the queue is fully drained.
+
+    Call after flush/reap paths complete. No-op when items remain queued.
+    """
+    try:
+        from compute.capsule_state import collect_capsule_state
+        cap = collect_capsule_state() or {}
+        queued = 0
+        try:
+            queued = int((cap.get("counts") or {}).get("queued", 0))
+        except Exception:
+            queued = 0
+        if queued:
+            return False
+        import socket
+        payload = ('{"cmd": "island", "state": "clear"}')
+        import os
+        rt = os.environ.get("XDG_RUNTIME_DIR", "/run/user/1000")
+        wd = os.environ.get("WAYLAND_DISPLAY", "wayland-1")
+        for sock in (f"{rt}/pixelbar-wayland-head0.sock",
+                     f"{rt}/pixelbar-{wd}.sock"):
+            if not os.path.exists(sock):
+                continue
+            try:
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.settimeout(2)
+                s.connect(sock)
+                s.sendall((payload + "\n").encode())
+                s.close()
+                return True
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return False
 
 
 def build_inpaint_widget(initial_image=""):

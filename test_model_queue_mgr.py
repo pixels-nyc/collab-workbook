@@ -100,10 +100,12 @@ def test_flush_executor_order_and_max_cu(mods):
     models = [i["model"] for i in qc.list_queue(status="done")]
     assert seen[:2] == ["aaa-model", "aaa-model"]  # packed: biggest group first
     assert res["cu_spent"] == pytest.approx(1.5)
-    # max_cu cap stops cleanly
+    # max_cu cap stops cleanly (pass executor: without one the merged
+    # flush builds a real colab executor, which must not boot GPUs in tests)
     qc.enqueue_item("/w/d.glb", "decimate", model="m1")
     qc.enqueue_item("/w/e.glb", "decimate", model="m2")
-    res2 = qc.flush_queue(max_cu=0.5)
+    res2 = qc.flush_queue(executor=lambda it: seen.append(it["model"]),
+                          max_cu=0.5)
     assert res2["stopped"] == "max_cu"
     assert len(res2["done"]) == 1
 

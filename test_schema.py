@@ -39,6 +39,6 @@ def test_matrix_report_apps():
     assert set(rows) == {"photocraft", "artcraft", "blender", "comfy",
                          "comfy-ui", "ffmpeg", "godot", "assetripper",
                          "inkscape", "krita", "gimp", "material_maker",
-                         "openscad", "kdenlive", "sox"}
+                         "openscad", "kdenlive", "sox", "pixos-inpaint"}
     assert "inpaint" in rows["comfy"]["operations"]
     assert rows["comfy"]["waypipe_gui"] is False

@@ -59,7 +59,11 @@ def test_smoke_probe_metrics(monkeypatch):
     def fake_open(req, *a, **k):
         captured["payload"] = json.loads(req.data.decode())
         return FakeResp()
-    monkeypatch.setattr(LLM.urllib.request, "urlopen", fake_open)
+
+    class FakeOpener:
+        def open(self, req, timeout=None):
+            return fake_open(req, timeout=timeout)
+    monkeypatch.setattr(LLM, "_no_proxy_opener", lambda *a, **k: FakeOpener())
     ttft, tps, chars = LLM.smoke_probe(8000, "hi", model="Qwen/M")
     assert ttft >= 0 and tps >= 0 and chars > 0
     assert captured["payload"]["model"] == "Qwen/M"

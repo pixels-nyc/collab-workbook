@@ -250,7 +250,7 @@ def resolve_fast_lane(mode):
 
 
 def flush_queue(file_type=None, gpu="L4", max_cu=None, auto_down=True,
-                dry_run=False, executor=None):
+                dry_run=False, executor=None, account=None):
     """Execute queued batches in VRAM-packed model order.
 
     dry_run=True returns the packed plan with 0 CU spent. Otherwise each
@@ -274,28 +274,66 @@ def flush_queue(file_type=None, gpu="L4", max_cu=None, auto_down=True,
         return {**packed, "cu_spent": 0.0, "dry_run": True}
     order = sorted(packed.get("groups", []),
                    key=lambda g: (-g.get("count", 0), g.get("model", "")))
+    if not dry_run and executor is None:
+        try:
+            from compute.queue_executor import make_colab_executor
+        except ImportError:
+            try:
+                from queue_executor import make_colab_executor  # noqa
+            except ImportError:
+                make_colab_executor = None
+        if make_colab_executor is not None:
+            executor = make_colab_executor(gpu=gpu, account=account)
     done, errors, spent = [], [], 0.0
     per_item_cu = 0.5
-    for g in order:
-        for item_id in g.get("item_ids", []):
-            if max_cu is not None and spent + per_item_cu > max_cu:
-                return {"gpu": gpu, "done": done, "errors": errors,
-                        "cu_spent": spent, "stopped": "max_cu",
-                        "model_loads": len(order)}
-            items = [i for i in _read_items() if i.get("id") == item_id]
-            if not items or items[0].get("status") != "queued":
-                continue
-            item = items[0]
-            update_item_status(item_id, "running")
+    try:
+        for g in order:
+            for item_id in g.get("item_ids", []):
+                if max_cu is not None and spent + per_item_cu > max_cu:
+                    return {"gpu": gpu, "done": done, "errors": errors,
+                            "cu_spent": spent, "stopped": "max_cu",
+                            "model_loads": len(order)}
+                items = [i for i in _read_items()
+                         if i.get("id") == item_id]
+                if not items or items[0].get("status") != "queued":
+                    continue
+                item = items[0]
+                update_item_status(item_id, "running")
+                try:
+                    if executor is not None:
+                        executor(item)
+                    update_item_status(item_id, "done")
+                    done.append(item_id)
+                except Exception as e:
+                    update_item_status(item_id, "error", error=str(e))
+                    errors.append(item_id)
+                spent += per_item_cu
+    finally:
+        if (not dry_run and auto_down and executor is not None
+                and hasattr(executor, "teardown")):
             try:
-                if executor is not None:
-                    executor(item)
-                update_item_status(item_id, "done")
-                done.append(item_id)
-            except Exception as e:
-                update_item_status(item_id, "error", error=str(e))
-                errors.append(item_id)
-            spent += per_item_cu
+                executor.teardown()
+            except Exception:
+                pass
+        try:
+            from compute.events import notify_state_change
+        except ImportError:
+            notify_state_change = None
+        if notify_state_change is not None:
+            try:
+                notify_state_change("queue_flush",
+                                    {"done": done, "errors": errors})
+            except Exception:
+                pass
+        try:
+            from compute.capsule_state import clear_studio_island_if_drained
+        except ImportError:
+            clear_studio_island_if_drained = None
+        if clear_studio_island_if_drained is not None:
+            try:
+                clear_studio_island_if_drained()
+            except Exception:
+                pass
     skipped = []
     if auto_down:
         for rec in list_services():

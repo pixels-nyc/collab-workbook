@@ -1089,3 +1089,29 @@ def test_ensure_hub_port_hop_skips_listening(monkeypatch):
     monkeypatch.setattr(_s, "socket", lambda *a, **k: ClosedSock())
     C.ensure_hub_port_hop("bl", 8188)
     assert len(seen) == 1 and "-L" in seen[0] and "8188:127.0.0.1:8188" in seen[0]
+
+
+def test_exec_detach_flags_and_cmd(monkeypatch):
+    a = C.build_parser().parse_args(
+        ["exec", "--detach", "--log", "/tmp/llm_server.out",
+         "--pid-file", "/tmp/llm_server.pid",
+         "coder-test", "--", "python3", "/tmp/run_llm_server.py"])
+    assert a.detach is True and a.log == "/tmp/llm_server.out"
+    assert a.pid_file == "/tmp/llm_server.pid"
+    seen = {}
+    monkeypatch.setattr(C, "_colab", lambda: None)
+    monkeypatch.setattr(C, "_resolve_account", lambda args: None)
+    monkeypatch.setattr(C, "_account_env", lambda acct: {})
+    monkeypatch.setattr(C, "_colab_cmd", lambda parts, acct: parts)
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        seen["kw"] = kw
+        return type("R", (), {"returncode": 0})()
+    monkeypatch.setattr(C, "_run", fake_run)
+    C.cmd_exec(a)
+    joined = " ".join(seen["cmd"])
+    assert "python3" in seen["cmd"] and "-c" in seen["cmd"]
+    assert "close_fds=True" in joined and "start_new_session=True" in joined
+    assert "/tmp/llm_server.out" in joined and "/tmp/llm_server.pid" in joined
+    assert "ALIVE:" in joined and seen["kw"].get("timeout") == 45

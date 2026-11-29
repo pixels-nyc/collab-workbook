@@ -809,7 +809,33 @@ def cmd_exec(args):
     _colab()
     acct = _resolve_account(args)
     env = _account_env(acct)
-    r = _run(_colab_cmd(["ssh", "-s", args.name, "--"] + list(args.cmd),
+    remote_cmd = list(args.cmd or [])
+    if remote_cmd[:1] == ["--"]:
+        remote_cmd = remote_cmd[1:]
+    if getattr(args, "detach", False):
+        log_path = getattr(args, "log", "/tmp/detached.log") \
+            or "/tmp/detached.log"
+        pid_path = getattr(args, "pid_file", "/tmp/detached.pid") \
+            or "/tmp/detached.pid"
+        py = (
+            "import os, subprocess, sys, time; "
+            f"cmd={json.dumps(remote_cmd)}; log={json.dumps(log_path)}; "
+            f"pf={json.dumps(pid_path)}; "
+            "os.makedirs(os.path.dirname(log) or '/tmp', exist_ok=True); "
+            "os.makedirs(os.path.dirname(pf) or '/tmp', exist_ok=True); "
+            "f=open(log, 'wb'); "
+            "p=subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=f, "
+            "stderr=subprocess.STDOUT, "
+            "start_new_session=True, close_fds=True); "
+            "f.close(); open(pf, 'w').write(str(p.pid)); "
+            "time.sleep(2); rc=p.poll(); "
+            "print(f'ALIVE:{p.pid}') if rc is None "
+            "else (print(f'DEAD:{rc}'), sys.exit(1))"
+        )
+        _run(_colab_cmd(["ssh", "-s", args.name, "--", "python3", "-c", py],
+                        acct), timeout=45, env=env)
+        return
+    r = _run(_colab_cmd(["ssh", "-s", args.name, "--"] + remote_cmd,
                         acct), env=env, capture=False, check=False)
     return getattr(r, "returncode", 0)
 
@@ -1743,6 +1769,13 @@ def build_parser():
     ex.add_argument("name", help="session name")
     ex.add_argument("cmd", nargs=argparse.REMAINDER,
                     help="command + args (prefix with -- to separate)")
+    ex.add_argument("--detach", action="store_true",
+                    help="launch remote command detached (close_fds=True, "
+                    "returns immediately with ALIVE:<pid>)")
+    ex.add_argument("--log", default="/tmp/detached.log",
+                    help="remote log path when --detach is set")
+    ex.add_argument("--pid-file", default="/tmp/detached.pid",
+                    help="remote PID file path when --detach is set")
     _add_account_arg(ex)
     ex.set_defaults(func=cmd_exec)
 

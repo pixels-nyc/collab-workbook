@@ -144,6 +144,10 @@ def cmd_eval_pack(args, extra):
     return _forward(("compute.eval_runner", "eval_runner"), extra, args)
 
 
+def cmd_drive_sync(args, extra):
+    return _forward(("compute.rclone_bridge", "rclone_bridge"), extra, args)
+
+
 def cmd_scaffold(args, extra):
     return _forward(("colab.scaffold", "scaffold"), extra, args)
 
@@ -325,12 +329,19 @@ def cmd_doctor(args, extra):
     if os.path.isdir(views_dir):
         views = sorted(fn for fn in os.listdir(views_dir)
                        if fn.endswith(".py") and fn != "__init__.py")
+    try:
+        rclone_mod = _import_dotted("compute.rclone_bridge",
+                                    "rclone_bridge")
+        rclone = (rclone_mod.check_rclone_remote() if rclone_mod else
+                  {"installed": False, "configured": False, "remotes": []})
+    except Exception:
+        rclone = {"installed": False, "configured": False, "remotes": []}
     report = {"modules": modules, "extras": extras, "schemas": schemas,
               "schemas_valid": schemas_valid, "apps": apps,
               "app_binaries": apps_bins, "gtk_views": views,
               "tui_socket": sock,
               "tui_running": tui_up, "catalog_db": db_info,
-              "waypipe": waypipe}
+              "waypipe": waypipe, "rclone": rclone}
     if t.json or args.json:
         print(json.dumps(report, indent=2))
     else:
@@ -364,6 +375,7 @@ _COMPLETIONS = {
     "score": [],
     "timing": [],
     "eval-pack": ["pack", "ingest-report"],
+    "drive-sync": ["check", "archive", "push-loras"],
     "doctor": [],
     "completions": [],
 }
@@ -436,7 +448,8 @@ ROUTER = {"queue": cmd_queue, "service": cmd_service, "model": cmd_model,
           "tui": cmd_tui, "tui-ctl": cmd_tui_ctl, "doctor": cmd_doctor,
           "completions": cmd_completions, "notebook": cmd_notebook,
           "capsule": cmd_capsule, "graph": cmd_graph, "score": cmd_score,
-          "timing": cmd_timing, "eval-pack": cmd_eval_pack}
+          "timing": cmd_timing, "eval-pack": cmd_eval_pack,
+          "drive-sync": cmd_drive_sync}
 
 
 def main(argv=None):
