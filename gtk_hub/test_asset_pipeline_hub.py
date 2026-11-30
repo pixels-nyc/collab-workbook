@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""test_asset_pipeline_hub.py — headless checks for the GTK4 Asset Pipeline hub.
+
+Zero live GTK/display required: gi imports stay inside build()/run().
+"""
+import ast
+import configparser
+import os
+import stat
+import sys
+
+import pytest
+
+STUDIO_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.join(STUDIO_DIR, "..", "..")
+
+
+def _load_hub(name="asset_hub"):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        name, os.path.join(STUDIO_DIR, "pixos_asset_pipeline_hub.py"))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_headless_import_and_syntax():
+    src = open(os.path.join(STUDIO_DIR,
+                            "pixos_asset_pipeline_hub.py")).read()
+    ast.parse(src)  # syntax check
+    hub = _load_hub()  # must not require a display at import
+    assert hub.APP_ID == "org.pixos.AssetPipeline"
+    assert hub.TITLE == "PixOS Asset Pipeline Management"
+    assert hub.parse_args(["--tab", "scorer"]).tab == "scorer"
+
+
+def test_desktop_entry_keys():
+    cfg = configparser.ConfigParser()
+    cfg.read(os.path.join(STUDIO_DIR, "pixos-asset-pipeline.desktop"))
+    assert cfg["Desktop Entry"]["Type"] == "Application"
+    assert cfg["Desktop Entry"]["Name"] == \
+        "PixOS Asset Pipeline Management"
+    assert cfg["Desktop Entry"]["Exec"] == "pixos-asset-pipeline-hub"
+    assert cfg["Desktop Entry"]["StartupWMClass"] == "org.pixos.AssetPipeline"
+
+
+def test_launcher_executable_and_syntax():
+    import subprocess as _sp
+    p = os.path.join(REPO_ROOT, "cli", "agent-bin",
+                      "pixos-asset-pipeline-hub")
+    assert os.path.isfile(p)
+    assert os.access(p, os.X_OK)
+    assert _sp.run(["bash", "-n", p]).returncode == 0
+    assert "pixos_asset_pipeline_hub.py" in open(p).read()
+
+
+def test_criteria_loader_and_exclusion(monkeypatch):
+    hub = _load_hub("asset_hub2")
+    crit, _excl = hub.load_scoring_criteria()
+    assert "IP-present" in crit and "IP-not-present" in crit
+    assert hub.toggle_criteria(["IP-present"], "IP-not-present",
+                               [["IP-present", "IP-not-present"]]) == \
+        ["IP-not-present"]
+    assert hub.toggle_criteria(["IP-not-present"], "IP-present",
+                               [["IP-present", "IP-not-present"]]) == \
+        ["IP-present"]
+    assert hub.toggle_criteria(["IP-present"], "IP-present",
+                               [["IP-present", "IP-not-present"]]) == []
+    # Rubrics file present: dynamic load path.
+    import json as _j, tempfile as _t
+    with _t.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "config", "schemas"))
+        rub = {"visual_criteria": ["IP-present", "IP-not-present", "custom-x"],
+               "mutually_exclusive": [["IP-present", "IP-not-present"]]}
+        with open(os.path.join(d, "config", "schemas",
+                               "scoring_rubrics.json"), "w") as f:
+            _j.dump(rub, f)
+        monkeypatch.setattr(hub, "_repo_root", lambda: d)
+        c2, e2 = hub.load_scoring_criteria()
+        assert "custom-x" in c2 and e2 == [("IP-present", "IP-not-present")]
+    # Apps + flows discovered dynamically (may be empty on slim checkouts).
+    assert isinstance(hub.load_app_manifests(), list)
+    assert isinstance(hub.list_flow_templates(), list)

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PixOS Asset Pipeline Management
+Comment=AI Compute, Model Safety Graph, Output Scorer & Cross-App Asset Pipelines
+Exec=pixos-asset-pipeline-hub
+Icon=applications-graphics
+Terminal=false
+Categories=Graphics;Development;AudioVideo;
+StartupWMClass=org.pixos.AssetPipeline
+Keywords=asset;pipeline;colab;comfyui;photocraft;blender;godot;ai;models;

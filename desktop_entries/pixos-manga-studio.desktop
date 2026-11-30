@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PixOS Manga Studio
+Comment=Storyboard Editor, Panel Layout & Visual Chapter Assembly
+Exec=pixos-manga-studio %F
+Icon=applications-graphics
+Terminal=false
+Categories=Graphics;Art;
+StartupWMClass=org.pixos.StoryboardEditor
+Keywords=manga;storyboard;panels;comic;art;assets;
