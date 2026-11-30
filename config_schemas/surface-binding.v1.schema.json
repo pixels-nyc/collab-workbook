@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PixOS Surface Binding v1",
+  "type": "object",
+  "required": ["id", "source", "transport"],
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "source": { "type": "string", "enum": ["box_site", "app_manifest", "user_overlay"] },
+    "kind": { "type": "string", "enum": ["chat_webapp", "agent_ui", "key_portal", "creative_web", "tool"] },
+    "transport": { "type": "string", "enum": ["cdp_headed", "cdp_headless", "tailscale_web", "serve_web", "mcp_stdio", "native_rust", "worktree_desktop", "hybrid"] },
+    "home_url": { "type": "string" },
+    "gateway_endpoint": { "type": "string" },
+    "wait_rules": {
+      "type": "object",
+      "properties": {
+        "stable_s": { "type": "number", "default": 1.5 },
+        "network_quiet_s": { "type": "number", "default": 1.0 },
+        "timeout_s": { "type": "number", "default": 120.0 }
+      }
+    },
+    "thread_binding": {
+      "type": "object",
+      "properties": {
+        "supported": { "type": "boolean", "default": false },
+        "key_strategy": { "type": "string", "enum": ["repo:branch", "session", "global"] }
+      }
+    },
+    "capabilities": { "type": "array", "items": { "type": "string" } }
+  }
+}

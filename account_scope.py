@@ -232,6 +232,7 @@ def doctor_accounts(
             "daily_cu_used": round(daily_used, 4),
             "daily_cu_remaining": round(max(0.0, daily_cap - daily_used), 4),
             "allowed_tiers": list(pol.get("allowed_tiers", ["T4", "L4", "A100"])),
+            "workloads": list(pol.get("workloads", ["llm", "creative", "eval"])),
             "eligible_now": len(issues) == 0,
             "issues": issues,
         })
@@ -249,6 +250,7 @@ def acquire_account_lease(
     *,
     tier: str = "T4",
     preferred_email: Optional[str] = None,
+    workload: Optional[str] = None,
     pix_dir: Path = _DEFAULT_PIX_DIR,
     repo_policy_path: Path = _REPO_POLICY,
 ) -> AccountLease:
@@ -258,6 +260,7 @@ def acquire_account_lease(
         a for a in doc["accounts"]
         if a["eligible_now"] and tier in a["allowed_tiers"]
         and (preferred_email is None or a["email"] == preferred_email)
+        and (workload is None or workload in a.get("workloads", ["llm", "creative", "eval"]))
     ]
     if not candidates:
         reasons = {a["email"]: a["issues"] or [f"tier_{tier}_disallowed"] for a in doc["accounts"]}

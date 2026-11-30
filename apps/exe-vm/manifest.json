@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "exe-vm",
+  "name": "exe.dev Persistent Linux VM Runtime",
+  "docs": "https://exe.dev/",
+  "ai_type": "tool",
+  "surface": "ssh_https_vm",
+  "driver": "exe_dev",
+  "capabilities": ["persistent-linux-vm", "auto-tls", "tailscale-compatible", "shelley-agent"]
+}

@@ -114,6 +114,11 @@ TOOLS = [
         "inputSchema": {"type": "object", "properties": dict(_COMMON_PROPS)},
     },
     {
+        "name": "box_openrouter_budget",
+        "description": "Show OpenRouter key spend vs $ cap (metadata only, never returns secrets).",
+        "inputSchema": {"type": "object", "properties": dict(_COMMON_PROPS)},
+    },
+    {
         "name": "box_gemini_models",
         "description": "List available Gemini models and the currently active model.",
         "inputSchema": {"type": "object", "properties": dict(_COMMON_PROPS)},
@@ -241,6 +246,7 @@ _TOOL_MAP = {
     "box_gemini_chats": "gemini_chats",
     "box_gemini_read": "gemini_read",
     "box_gemini_probe": "gemini_probe",
+    "box_openrouter_budget": "openrouter_budget",
     "box_gemini_models": "gemini_models",
     "box_gemini_model": "gemini_model",
     "box_inspect": "inspect",

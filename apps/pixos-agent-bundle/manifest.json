@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "pixos-agent-bundle",
+  "name": "PixOS On-Device Agent Bundle (Pi + Pi Durable + OpenCode)",
+  "ai_type": "llm",
+  "gateway_endpoint": "http://127.0.0.1:8400/v1",
+  "agents": ["pi", "pi-durable", "opencode"],
+  "container": {
+    "image": "alpine:3.20",
+    "trial_cmd": [
+      "sh", "-c",
+      "printf '{\"bundle\":\"pixos-agent-bundle\",\"gateway\":\"http://127.0.0.1:8400/v1\",\"agents\":[\"pi\",\"pi-durable\",\"opencode\"]}\n' > /out/bundle_check.json"
+    ]
+  },
+  "capabilities": ["coding", "durable-workflows", "tool-calling"],
+  "compute": {
+    "tier": "hybrid",
+    "pool_size_target": 4
+  }
+}

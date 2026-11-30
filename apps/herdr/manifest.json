@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "herdr",
+  "name": "Herdr Rust Agent Terminal Multiplexer",
+  "repo": "https://github.com/herdrdev/herdr",
+  "ai_type": "llm",
+  "surface": "native_rust",
+  "status_protocol": "osc_7501",
+  "gateway_endpoint": "http://127.0.0.1:8400/v1",
+  "capabilities": ["ssh-spaces", "multi-pane", "agent-status-sidebar", "zero-electron"]
+}

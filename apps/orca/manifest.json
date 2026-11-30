@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "orca",
+  "name": "Orca Parallel Worktree Agent Workspace",
+  "repo": "https://github.com/stablyai/orca",
+  "ai_type": "llm",
+  "surface": "worktree_desktop",
+  "gateway_endpoint": "http://127.0.0.1:8400/v1",
+  "capabilities": ["git-worktrees", "diff-review", "mobile-notifications"]
+}

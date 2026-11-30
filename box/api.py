@@ -177,6 +177,10 @@ class Box:
         with self.site("gemini") as g:
             return {"ok": True, "selectors": g.probe()}
 
+    def openrouter_budget(self) -> dict:
+        from box.sites.openrouter.driver import fetch_key_budget_via_api
+        return fetch_key_budget_via_api()
+
     def gemini_models(self) -> dict:
         with self.site("gemini") as g:
             return {"ok": True, **g.models()}

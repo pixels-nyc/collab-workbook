@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "paseo",
+  "name": "Paseo Multi-Agent Orchestrator",
+  "repo": "https://github.com/getpaseo/paseo",
+  "ai_type": "llm",
+  "surface": "web_and_mobile",
+  "gateway_endpoint": "http://127.0.0.1:8400/v1",
+  "runtime": { "preferred_driver": "exe_dev", "relay": "paseo-relay" },
+  "capabilities": ["multi-agent", "mobile-control", "web-ui", "distributed-relay"]
+}

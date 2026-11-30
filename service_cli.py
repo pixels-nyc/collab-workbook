@@ -29,6 +29,12 @@ def build_router(pix_dir: Optional[Path] = None) -> ServiceRouter:
 
 
 def main(argv: Optional[list[str]] = None, *, router: Optional[ServiceRouter] = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    from common.remote_exec import is_self_host, proxy_to_node, strip_flag
+    target_node, raw_argv = strip_flag(raw_argv, "--node")
+    if target_node and not is_self_host(target_node):
+        return proxy_to_node("pixos-service", target_node, raw_argv)
+    argv = raw_argv
     parser = argparse.ArgumentParser(prog="pixos-service", description="PixOS 3-tier service router.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

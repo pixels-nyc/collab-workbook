@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "t3code",
+  "name": "T3 Code Agent Web & Desktop GUI",
+  "repo": "https://github.com/pingdotgg/t3code",
+  "ai_type": "llm",
+  "surface": "serve_web",
+  "waypipe_supported": true,
+  "gateway_endpoint": "http://127.0.0.1:8400/v1",
+  "capabilities": ["web-gui", "mobile-control", "waypipe-serve", "coding-agents"]
+}

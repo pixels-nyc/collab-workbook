@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "nod",
+  "name": "Nod Personal Agent Control Surface",
+  "repo": "https://github.com/n8n-io/nod",
+  "ai_type": "llm",
+  "surface": "tailscale_web",
+  "waypipe_fallback": true,
+  "gateway_endpoint": "http://127.0.0.1:8400/v1",
+  "runtime": { "engine": "docker", "preferred_host": "bl" },
+  "capabilities": ["durable-queue", "browser-automation", "vault", "approval-gate"]
+}

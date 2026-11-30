@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "rex",
+  "name": "Rex Persistent Remote Terminal Server",
+  "docs": "https://www.superlogical.com/rex/docs/installation",
+  "ai_type": "tool",
+  "surface": "remote_terminal_server",
+  "install_cmd": "rex server install",
+  "skill_setup_cmd": "rex skill setup",
+  "capabilities": ["session-restore", "ssh-host-server", "server-api", "agent-skills"]
+}

@@ -75,6 +75,7 @@ class LocalComputeGateway:
         self._auto_boot_default = auto_boot_default
         self._ledger = ledger
         self._last_prompt_t = 0.0
+        self._user_signal: Optional[dict[str, Any]] = None
         self._auth_token_env: Optional[str] = None
         self._req_timeout_s = req_timeout_s
         self._opener = no_proxy_opener()
@@ -91,6 +92,7 @@ class LocalComputeGateway:
         )
 
     def health_snapshot(self) -> dict[str, Any]:
+        from compute.presence_signal import evaluate_fleet_policy
         colab_doc = doctor_accounts(pix_dir=self._pix_dir, hydrate=False)
         snap = self.pool.snapshot()
         snap.update({
@@ -98,6 +100,9 @@ class LocalComputeGateway:
             "colab_accounts_total": len(colab_doc["accounts"]),
             "colab_accounts_eligible": colab_doc["eligible_count"],
             "pending_approvals": self._ledger.pending_count() if self._ledger else 0,
+            "queued_jobs": len(self._ledger.list_jobs(status="queued")) if self._ledger else 0,
+            "user_signal": self._user_signal,
+            "fleet_policy": evaluate_fleet_policy(self._user_signal),
         })
         return snap
 
@@ -108,17 +113,42 @@ class LocalComputeGateway:
     def forward(self, method: str, path: str, body: Optional[bytes], content_type: str = "application/json",
                 req_headers: Optional[dict[str, str]] = None) -> tuple[int, str, bytes]:
         import time as _t
+        from compute.model_aliases import load_model_aliases, resolve_model_for_upstream, sort_indices_for_alias
+        try:
+            aliases = load_model_aliases(pix_dir=self._pix_dir)
+        except Exception:
+            aliases = {}
+        # User-defined alias: reorder candidates by intent + gate Colab boot.
+        # Otherwise the caller's exact model string passes through untouched
+        # (pix-cli ModelStepDownPolicy drives real IDs mid-run).
+        requested_model = ""
+        if body and path.endswith("/chat/completions"):
+            try:
+                requested_model = str(json.loads(body.decode("utf-8")).get("model", ""))
+            except Exception:
+                requested_model = ""
         order = self.pool.candidate_order()
+        if requested_model and aliases.get(requested_model):
+            full = sort_indices_for_alias(list(range(len(self.pool.slots))),
+                                          [s.name for s in self.pool.slots], requested_model, aliases)
+            want = [i for i in full if i in set(order)]
+            order = want or order
+            entry = aliases.get(requested_model) or {}
+            if entry.get("allow_colab_boot") is False:
+                order = [i for i in order if not self.pool.slots[i].name.startswith("colab")]
 
         errors: list[str] = []
         for idx in order:
             up = self.pool.begin_request(idx)
             url = f"{up.base_url.rstrip('/')}{path}"
             payload = body
-            if payload and up.model_override and path.endswith("/chat/completions"):
+            if payload and path.endswith("/chat/completions"):
                 try:
                     obj = json.loads(payload.decode("utf-8"))
-                    obj["model"] = up.model_override
+                    if up.model_override:
+                        obj["model"] = up.model_override
+                    elif requested_model and aliases.get(requested_model):
+                        obj["model"] = resolve_model_for_upstream(requested_model, up.name, aliases)
                     payload = json.dumps(obj).encode("utf-8")
                 except Exception:
                     pass
@@ -156,7 +186,10 @@ class LocalComputeGateway:
                     self._on_failover(up, err_msg)
 
         hdrs = {k.lower(): v for k, v in (req_headers or {}).items()}
-        allow_auto = self._auto_boot_default or hdrs.get("x-pixos-auto-boot", "").lower() in ("1", "true", "yes")
+        alias_entry = aliases.get(requested_model) if requested_model else None
+        allow_auto = (self._auto_boot_default or hdrs.get("x-pixos-auto-boot", "").lower() in ("1", "true", "yes"))
+        if alias_entry is not None and alias_entry.get("allow_colab_boot") is False:
+            allow_auto = False
         caller = hdrs.get("x-pixos-caller", "interactive")
         if allow_auto and self._feeder is not None:
             started = self._feeder.trigger_boot(f"opt-in:{caller}")
@@ -209,12 +242,84 @@ class LocalComputeGateway:
                     items = gw._ledger.list_recent(limit=20) if gw._ledger else []
                     self._send(200, "application/json", json.dumps({"ok": True, "actions": items}).encode())
                     return
+                if self.path == "/control/queue":
+                    jobs = gw._ledger.list_jobs(limit=30) if gw._ledger else []
+                    self._send(200, "application/json", json.dumps({"ok": True, "jobs": jobs}).encode())
+                    return
+                if self.path == "/control/beacons":
+                    beacons = gw._ledger.list_beacons() if gw._ledger else []
+                    self._send(200, "application/json", json.dumps({"ok": True, "beacons": beacons}).encode())
+                    return
+                if self.path == "/control/store":
+                    try:
+                        from compute.ux_store import build_store_catalog
+                        cat = build_store_catalog()
+                    except Exception as exc:
+                        cat = {"ok": False, "error": str(exc)}
+                    self._send(200, "application/json", json.dumps(cat, indent=2).encode())
+                    return
+                if self.path == "/control/oversight":
+                    try:
+                        from compute.oversight_hub import build_oversight_snapshot
+                        snap = build_oversight_snapshot(compute_health=gw.health_snapshot())
+                    except Exception as exc:
+                        snap = {"ok": False, "error": str(exc)}
+                    self._send(200, "application/json", json.dumps(snap, indent=2).encode())
+                    return
+                if self.path == "/ui":
+                    try:
+                        from compute.oversight_hub import render_minimal_ui_html
+                        html = render_minimal_ui_html().encode()
+                    except Exception:
+                        html = b"<html><body>oversight unavailable</body></html>"
+                    self._send(200, "text/html; charset=utf-8", html)
+                    return
+                if self.path in ("/v1/models", "/models"):
+                    try:
+                        from compute.model_aliases import load_model_aliases
+                        aliases = load_model_aliases(pix_dir=gw._pix_dir)
+                    except Exception:
+                        aliases = {}
+                    # Live model IDs from healthy upstreams + user aliases.
+                    seen: dict[str, dict[str, Any]] = {}
+                    for akey, aval in sorted(aliases.items()):
+                        seen[akey] = {"id": akey, "pixos_alias": True,
+                                      "description": str((aval or {}).get("description", ""))}
+                    for slot in gw.pool.slots:
+                        if not slot.healthy:
+                            continue
+                        try:
+                            req = urllib.request.Request(
+                                f"{slot.base_url.rstrip('/')}/v1/models",
+                                headers={"Authorization": f"Bearer {slot.api_key}"} if slot.api_key else {},
+                                method="GET")
+                            with gw._opener.open(req, timeout=2.0) as resp:
+                                data = json.loads(resp.read().decode("utf-8"))
+                            for m in (data.get("data") or []):
+                                mid = str(m.get("id", "")) if isinstance(m, dict) else str(m)
+                                if mid and mid not in seen:
+                                    seen[mid] = {"id": mid, "owned_by": slot.name}
+                        except Exception:
+                            continue
+                    self._send(200, "application/json", json.dumps({
+                        "object": "list",
+                        "data": [seen[k] for k in sorted(seen)],
+                    }).encode())
+                    return
                 code, ct, data = gw.forward("GET", self.path, None, req_headers=dict(self.headers))
                 self._send(code, ct, data)
 
             def do_POST(self):
-                if self.path not in ("/control/boot", "/control/down") and not self._authorized():
+                if self.path not in ("/control/boot", "/control/down", "/control/store/sync-mcp") and not self._authorized():
                     self._send(401, "application/json", json.dumps({"error": "missing or invalid Authorization bearer"}).encode())
+                    return
+                if self.path == "/control/store/sync-mcp":
+                    try:
+                        from compute.ux_store import sync_mcp_registry
+                        res = sync_mcp_registry(apply=True)
+                    except Exception as exc:
+                        res = {"ok": False, "error": str(exc)}
+                    self._send(200, "application/json", json.dumps(res).encode())
                     return
                 if self.path == "/control/boot":
                     if gw._feeder is None:
@@ -230,6 +335,72 @@ class LocalComputeGateway:
                 if self.path == "/control/ledger":
                     items = gw._ledger.list_recent(limit=20) if gw._ledger else []
                     self._send(200, "application/json", json.dumps({"ok": True, "actions": items}).encode())
+                    return
+                if self.path == "/control/queue/enqueue":
+                    length = int(self.headers.get("Content-Length", "0"))
+                    raw = self.rfile.read(length) if length > 0 else b"{}"
+                    try:
+                        body = json.loads(raw.decode("utf-8"))
+                        job = gw._ledger.enqueue_job(kind=str(body.get("kind", "task")),
+                                                     workload=str(body.get("workload", "llm")),
+                                                     payload=body.get("payload") or {}) if gw._ledger else None
+                        self._send(201 if job else 503, "application/json",
+                                    json.dumps({"ok": job is not None, "job": job}).encode())
+                    except Exception as exc:
+                        self._send(400, "application/json", json.dumps({"ok": False, "error": str(exc)}).encode())
+                    return
+                if self.path == "/control/queue/claim":
+                    length = int(self.headers.get("Content-Length", "0"))
+                    raw = self.rfile.read(length) if length > 0 else b"{}"
+                    try:
+                        body = json.loads(raw.decode("utf-8"))
+                        job = gw._ledger.claim_job(worker_node=str(body.get("worker_node", "")),
+                                                   workloads=body.get("workloads"),
+                                                   lease_ttl_s=float(body.get("lease_ttl_s", 300.0))) if gw._ledger else None
+                        self._send(200, "application/json", json.dumps({"ok": True, "job": job}).encode())
+                    except Exception as exc:
+                        self._send(400, "application/json", json.dumps({"ok": False, "error": str(exc)}).encode())
+                    return
+                if self.path == "/control/queue/complete":
+                    length = int(self.headers.get("Content-Length", "0"))
+                    raw = self.rfile.read(length) if length > 0 else b"{}"
+                    try:
+                        body = json.loads(raw.decode("utf-8"))
+                        rec = gw._ledger.complete_job(str(body.get("job_id", "")), ok=bool(body.get("ok", True)),
+                                                      result=body.get("result") or {}) if gw._ledger else None
+                        ok = rec is not None
+                        self._send(200 if ok else 404, "application/json",
+                                    json.dumps({"ok": ok, "job": rec}).encode())
+                    except Exception as exc:
+                        self._send(400, "application/json", json.dumps({"ok": False, "error": str(exc)}).encode())
+                    return
+                if self.path == "/control/beacon":
+                    length = int(self.headers.get("Content-Length", "0"))
+                    raw = self.rfile.read(length) if length > 0 else b"{}"
+                    try:
+                        data = json.loads(raw.decode("utf-8"))
+                        rec = gw._ledger.record_beacon(data) if gw._ledger else None
+                        self._send(200, "application/json",
+                                    json.dumps({"ok": True, "beacon": rec}).encode())
+                    except Exception as exc:
+                        self._send(400, "application/json",
+                                    json.dumps({"ok": False, "error": str(exc)}).encode())
+                    return
+                if self.path == "/control/signal":
+                    length = int(self.headers.get("Content-Length", "0"))
+                    raw = self.rfile.read(length) if length > 0 else b"{}"
+                    try:
+                        from compute.presence_signal import evaluate_fleet_policy
+                        data = json.loads(raw.decode("utf-8"))
+                        gw._user_signal = data
+                        policy = evaluate_fleet_policy(data)
+                        if gw._feeder is not None:
+                            gw._feeder.idle_down_s = float(policy["effective_idle_down_s"])
+                        self._send(200, "application/json",
+                                    json.dumps({"ok": True, "signal": data, "policy": policy}).encode())
+                    except Exception as exc:
+                        self._send(400, "application/json",
+                                    json.dumps({"ok": False, "error": str(exc)}).encode())
                     return
                 if self.path.startswith("/control/approve/"):
                     aid = self.path.rsplit("/", 1)[-1]
@@ -266,6 +437,29 @@ class LocalComputeGateway:
             self._server = None
 
 
+def discover_free_api_upstreams(pix_dir: Optional[Path] = None) -> list[Upstream]:
+    """Return configured 0-CU OpenAI-compatible free_api upstreams (empty if keyless)."""
+    import os
+    from compute.free_api_driver import FreeApiServiceDriver, load_services_config, _read_json
+    pdir = pix_dir or (Path.home() / ".config" / "pix")
+    cfg = load_services_config(pix_dir=pdir)
+    keys = _read_json(pdir / "keys.json")
+    out: list[Upstream] = []
+    for name, pcfg in (cfg.get("free_api_providers") or {}).items():
+        key = os.environ.get(pcfg.get("key_env", ""), "")
+        if not key and pcfg.get("pix_key"):
+            top = keys.get(pcfg["pix_key"]) or (keys.get("providers") or {}).get(pcfg["pix_key"])
+            key = (top.get("key") or top.get("token") or "") if isinstance(top, dict) else (str(top) if top else "")
+        if key:
+            out.append(Upstream(
+                name=f"free:{name}",
+                base_url=str(pcfg["base_url"]).rstrip("/"),
+                api_key=str(key),
+                model_override=str(pcfg.get("default_model", "")),
+            ))
+    return out
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     p = argparse.ArgumentParser(description="PixOS local OpenAI-compatible compute gateway.")
     p.add_argument("--host", default="127.0.0.1")
@@ -274,6 +468,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--auto-boot", action="store_true", help="auto-boot Colab on failover (spends CU!)")
     p.add_argument("--idle-down-s", type=float, default=900.0, help="idle seconds before auto-teardown")
     p.add_argument("--tier", default="T4", help="Colab GPU tier for auto-boot")
+    p.add_argument("--no-free-fallback", action="store_true", help="disable auto-attaching configured free_api upstreams")
     p.add_argument("--strategy", default="failover", choices=("failover", "least_inflight"),
                    help="upstream selection: failover (save CU) or least_inflight (share TPS)")
     p.add_argument("--auth-token-env", default=None,
@@ -284,6 +479,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     for item in (args.upstream or ["colab-primary=http://127.0.0.1:18000"]):
         name, url = item.split("=", 1) if "=" in item else ("upstream", item)
         ups.append(Upstream(name=name.strip(), base_url=url.strip()))
+    if not args.no_free_fallback:
+        ups.extend(discover_free_api_upstreams())
 
     pub = IslandPublisher()
     from compute.auto_feeder import ColabAutoFeeder
@@ -304,8 +501,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     mode = "auto-boot ON" if args.auto_boot else "notify-only (POST /control/boot or X-PixOS-Auto-Boot: 1 to boot)"
     print(f"PixOS LocalComputeGateway listening on http://{args.host}:{bound_port} ({len(ups)} upstreams) [{mode}]", flush=True)
     try:
+        from compute.presence_signal import evaluate_fleet_policy
         while True:
             time.sleep(30)
+            # Lid-closed safety: recompute fleet policy so an expired heartbeat
+            # automatically shortens teardown to 180s before the next sweep.
+            try:
+                feeder.idle_down_s = float(
+                    evaluate_fleet_policy(gw._user_signal)["effective_idle_down_s"])
+            except Exception:
+                pass
             feeder.maybe_idle_teardown()
     except KeyboardInterrupt:
         gw.stop()
