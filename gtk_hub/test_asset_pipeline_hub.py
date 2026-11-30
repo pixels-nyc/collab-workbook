@@ -82,3 +82,27 @@ def test_criteria_loader_and_exclusion(monkeypatch):
     # Apps + flows discovered dynamically (may be empty on slim checkouts).
     assert isinstance(hub.load_app_manifests(), list)
     assert isinstance(hub.list_flow_templates(), list)
+
+
+def test_format_app_row_and_portal_snapshot():
+    hub = _load_hub("asset_hub3")
+    nod_row = hub.format_app_row({
+        "id": "nod",
+        "name": "Nod Personal Agent Control Surface",
+        "role": "primary_hub",
+        "launch_mode": "tailscale_link",
+        "capabilities": ["durable-queue", "vault"],
+        "url": "https://bl.tailfb5960.ts.net:4310",
+    })
+    assert nod_row["is_primary"] is True
+    assert "primary_hub" in nod_row["subtitle"]
+    assert "durable-queue" in nod_row["subtitle"]
+    legacy_row = hub.format_app_row({
+        "id": "blender",
+        "binaries": ["blender"],
+        "operations": ["render", "rig"],
+    })
+    assert legacy_row["is_primary"] is False
+    assert "blender" in legacy_row["subtitle"]
+    snap = hub.load_portal_snapshot()
+    assert isinstance(snap.get("apps"), list) and isinstance(snap.get("nodes"), list)
