@@ -7,12 +7,14 @@ import subprocess
 import sys
 
 SNAPSHOT_ENV = "STUDIO_CAPSULE_SNAPSHOT"
+DEFAULT_HUB_BASE = os.environ.get("PIXOS_HUB_URL", "https://bl.tailfb5960.ts.net")
 
 POPOVER_CSS = """
-window.studio-popover { background: #0f141e; color: #e2e8f0; }
+window.studio-popover { background: #0b1120; color: #f1f5f9; }
 .section-title { font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 0.6px; }
 .muted-empty { font-size: 12px; color: #64748b; font-style: italic; }
-.card-box { background: #161d2b; border: 1px solid #263145; border-radius: 8px; padding: 8px; }
+.card-box { background: #0f172a; border: 1px solid rgba(148,163,184,0.2); border-radius: 10px; padding: 10px; }
+.pix-accent { background: rgba(56,189,248,0.18); color: #38bdf8; border: 1px solid rgba(56,189,248,0.45); border-radius: 8px; }
 .pill { border-radius: 999px; padding: 2px 10px; font-size: 11px; font-weight: 700; }
 .pill-gate { background: #78350f; color: #fde68a; }
 .pill-warm { background: #064e3b; color: #6ee7b7; }
@@ -116,6 +118,40 @@ def open_model_graph():
     here = os.path.dirname(os.path.abspath(__file__))
     subprocess.Popen([sys.executable, os.path.join(here, "hf_model_graph_view.py")])
     return True
+
+
+def open_hub_url(path="/api/portal/open/nod"):
+    url = f"{DEFAULT_HUB_BASE.rstrip('/')}{path}"
+    cb = os.path.expanduser("~/pixos/desktop/chrome-box/chrome-box")
+    if os.path.isfile(cb) and os.access(cb, os.X_OK):
+        subprocess.Popen([cb, "open", "pixos_hub", url])
+    elif shutil.which("xdg-open"):
+        subprocess.Popen(["xdg-open", url])
+    return url
+
+
+def open_asset_hub():
+    if shutil.which("pixos-asset-pipeline-hub"):
+        subprocess.Popen(["pixos-asset-pipeline-hub"])
+        return True
+    return False
+
+
+def resolve_fleet_hosts():
+    """Return dynamic Tailscale hosts for Waypipe dropdown, falling back safely."""
+    hosts = ["local"]
+    try:
+        from compute.portal_registry import list_fleet_nodes
+        for n in (list_fleet_nodes().get("nodes") or []):
+            h = str(n.get("host") or "").strip()
+            if h and h not in hosts:
+                hosts.append(h)
+    except Exception:
+        pass
+    for fallback in ("bl", "zb", "dell"):
+        if fallback not in hosts:
+            hosts.append(fallback)
+    return hosts
 
 
 def inject_url(url):
@@ -222,6 +258,25 @@ class CapsulePopover:
             warn.add_css_class("warn-banner")
             self._body.append(warn)
 
+        hub_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        hub_card.add_css_class("card-box")
+        hl = Gtk.Label(label="PRIMARY HUB & PORTALS", xalign=0)
+        hl.add_css_class("section-title")
+        hub_card.append(hl)
+        hrow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        nod_b = Gtk.Button(label="Nod Hub ↗", hexpand=True)
+        nod_b.add_css_class("pix-accent")
+        nod_b.connect("clicked", lambda _b: (open_hub_url("/api/portal/open/nod"), self._set_toast("Opening Nod Hub ↗")))
+        pwa_b = Gtk.Button(label="Web /pwa ↗", hexpand=True)
+        pwa_b.connect("clicked", lambda _b: (open_hub_url("/"), self._set_toast("Opening /pwa ↗")))
+        ahub_b = Gtk.Button(label="Asset Hub")
+        ahub_b.connect("clicked", lambda _b: (open_asset_hub(), self._set_toast("Launched Asset Hub")))
+        hrow.append(nod_b)
+        hrow.append(pwa_b)
+        hrow.append(ahub_b)
+        hub_card.append(hrow)
+        self._body.append(hub_card)
+
         manifests = _manifests()
         gui_apps = sorted(n for n, m in manifests.items() if m.get("waypipe_gui"))
         if gui_apps:
@@ -231,7 +286,7 @@ class CapsulePopover:
             t_lbl = Gtk.Label(label="CREATIVE APPS", xalign=0, hexpand=True)
             t_lbl.add_css_class("section-title")
             top.append(t_lbl)
-            self._host_dd = Gtk.DropDown.new_from_strings(["local", "bl", "zb", "dell"])
+            self._host_dd = Gtk.DropDown.new_from_strings(resolve_fleet_hosts())
             top.append(self._host_dd)
             card.append(top)
 
