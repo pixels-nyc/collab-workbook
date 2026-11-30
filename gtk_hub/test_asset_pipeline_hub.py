@@ -106,3 +106,29 @@ def test_format_app_row_and_portal_snapshot():
     assert "blender" in legacy_row["subtitle"]
     snap = hub.load_portal_snapshot()
     assert isinstance(snap.get("apps"), list) and isinstance(snap.get("nodes"), list)
+
+
+def test_kpi_filter_and_media_helpers(tmp_path):
+    hub = _load_hub("asset_hub4")
+    kpis = hub.build_kpi_metrics(
+        capsule={"burn_per_hr": 1.25, "active_gpus": 2, "pending_gates": 1},
+        portal_snap={"nodes": [{"host": "bl", "online": True}, {"host": "tp", "online": False}]},
+    )
+    by_id = {k["id"]: k for k in kpis}
+    assert by_id["burn"]["value"] == "1.25"
+    assert by_id["fleet"]["value"] == "1/2"
+    assert by_id["gates"]["tone"] == "warn"
+
+    sample_apps = [
+        {"id": "nod", "name": "Nod Hub", "role": "primary_hub", "capabilities": ["vault"]},
+        {"id": "orca", "name": "Orca", "role": "agent_ui", "capabilities": ["git-worktrees"]},
+    ]
+    assert [a["id"] for a in hub.filter_apps(sample_apps, query="worktree")] == ["orca"]
+    assert [a["id"] for a in hub.filter_apps(sample_apps, role_filter="primary_hub")] == ["nod"]
+
+    img1 = tmp_path / "seed42.png"
+    img1.write_bytes(b"\x89PNG\r\n\x1a\n")
+    (tmp_path / "ignore.txt").write_text("nope")
+    found = hub.scan_media_inbox(media_dir=str(tmp_path), limit=5)
+    assert len(found) == 1 and found[0].endswith("seed42.png")
+    assert hub.SHORTCUT_TABS["1"] == "overview" and hub.SHORTCUT_TABS["4"] == "apps"
