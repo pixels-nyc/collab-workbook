@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="manifest" href="/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Audio Bridge">
+<title>unix-hub — Companion</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📱</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mshaugh/nerdfont-webfonts@v3.3.0/build/symbols-nerd-font.css">
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+<script>var module = { exports: {} };</script>
+<script src="https://cdn.jsdelivr.net/npm/@ashishpatel/guacamole-common-js@1.1.0/guacamole.min.js"></script>
+<script>if (module.exports && !window.Guacamole) window.Guacamole = module.exports;</script>
+<link rel="stylesheet" href="/static/css/desktop.css?v=1">
+</head>
+<body>
+<div class="app-layout">
+  <header style="display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0.6rem; background: rgba(10, 10, 15, 0.4); border-bottom: 1px solid var(--border); border-radius: 8px; margin-bottom: 0.4rem; flex-wrap: wrap; gap: 0.4rem;">
+    <div id="header-logo-container" style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
+      <div style="display: flex; flex-direction: column;">
+        <h1 style="font-size: 1.1rem; margin: 0; line-height: 1.2; font-weight: 700; color: #fff; background: linear-gradient(135deg, #fff 30%, var(--accent2) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">📱 unix-hub</h1>
+        <p id="header-subtitle" style="font-size: 0.6rem; margin: 0; color: var(--muted); text-align: left;">Mobile Companion</p>
+      </div>
+      <button id="btn-toggle-header-collapse" class="obsidian-btn" style="height: 26px; font-size: 0.68rem; padding: 0 0.4rem; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); color: var(--muted); border-radius: 12px;" title="Toggle Header Toolbar">▲ Toolbar</button>
+    </div>
+    
+    <!-- Top Header Controls (for Workspace tab) -->
+    <div id="header-workspace-controls" style="display: none; flex-direction: column; gap: 0.35rem; flex-shrink: 0; margin-left: auto; align-items: flex-end;">
+      <div class="header-controls-row" style="display: flex; align-items: center; gap: 0.4rem;">
+        <!-- Terminal/Graphics Workspace switcher -->
+        <div style="display: flex; gap: 0.15rem; align-items: center; flex-shrink: 0;">
+          <button id="btn-tab-terminal" class="obsidian-btn active-state" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; flex-shrink: 0;">Terminal</button>
+          <button id="btn-tab-gui" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; flex-shrink: 0;">Graphics</button>
+          <select id="tab-group-filter" class="obsidian-select" style="height: 28px; font-size: 0.72rem; padding: 0 0.4rem; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.15); width: auto; flex-shrink: 0;" onchange="applyTabGroupFilter()">
+            <option value="all">[all]</option>
+          </select>
+          <button id="btn-header-viewports-drawer" onclick="openViewportDrawer()" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.5rem; flex-shrink: 0; background: rgba(59, 130, 246, 0.2); border-color: #3b82f6; color: #60a5fa; font-weight: 600;">🗂️ Viewports (<span id="header-viewports-count">1</span>)</button>
+        </div>
+
+        <!-- VNC Touch Mode Switch -->
+        <div id="vnc-touch-mode-wrap" style="display: none; align-items: center; gap: 0.25rem; flex-shrink: 0;">
+          <span style="font-size: 0.65rem; color: var(--muted);">Touch:</span>
+          <button id="btn-vnc-touch-mode" class="obsidian-btn active-state" style="height: 28px; font-size: 0.72rem; padding: 0 0.4rem;">Direct</button>
+        </div>
+
+        <!-- Separator -->
+        <div style="width: 1px; height: 16px; background: rgba(255,255,255,0.15); margin: 0 0.1rem; flex-shrink: 0;"></div>
+
+        <!-- Terminal Viewport Navigation Controls -->
+        <div id="terminal-nav-controls" style="display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0;">
+          <div style="display: flex; gap: 0.15rem; align-items: center; flex-shrink: 0;">
+            <button id="btn-prev-terminal" class="obsidian-btn" style="height: 28px; width: 28px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; background: rgba(255,255,255,0.05); font-weight: bold; border-color: rgba(255,255,255,0.15); flex-shrink: 0;">▲</button>
+            <button id="btn-next-terminal" class="obsidian-btn" style="height: 28px; width: 28px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; background: rgba(255,255,255,0.05); font-weight: bold; border-color: rgba(255,255,255,0.15); flex-shrink: 0;">▼</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.15rem; flex-shrink: 0;" title="Scroll Viewport Stack">
+            <div id="scroll-joystick" style="width: 30px; height: 30px; border-radius: 50%; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(255,255,255,0.15); position: relative; touch-action: none; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); flex-shrink: 0;">
+              <div id="scroll-joystick-knob" style="width: 14px; height: 14px; border-radius: 50%; background: var(--accent2); position: absolute; left: 7px; top: 7px; box-shadow: 0 2px 6px rgba(0,0,0,0.6); transition: transform 0.05s ease-out; cursor: grab; flex-shrink: 0;"></div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.15rem; flex-shrink: 0;" title="Scroll Terminal Pane">
+            <span style="font-size: 0.58rem; color: var(--muted); margin: 0 0.1rem; flex-shrink: 0;">Pane:</span>
+            <div id="pane-scroll-joystick" style="width: 30px; height: 30px; border-radius: 50%; background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(255,255,255,0.15); position: relative; touch-action: none; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); flex-shrink: 0;">
+              <div id="pane-scroll-joystick-knob" style="width: 14px; height: 14px; border-radius: 50%; background: #10b981; position: absolute; left: 7px; top: 7px; box-shadow: 0 2px 6px rgba(0,0,0,0.6); transition: transform 0.05s ease-out; cursor: grab; flex-shrink: 0;"></div>
+            </div>
+          </div>
+        </div>
+        
+        <button id="btn-global-keyboard" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; background: #3b82f6; border-color: #60a5fa; color: white; font-weight: bold; width: auto; flex-shrink: 0;">⌨ KB</button>
+        <button id="btn-workspace-pip" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; background: rgba(139, 92, 246, 0.2); border-color: #8b5cf6; color: #c4b5fd; font-weight: bold; width: auto; flex-shrink: 0;" title="Picture-in-Picture">📺 PiP</button>
+        <button id="btn-add-terminal" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; background: rgba(16, 185, 129, 0.2); border-color: #10b981; color: #34d399; width: auto; flex-shrink: 0;">➕ Add View</button>
+        <button id="btn-workspace-tools-modal" onclick="openWorkspaceToolsModal()" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.5rem; background: rgba(137, 180, 250, 0.2); border-color: #89b4fa; color: #89b4fa; font-weight: bold; width: auto; flex-shrink: 0;" title="Workspace Controls">🛠️ Tools ▼</button>
+        <button id="unified-zoom-btn" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0;">Zoom</button>
+        <button id="unified-key-btn" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0;">Key</button>
+        <button id="unified-close-btn" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #fca5a5; font-weight: bold; width: auto; flex-shrink: 0;">✕</button>
+      </div>
+      
+      <!-- Row 2: Unified Navigation Dropdowns (Device, Profile, Session, Window, Pane, Theme) -->
+      <div id="unified-viewport-controls" class="header-controls-row" style="display: flex; align-items: center; gap: 0.4rem;">
+        <select class="obsidian-select" id="unified-node-select" title="Device/Node"></select>
+        <select class="obsidian-select" id="unified-socket-select" title="Tmux Socket"></select>
+        <select class="obsidian-select" id="unified-profile-select" title="Workspace Profile"></select>
+        <button class="obsidian-btn" id="btn-save-profile" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0;" title="Save Workspace Profile">💾 Save</button>
+        <button class="obsidian-btn" id="btn-load-profile" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0;" title="Load Workspace Profile">📥 Load</button>
+        <select class="obsidian-select" id="unified-session-select" title="Tmux Session"></select>
+        <select class="obsidian-select" id="unified-window-select" title="Tmux Window"></select>
+        <select class="obsidian-select" id="unified-pane-select" title="Tmux Pane"></select>
+        <select class="obsidian-select" id="global-theme-select" style="border-color: var(--accent);" title="Theme">
+          <option value="catppuccin_mocha">🐱 Mocha</option>
+          <option value="tokyonight">🏙️ Night</option>
+          <option value="gruvbox_dark">🍂 Gruv</option>
+          <option value="nord">❄️ Nord</option>
+          <option value="one_dark">🎨 One</option>
+          <option value="dracula">🧛 Drac</option>
+          <option value="solarized_dark">☀️ Solar</option>
+          <option value="catppuccin_latte">🥛 Latte</option>
+          <option value="kanagawa">🌊 Kana</option>
+          <option value="rose_pine">🌹 Rose</option>
+          <option value="everforest_dark">🌲 Ever</option>
+          <option value="aura">✨ Aura</option>
+          <option value="monokai_pro">🎯 Mono</option>
+          <option value="poimandres">🌀 Poi</option>
+          <option value="nightfly">🌌 Fly</option>
+        </select>
+        <button class="obsidian-btn" id="theme-scope-btn" style="display: none;" title="Theme Color Coding Rules" onclick="openThemeScope()">⚙️ Scope</button>
+        <button class="obsidian-btn" id="btn-toggle-manage" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0;" title="Manage Sockets & Sessions">⚙️ Manage</button>
+      </div>
+      
+      <!-- Hidden Management Panel -->
+      <div id="unified-management-panel" class="header-controls-row" style="display: none; align-items: center; gap: 0.4rem; padding-top: 0.2rem; margin-top: 0.2rem; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+        <button class="obsidian-btn" id="btn-create-socket" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0; background: rgba(52, 211, 153, 0.1); border-color: #34d399; color: #6ee7b7;" title="Create New Tmux Socket">+ Socket</button>
+        <button class="obsidian-btn" id="btn-kill-socket" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0; background: rgba(239, 68, 68, 0.1); border-color: #ef4444; color: #fca5a5;" title="Kill Current Socket">☠️ Socket</button>
+        <div style="width: 1px; height: 18px; background: rgba(255,255,255,0.2); margin: 0 0.2rem;"></div>
+        <button class="obsidian-btn" id="btn-create-session" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0; background: rgba(52, 211, 153, 0.1); border-color: #34d399; color: #6ee7b7;" title="Create New Session">+ Session</button>
+        <button class="obsidian-btn" id="btn-rename-session" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0;" title="Rename Current Session">✏️ Rename</button>
+        <button class="obsidian-btn" id="btn-kill-session" style="height: 28px; font-size: 0.72rem; padding: 0 0.45rem; width: auto; flex-shrink: 0; background: rgba(239, 68, 68, 0.1); border-color: #ef4444; color: #fca5a5;" title="Kill Current Session">☠️ Session</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="http-warning" style="display:none;background:#2d1f00;border:1px solid #f59e0b;
+  border-radius:8px;padding:0.75rem;width:100%;margin-bottom:0.5rem;
+  font-size:0.8rem;color:#fcd34d">
+    ⚠️ <b>HTTP</b> &mdash; <code>getUserMedia</code> requires HTTPS.<br>
+    Switch: <span id="https-url" style="color:#fff"></span>
+  </div>
+  
+  
+  
+  <!-- Automatic PiP Keep-Alive Trigger Prompt -->
+  <div id="pip-prompt" class="pip-prompt-banner">
+    <div style="font-size: 0.8rem; flex: 1;">
+      📺 <b>Keep Connection Alive</b><br>
+      Prevent background sleep/throttle.
+    </div>
+    <button id="btn-pip-banner" class="obsidian-btn active-state" style="height: auto; padding: 0.4rem 0.6rem; font-size: 0.78rem;">Enable Lock</button>
+  </div>
+
+  <!-- Panel 1: Audio Controls -->
+  <div id="panel-audio" class="tab-panel active">
+    <div class="card" id="connect-card">
+      <h2 style="margin-bottom: 1.25rem;">Source → Sink</h2>
+      
+      <!-- Sub-section 1: Input Source -->
+      <div class="audio-section">
+        <div class="audio-section-title">Input Source</div>
+        
+        <label for="mic-select">Microphone source</label>
+        <select id="mic-select">
+          <option value="">Default microphone</option>
+        </select>
+        
+        <label for="gain-slider">Microphone Gain: <span id="gain-val" style="color:var(--accent2);font-weight:bold">1.0x</span></label>
+        <input type="range" id="gain-slider" min="0" max="100" value="40" step="1">
+        
+        <label for="threshold-slider">Gate Threshold: <span id="threshold-val" style="color:var(--accent2);font-weight:bold">2.0</span></label>
+        <input type="range" id="threshold-slider" min="0" max="40" value="2" step="1">
+      </div>
+      
+      <!-- Sub-section 2: Routing Destination -->
+      <div class="audio-section">
+        <div class="audio-section-title">Routing Destination</div>
+        
+        <label for="sink-select">Target sink</label>
+        <select id="sink-select">
+          <option value="voice_sink">voice_sink (voice commands)</option>
+          <option value="memo_sink">memo_sink (voice memos)</option>
+          <option value="media_sink">media_sink (media)</option>
+          <option value="obs_sink">obs_sink (OBS monitor)</option>
+        </select>
+        
+        <label for="device-suffix">Device Suffix (e.g. pixel)</label>
+        <input type="text" id="device-suffix" placeholder="Optional (e.g. pixel)" value="">
+        
+        <label for="latency-select">Latency Profile</label>
+        <select id="latency-select">
+          <option value="50" selected>Balanced (50ms - Tailscale)</option>
+          <option value="25">Ultra-Low (25ms - Local Wi-Fi)</option>
+          <option value="120">Resilient (120ms - Cellular)</option>
+        </select>
+      </div>
+      
+      <!-- Sub-section 3: Status & Control -->
+      <div class="audio-section">
+        <div class="audio-section-title">Status & Control</div>
+        
+        <div id="meter-wrap" style="position: relative;"><div id="meter"></div><div id="threshold-marker" style="position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); left: 5%; box-shadow: 0 0 4px var(--accent);"></div></div>
+        
+        <button id="btn-connect">🎙️ Connect Microphone</button>
+        <button id="btn-pause" class="warning" style="display:none;margin-top:0.5rem">
+          ⏸ Pause Audio
+        </button>
+        <button id="btn-disconnect" class="danger" style="display:none;margin-top:0.5rem">
+          ⏹ Disconnect
+        </button>
+        
+        <div id="talk-controls" style="display:none;margin-top:1rem;flex-direction:column;gap:0.5rem">
+          <button id="btn-talk" class="talk-btn">🎙️ Hold to Talk</button>
+          <button id="btn-lock" class="secondary">🔓 Mic Unlocked</button>
+        </div>
+        
+        <div id="status-text">
+          <span class="status-dot" id="dot"></span>
+          <span id="status-label">Not connected</span>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Audio Routing Profiles card -->
+    <div class="card" id="profiles-card" style="margin-top:1rem;">
+      <h2>Audio Routing Profiles</h2>
+      
+      <label for="profile-select">Select Profile</label>
+      <select id="profile-select" style="margin-bottom:0.75rem;">
+        <option value="">Loading profiles...</option>
+      </select>
+      
+      <div style="display:flex;gap:0.5rem;margin-bottom:0.5rem;">
+        <button id="btn-apply-profile" style="min-height:36px;padding:0.5rem;font-size:0.85rem;">Apply Profile</button>
+        <button id="btn-clear-profile" class="danger" style="min-height:36px;padding:0.5rem;font-size:0.85rem;">Clear Active</button>
+      </div>
+      
+      <div id="profile-status-text" style="font-size:0.85rem;color:var(--muted);margin-top:0.8rem;display:flex;align-items:center;gap:0.4rem;">
+        <span class="status-dot" id="profile-dot" style="background:var(--yellow);display:inline-block;width:8px;height:8px;border-radius:50%;"></span>
+        <span>Active: </span><span id="current-profile-label" style="color:#fff;font-weight:bold">unknown</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 2: Cluster Health Dashboard -->
+  <div id="panel-peers" class="tab-panel" style="padding: 1rem;">
+    <h2 style="margin-top: 0; margin-bottom: 1rem; color: #e2e8f0; font-size: 1.1rem;">Cluster Node Status</h2>
+    <div id="uptime-dashboard-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; width: 100%;">
+      <div style="color: var(--muted); font-size: 0.9rem;">Waiting for node telemetry...</div>
+    </div>
+  </div>
+
+  <!-- Panel 3: Terminal & Workspace -->
+  <!-- INCLUDE: workspace_desktop.html -->
+  <!-- Agents Panel -->
+  <div id="panel-agents" class="tab-panel">
+    <div class="card" style="display: flex; flex-direction: column; height: 100%; border: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2 style="margin-bottom: 0; border: none; padding: 0;">Active Agents</h2>
+        <button id="btn-refresh-agents" onclick="triggerAgentRefresh()" class="obsidian-btn" style="height: 28px; font-size: 0.72rem; padding: 0 0.5rem; width: auto; flex-shrink: 0;">🔄 Refresh</button>
+      </div>
+      <div id="agents-container" style="display: flex; flex-direction: column; gap: 1rem; overflow-y: auto;">
+        <div style="color: var(--muted); font-size: 0.85rem;">Waiting for telemetry...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plugins Panel -->
+  <div id="panel-plugins" class="tab-panel">
+    <div class="card" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0;">
+      <div>
+        <h2 style="margin-bottom: 0.2rem; border: none; padding: 0;">MCP Plugins</h2>
+        <p style="color: var(--muted); font-size: 0.85rem;">Manage tools in ~/.gemini/antigravity-cli/plugins</p>
+      </div>
+      <button id="btn-new-plugin" class="secondary" style="width: auto; min-height: unset; height: 32px; padding: 0 1rem;">
+        <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; fill: currentColor;"><path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"/></svg>
+        New
+      </button>
+    </div>
+    
+    <div id="plugins-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Navigation Bar -->
+<!-- INCLUDE: bottom_nav.html -->
+
+<script src="/static/js/desktop.js?v=99"></script>
+
+<!-- Tmux Nav Modal -->
+<div id="modal-tmux-nav" class="modal-overlay" style="display: none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>🗂️ Tmux Sessions & Windows</h3>
+      <button class="modal-close-btn" onclick="closeTmuxNav()">&times;</button>
+    </div>
+    <div class="modal-body" id="tmux-nav-tree">
+      <div style="text-align: center; color: var(--muted); padding: 2rem;">Loading tree...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Add View Explorer Modal -->
+<div id="modal-add-view" class="modal-overlay" style="display: none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>➕ Add View Explorer</h3>
+      <button class="modal-close-btn" onclick="closeAddView()">&times;</button>
+    </div>
+    <div class="modal-body" id="add-view-explorer-body" style="display: flex; flex-direction: column; gap: 0.5rem;">
+      <div style="text-align: center; color: var(--muted); padding: 2rem;">Loading computers...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Tmux Key / Macros Modal -->
+<div id="modal-tmux-macros" class="modal-overlay" style="display: none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>⌨️ Tmux Key Actions</h3>
+      <button class="modal-close-btn" onclick="closeTmuxMacros()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="macro-section-title">Tmux Modifiers (Prefix + Key)</div>
+      <div class="macro-grid">
+        <button class="macro-btn" onclick="sendTerminalAction('zoom')">🔍 Zoom Pane</button>
+        <button class="macro-btn" onclick="sendTerminalAction('next-pane')">⏭️ Next Pane</button>
+        <button class="macro-btn" onclick="sendTerminalAction('scroll')">📜 Scroll Mode</button>
+        <button class="macro-btn" onclick="sendTerminalAction('new-window')">🆕 New Window (C-Space c)</button>
+        <button class="macro-btn" onclick="sendTerminalAction('prev-window')">⏮️ Prev Window (C-Space p)</button>
+        <button class="macro-btn" onclick="sendTerminalAction('next-window')">⏭️ Next Window (C-Space n)</button>
+        <button class="macro-btn" onclick="sendTerminalAction('split-vertical')">║ Split Vert (C-Space %)</button>
+        <button class="macro-btn" onclick="sendTerminalAction('split-horizontal')">═ Split Horiz (C-Space &quot;)</button>
+        <button class="macro-btn" onclick="sendTerminalAction('kill-pane')">❌ Kill Pane (C-Space x)</button>
+        <button class="macro-btn" onclick="sendTerminalAction('detach-client')">🔌 Detach Session (C-Space d)</button>
+        <button class="macro-btn" onclick="sendTerminalAction('rename-window')">🏷️ Rename Win (C-Space ,)</button>
+        <button class="macro-btn" onclick="sendTerminalAction('choose-session')">🗃️ Switch Sess (C-Space s)</button>
+      </div>
+
+      <div class="macro-section-title" style="margin-top: 1rem;">Terminal Controls</div>
+      <div class="macro-grid">
+        <button class="macro-btn control" onclick="sendTerminalKey('\x1b')">⎋ Escape</button>
+        <button class="macro-btn control" onclick="sendTerminalKey('\t')">⇥ Tab</button>
+        <button class="macro-btn control" onclick="sendTerminalKey('\r')">⏎ Enter</button>
+        <button class="macro-btn control danger" onclick="sendTerminalKey('\x03')">🛑 Ctrl+C</button>
+        <button class="macro-btn control warning" onclick="sendTerminalKey('\x04')">🚪 Ctrl+D</button>
+        <button class="macro-btn control" onclick="sendTerminalKey('\x1a')">⏸️ Ctrl+Z</button>
+        <button class="macro-btn control" onclick="sendTerminalKey('\x0c')">🧹 Ctrl+L (Clear)</button>
+      </div>
+
+      <div class="macro-section-title" style="margin-top: 1rem;">Arrow Keys & Scrolling</div>
+      <div class="macro-grid" style="grid-template-columns: repeat(4, 1fr);">
+        <button class="macro-btn nav" onclick="sendTerminalKey('\x1b[A')">▲ Up</button>
+        <button class="macro-btn nav" onclick="sendTerminalKey('\x1b[B')">▼ Down</button>
+        <button class="macro-btn nav" onclick="sendTerminalKey('\x1b[D')">◀ Left</button>
+        <button class="macro-btn nav" onclick="sendTerminalKey('\x1b[C')">▶ Right</button>
+        <button class="macro-btn nav" style="grid-column: span 2;" onclick="sendTerminalKey('\x1b[5~')">⏮ PgUp</button>
+        <button class="macro-btn nav" style="grid-column: span 2;" onclick="sendTerminalKey('\x1b[6~')">⏭ PgDn</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Theme Scope Modal -->
+<div id="modal-theme-scope" class="modal-overlay" style="display: none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>🎨 Theme Binding Scope</h3>
+      <button class="modal-close-btn" onclick="closeThemeScope()">&times;</button>
+    </div>
+    <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.8rem;">
+      <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 0.2rem;">
+        Choose the color coding rule for the theme <b id="theme-scope-name" style="color: var(--accent2);">catppuccin_mocha</b>:
+      </p>
+      
+      <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+        <label class="theme-scope-card">
+          <input type="radio" name="theme-scope-option" value="session" checked>
+          <span>
+            Bind to session name: <code id="theme-scope-session-val"></code>
+          </span>
+        </label>
+        
+        <label class="theme-scope-card">
+          <input type="radio" name="theme-scope-option" value="node">
+          <span>
+            Bind to computer/node: <code id="theme-scope-node-val"></code>
+          </span>
+        </label>
+        
+        <label class="theme-scope-card">
+          <input type="radio" name="theme-scope-option" value="conn">
+          <span>
+            Bind to connection: <code id="theme-scope-conn-val"></code>
+          </span>
+        </label>
+        
+        <label class="theme-scope-card">
+          <input type="radio" name="theme-scope-option" value="card">
+          <span>
+            Bind to viewport slot only: <code id="theme-scope-card-val"></code>
+          </span>
+        </label>
+      </div>
+      
+      <button class="save-btn" onclick="saveThemeScope()" style="margin-top: 0.5rem;">Save Color Rule</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile Quick Action Slide-Up Sheet -->
+<div id="mobile-quick-action-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); z-index: 9998; transition: opacity 0.25s ease;"></div>
+<div id="mobile-quick-action-sheet" style="display: none; position: fixed; bottom: 0; left: 0; right: 0; background: rgba(17, 17, 27, 0.95); border-top: 1px solid var(--border); border-radius: 20px 20px 0 0; z-index: 9999; padding: 1rem 1.25rem 1.75rem 1.25rem; box-shadow: 0 -10px 40px rgba(0,0,0,0.8); transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
+  <div style="width: 40px; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; margin: 0 auto 1rem auto; cursor: pointer;" id="quick-sheet-drag-handle"></div>
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <h3 style="margin: 0; font-size: 1rem; color: #fff; display: flex; align-items: center; gap: 0.4rem;">⚙️ Terminal Quick Actions</h3>
+    <button id="btn-close-quick-sheet" class="obsidian-btn" style="height: 28px; width: 28px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; background: rgba(255,255,255,0.08);">✕</button>
+  </div>
+  
+  <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+    <div>
+      <label style="font-size: 0.72rem; color: var(--muted); font-weight: 600; display: block; margin-bottom: 0.35rem;">🎨 TERMINAL THEME</label>
+      <select id="sheet-theme-select" class="obsidian-select" style="width: 100%; height: 36px; font-size: 0.85rem;">
+        <option value="catppuccin_mocha">🐱 Catppuccin Mocha</option>
+        <option value="tokyonight">🏙️ Tokyo Night</option>
+        <option value="gruvbox_dark">🍂 Gruvbox Dark</option>
+        <option value="nord">❄️ Nord</option>
+        <option value="one_dark">🎨 One Dark</option>
+        <option value="dracula">🧛 Dracula</option>
+        <option value="solarized_dark">☀️ Solarized Dark</option>
+        <option value="catppuccin_latte">🥛 Catppuccin Latte</option>
+        <option value="kanagawa">🌊 Kanagawa</option>
+        <option value="rose_pine">🌹 Rosé Pine</option>
+        <option value="everforest_dark">🌲 Everforest Dark</option>
+        <option value="aura">✨ Aura</option>
+      </select>
+    </div>
+
+    <div>
+      <label style="font-size: 0.72rem; color: var(--muted); font-weight: 600; display: block; margin-bottom: 0.35rem;">🔲 GRID LAYOUT & VIEWS</label>
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem;">
+        <button class="obsidian-btn sheet-layout-btn" data-cols="1" style="height: 36px; font-size: 0.8rem; font-weight: 600;">1 Col</button>
+        <button class="obsidian-btn sheet-layout-btn" data-cols="2" style="height: 36px; font-size: 0.8rem; font-weight: 600;">2 Cols</button>
+        <button class="obsidian-btn sheet-layout-btn" data-cols="3" style="height: 36px; font-size: 0.8rem; font-weight: 600;">3 Cols</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-top: 0.2rem;">
+      <button id="sheet-btn-add-view" class="obsidian-btn" style="height: 38px; font-size: 0.82rem; font-weight: 600; background: rgba(16, 185, 129, 0.2); border-color: #10b981; color: #34d399;">➕ Add View</button>
+      <button id="sheet-btn-toggle-kb" class="obsidian-btn" style="height: 38px; font-size: 0.82rem; font-weight: 600; background: rgba(59, 130, 246, 0.2); border-color: #3b82f6; color: #60a5fa;">⌨️ Soft Keyboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile Floating Touch D-Pad & CLI Shortcut Bar -->
+<button id="btn-mobile-dpad-toggle" style="display: none; position: fixed; bottom: 64px; right: 12px; width: 38px; height: 38px; border-radius: 50%; background: rgba(17, 17, 27, 0.85); border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(8px); color: #fff; font-size: 1.1rem; z-index: 9990; box-shadow: 0 4px 16px rgba(0,0,0,0.6); align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s;">🎮</button>
+
+<div id="mobile-dpad-keybar" style="display: none; position: fixed; bottom: 54px; left: 0; right: 0; height: 36px; background: rgba(15, 15, 23, 0.92); backdrop-filter: blur(10px); border-top: 1px solid rgba(255,255,255,0.12); z-index: 9989; align-items: center; justify-content: flex-start; padding: 0 0.5rem; gap: 0.35rem; overflow-x: auto; -webkit-overflow-scrolling: touch; box-sizing: border-box;">
+  <button class="dpad-key-btn" data-key="up" style="height: 26px; padding: 0 0.6rem; border-radius: 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 0.75rem; font-weight: 700; flex-shrink: 0;">▲</button>
+  <button class="dpad-key-btn" data-key="down" style="height: 26px; padding: 0 0.6rem; border-radius: 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 0.75rem; font-weight: 700; flex-shrink: 0;">▼</button>
+  <button class="dpad-key-btn" data-key="left" style="height: 26px; padding: 0 0.6rem; border-radius: 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 0.75rem; font-weight: 700; flex-shrink: 0;">◄</button>
+  <button class="dpad-key-btn" data-key="right" style="height: 26px; padding: 0 0.6rem; border-radius: 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 0.75rem; font-weight: 700; flex-shrink: 0;">►</button>
+  <div style="width: 1px; height: 16px; background: rgba(255,255,255,0.2); flex-shrink: 0;"></div>
+  <button class="dpad-key-btn" data-key="tab" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(59, 130, 246, 0.2); border: 1px solid #3b82f6; color: #60a5fa; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;">Tab</button>
+  <button class="dpad-key-btn" data-key="esc" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #fca5a5; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;">Esc</button>
+  <button class="dpad-key-btn" data-key="ctrlc" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; color: #fcd34d; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;">Ctrl-C</button>
+  <button class="dpad-key-btn" data-key="ctrld" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; color: #fcd34d; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;">Ctrl-D</button>
+  <button class="dpad-key-btn" data-key="enter" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #34d399; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;">Enter</button>
+  <button class="dpad-key-btn" data-key="pipe" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;">|</button>
+  <button class="dpad-key-btn" data-key="slash" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;">/</button>
+  <div style="width: 1px; height: 16px; background: rgba(255,255,255,0.2); flex-shrink: 0;"></div>
+  <button class="dpad-key-btn" data-key="tmux-prev-window" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(137, 180, 250, 0.2); border: 1px solid #89b4fa; color: #89b4fa; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;" title="Previous Tmux Window">⏮ Win</button>
+  <button class="dpad-key-btn" data-key="tmux-next-window" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(137, 180, 250, 0.2); border: 1px solid #89b4fa; color: #89b4fa; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;" title="Next Tmux Window">⏭ Win</button>
+  <button class="dpad-key-btn" data-key="next-pane" style="height: 26px; padding: 0 0.55rem; border-radius: 4px; background: rgba(168, 85, 247, 0.2); border: 1px solid #a855f7; color: #c084fc; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;" title="Switch Active Pane">⏭ Pane</button>
+</div>
+<!-- Floating Viewport Side Overlay Drawer -->
+<div id="modal-viewport-drawer" class="modal-overlay" style="display: none; z-index: 9999;">
+  <div class="modal-card" style="width: 320px; max-width: 90vw; border-radius: 16px; background: rgba(17, 17, 27, 0.95); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 20px 50px rgba(0,0,0,0.8);">
+    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.08);">
+      <h3 style="margin: 0; font-size: 0.95rem; color: #fff; display: flex; align-items: center; gap: 0.4rem;">🗂️ Active Viewports</h3>
+      <button class="modal-close-btn" onclick="closeViewportDrawer()" style="background: none; border: none; color: #a6adc8; font-size: 1.1rem; cursor: pointer;">&times;</button>
+    </div>
+    <div class="modal-body" style="padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem;">
+      <div id="viewport-drawer-list" style="display: flex; flex-direction: column; gap: 0.5rem;">
+        <!-- Populated by updateViewportDrawer() -->
+      </div>
+      <button onclick="addTerminalCard(); closeViewportDrawer();" class="obsidian-btn" style="height: 36px; font-weight: 600; font-size: 0.8rem; background: rgba(16, 185, 129, 0.2); border-color: #10b981; color: #34d399; margin-top: 0.5rem; border-radius: 8px; width: 100%;">
+        ➕ Spawn New Viewport
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Floating Workspace Controls Modal Overlay -->
+<div id="modal-workspace-tools-menu" class="modal-overlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(7, 7, 12, 0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); display: none; align-items: center; justify-content: center; z-index: 9999;" onclick="if(event.target === this) closeWorkspaceToolsModal();">
+  <div class="modal-card" style="width: 460px; max-width: 92vw; border-radius: 22px; background: linear-gradient(135deg, rgba(24, 24, 37, 0.97) 0%, rgba(17, 17, 27, 0.99) 100%); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px); border: 1px solid rgba(137, 180, 250, 0.22); box-shadow: 0 30px 70px rgba(0,0,0,0.9), 0 0 40px rgba(137, 180, 250, 0.12); padding: 1.6rem; position: relative; overflow: hidden;">
+    <!-- Ambient Accent Line -->
+    <div style="position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #89b4fa, #cba6f7, #f5c2e7);"></div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 0.9rem; margin-bottom: 1.2rem;">
+      <div style="display: flex; align-items: center; gap: 0.6rem;">
+        <div style="width: 32px; height: 32px; border-radius: 10px; background: rgba(137, 180, 250, 0.15); border: 1px solid rgba(137, 180, 250, 0.3); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">🛠️</div>
+        <div>
+          <h3 style="margin: 0; font-size: 1.05rem; background: linear-gradient(90deg, #f8fafc, #cbd5e1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800; letter-spacing: 0.5px;">WORKSPACE CONTROLS</h3>
+          <span style="font-size: 0.68rem; color: #89b4fa; font-family: monospace; font-weight: 600;">⚡ Live Viewport & System Matrix</span>
+        </div>
+      </div>
+      <button onclick="closeWorkspaceToolsModal()" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #94a3b8; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.9rem; transition: all 0.2s;" onmouseover="this.style.background='rgba(239,68,68,0.25)'; this.style.color='#fca5a5';" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#94a3b8';">✕</button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 1.15rem;">
+      <!-- Color Theme -->
+      <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <label style="font-size: 0.72rem; color: #cbd5e1; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; display: flex; align-items: center; gap: 0.35rem;">🎨 Color Theme</label>
+          <span style="font-size: 0.68rem; color: #a6adc8;">Per-Viewport Palette</span>
+        </div>
+        <select id="modal-workspace-theme-select" onchange="if(window.saveThemeScope) saveThemeScope(this.value);" class="obsidian-select" style="width: 100%; height: 38px; font-size: 0.85rem; font-weight: 600; border-radius: 10px; background: rgba(0,0,0,0.6); border: 1px solid rgba(137, 180, 250, 0.25); color: #f8fafc; padding: 0 0.8rem; cursor: pointer; outline: none; transition: all 0.2s;">
+          <option value="catppuccin_mocha">🐱 Catppuccin Mocha</option>
+          <option value="tokyonight">🏙️ Tokyo Night</option>
+          <option value="gruvbox_dark">🍂 Gruvbox Dark</option>
+          <option value="nord">❄️ Nord</option>
+          <option value="one_dark">🎨 One Dark</option>
+          <option value="dracula">🧛 Dracula</option>
+          <option value="solarized_dark">☀️ Solarized Dark</option>
+          <option value="catppuccin_latte">🥛 Catppuccin Latte</option>
+          <option value="kanagawa">🌊 Kanagawa</option>
+          <option value="rose_pine">🌹 Rosé Pine</option>
+          <option value="everforest_dark">🌲 Everforest Dark</option>
+          <option value="aura">✨ Aura</option>
+        </select>
+      </div>
+
+      <!-- Grid Layout Columns -->
+      <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+        <label style="font-size: 0.72rem; color: #cbd5e1; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;">⊞ Grid Layout Columns</label>
+        <div style="display: flex; gap: 0.5rem; width: 100%; background: rgba(0,0,0,0.4); padding: 0.25rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
+          <button onclick="if(window.setGridColumns) setGridColumns(1);" class="modal-grid-btn obsidian-btn" data-cols="1" style="flex: 1; height: 36px; font-size: 0.82rem; font-weight: 700; justify-content: center; border-radius: 8px; transition: all 0.2s;">1 Column</button>
+          <button onclick="if(window.setGridColumns) setGridColumns(2);" class="modal-grid-btn obsidian-btn" data-cols="2" style="flex: 1; height: 36px; font-size: 0.82rem; font-weight: 700; justify-content: center; border-radius: 8px; transition: all 0.2s;">2 Columns</button>
+          <button onclick="if(window.setGridColumns) setGridColumns(3);" class="modal-grid-btn obsidian-btn" data-cols="3" style="flex: 1; height: 36px; font-size: 0.82rem; font-weight: 700; justify-content: center; border-radius: 8px; transition: all 0.2s;">3 Columns</button>
+        </div>
+      </div>
+
+      <!-- Input Synchronization -->
+      <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+        <label style="font-size: 0.72rem; color: #cbd5e1; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;">🔗 Multi-Pane Input Synchronization</label>
+        <button id="modal-btn-sync-panes" onclick="if(window.toggleInputSync) toggleInputSync();" class="obsidian-btn" style="width: 100%; height: 40px; font-size: 0.85rem; font-weight: 700; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #94a3b8; justify-content: center; border-radius: 10px; transition: all 0.2s;">
+          <span>🔗 Sync Inputs:</span> <span style="background: rgba(255,255,255,0.1); color: #94a3b8; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 700; font-size: 0.72rem; margin-left: 0.4rem;">OFF</span>
+        </button>
+      </div>
+
+      <!-- Preset Layouts -->
+      <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <label style="font-size: 0.72rem; color: #cbd5e1; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;">🔲 Saved Preset Layouts</label>
+          <button onclick="if(window.saveCurrentStackAsPreset) saveCurrentStackAsPreset();" style="background: transparent; border: none; color: #89b4fa; font-size: 0.72rem; font-weight: 700; cursor: pointer; padding: 0;">+ Bookmark Stack</button>
+        </div>
+        <div id="modal-workspace-layout-buttons" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button onclick="if(window.applyPresetLayout) applyPresetLayout('patchbay-dev'); closeWorkspaceToolsModal();" class="obsidian-btn" style="height: 34px; padding: 0 0.85rem; font-size: 0.8rem; font-weight: 600; border-radius: 8px; background: rgba(137, 180, 250, 0.15); border-color: rgba(137, 180, 250, 0.3); color: #89b4fa;">⚡ patchbay-dev</button>
+          <button onclick="if(window.applyPresetLayout) applyPresetLayout('audio-routing'); closeWorkspaceToolsModal();" class="obsidian-btn" style="height: 34px; padding: 0 0.85rem; font-size: 0.8rem; font-weight: 600; border-radius: 8px; background: rgba(245, 194, 231, 0.15); border-color: rgba(245, 194, 231, 0.3); color: #f5c2e7;">🎙️ audio-routing</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<input type="file" id="terminal-photo-upload" accept="image/*" style="display: none;" onchange="handleTerminalPhotoUpload(event)">
+<!-- Text Inject Modal -->
+<div id="text-inject-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.8); z-index:9999; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:5vh; padding-left:1rem; padding-right:1rem; padding-bottom:1rem;">
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; width:100%; max-width:400px; padding:1rem; display:flex; flex-direction:column; gap:0.5rem; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+    <div style="display:flex; justify-content:center; align-items:center; position:relative; margin-bottom: 0.5rem;">
+      <h3 style="margin:0; font-size:1.5rem; font-weight:bold; color:#fff; text-align:center;">Inject Text</h3>
+      <button onclick="document.getElementById('text-inject-modal').style.display='none'" style="position:absolute; right:0; background:none; border:none; color:var(--muted); font-size:1.4rem; cursor:pointer; padding: 0;">✕</button>
+    </div>
+    <textarea id="text-inject-input" rows="8" style="width:100%; background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:6px; color:#fff; padding:0.5rem; font-family:monospace; font-size:0.9rem;" placeholder="Type or paste text here..."></textarea>
+    <div style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:0.5rem;">
+      <button class="obsidian-btn" onclick="document.getElementById('text-inject-modal').style.display='none'">Cancel</button>
+      <button class="obsidian-btn active-state" onclick="submitTextInject(false)">Inject</button>
+      <button class="obsidian-btn active-state" onclick="submitTextInject(true)" style="background:#10b981; border-color:#059669; color:#000;">Inject + Enter</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

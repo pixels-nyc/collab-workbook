@@ -1,0 +1,3575 @@
+\
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>unix-hub — Audio Portal</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎤</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script type="module">
+  import RFB from 'https://cdn.jsdelivr.net/npm/@novnc/novnc@1.4.0/core/rfb.js';
+  window.RFB = RFB;
+</script>
+
+<style>
+  :root {
+    --bg: #1e1e2e; --surface: rgba(30, 30, 46, 0.75); --border: rgba(255, 255, 255, 0.12);
+    --accent: #89b4fa; --accent-glow: rgba(137, 180, 250, 0.25); --accent2: #cdd6f4;
+    --green: #a6e3a1; --red: #f38ba8;
+    --text: #cdd6f4; --muted: #a6adc8;
+    --yellow: #f9e2af; --purple: #cba6f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  /* Custom Scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+  }
+
+  body {
+    background: radial-gradient(circle at 50% 0%, #1e1e2e 0%, #11111b 100%);
+    color: var(--text);
+
+  /* Fullscreen & Normal Viewport Plane Fill Rules */
+  #gui-display-container {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 70vh !important;
+    min-height: 550px !important;
+    overflow: hidden !important;
+  }
+  #gui-display,
+  #gui-display > div,
+  #gui-display canvas {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: fill !important;
+    display: block !important;
+  }
+
+  #gui-display-container:fullscreen,
+  #gui-display-container:-webkit-full-screen {
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: 100vw !important;
+    max-height: 100vh !important;
+    background: #000 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+  }
+  #gui-display-container:fullscreen #gui-display,
+  #gui-display-container:-webkit-full-screen #gui-display,
+  #gui-display-container:fullscreen canvas,
+  #gui-display-container:-webkit-full-screen canvas {
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: 100vw !important;
+    max-height: 100vh !important;
+    object-fit: fill !important;
+  }
+
+
+    font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  
+  .app-layout {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 1350px;
+    padding: 2rem 1.25rem;
+    gap: 1.5rem;
+  }
+  
+  header {
+    text-align: center;
+    margin-bottom: 0.5rem;
+  }
+  header h1 {
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #cdd6f4 30%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.02em;
+  }
+  header p  { color: var(--muted); font-size: 0.95rem; margin-top: 0.4rem; }
+  
+  .app-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    width: 100%;
+  }
+  
+  @media (min-width: 1024px) {
+    .app-grid {
+      grid-template-columns: 400px 1fr;
+      align-items: start;
+    }
+  }
+  
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  
+  .main-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .card, .obsidian-card {
+    background: var(--surface);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.5rem;
+    box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .card:hover, .obsidian-card:hover {
+    border-color: var(--accent-glow);
+    box-shadow: 0 12px 40px 0 rgba(137, 180, 250, 0.08);
+  }
+
+  /* Collapsible Cards UI */
+  .card-header-toggle {
+    cursor: pointer;
+    user-select: none;
+  }
+  .card-body-content {
+    transition: max-height 0.3s ease, opacity 0.3s ease;
+  }
+  .card.collapsed .card-body-content {
+    display: none !important;
+  }
+  
+  .card h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 1.2rem;
+    color: #fff;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.5rem;
+  }
+  
+  label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+    font-weight: 500;
+  }
+  
+  select, input {
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    margin-bottom: 1.2rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  select:focus, input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-glow);
+  }
+  
+  button {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.75rem 1rem;
+    background: var(--accent);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  button:disabled { opacity: 0.4; cursor: default; transform: none !important; }
+  button:hover:not(:disabled) {
+    background: var(--accent2);
+    box-shadow: 0 0 14px var(--accent-glow);
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  button.danger { background: var(--red); }
+  button.danger:hover:not(:disabled) { background: #fc8181; }
+  button.warning { background: var(--yellow); color: #0d0d14; font-weight: bold; }
+  button.warning:hover:not(:disabled) { background: #fcd34d; }
+  button.paused { background: var(--green); color: #0d0d14; font-weight: bold; }
+  button.paused:hover:not(:disabled) { background: #86efac; }
+  button.secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    border: 1px solid var(--border);
+  }
+  button.secondary:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  
+  button.talk-btn {
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    padding: 1.25rem 1rem;
+    font-size: 1.1rem;
+    font-weight: bold;
+    background: #374151;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  }
+  button.talk-btn.holding {
+    background: var(--green) !important;
+    color: #0d0d14;
+    box-shadow: 0 0 20px rgba(74, 222, 128, 0.5);
+  }
+  button.locked {
+    background: var(--accent) !important;
+    color: #fff;
+    font-weight: bold;
+    box-shadow: 0 0 15px var(--accent-glow);
+  }
+  
+  .status-dot {
+    display: inline-block; width: 10px; height: 10px;
+    border-radius: 50%; margin-right: 8px;
+    background: var(--muted);
+  }
+  .status-dot.on  { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .status-dot.warn { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+  .status-dot.err { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+  #status-text {
+    font-size: 0.9rem;
+    margin-top: 1rem;
+    display: flex;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.2);
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  
+  #connect-card.reconnecting {
+    opacity: 0.6;
+    border-color: var(--yellow) !important;
+    box-shadow: 0 0 15px rgba(251, 191, 36, 0.3) !important;
+    transition: opacity 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  
+  #meter-wrap {
+    height: 8px; background: rgba(0, 0, 0, 0.3); border-radius: 4px;
+    margin: 1rem 0; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  #meter {
+    height: 100%; width: 0%; background: var(--green);
+    transition: width 0.05s; border-radius: 4px;
+    box-shadow: 0 0 6px var(--green);
+  }
+  
+  .peers-list { font-size: 0.9rem; color: var(--muted); list-style: none; }
+  .peers-list li {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+  .peers-list li:last-child { border-bottom: none; }
+  
+  /* Modern slider styling */
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    background: transparent;
+    margin-bottom: 1.2rem;
+  }
+  input[type=range]:focus {
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 6px;
+    cursor: pointer;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 3px;
+    border: 1px solid var(--border);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    height: 20px;
+    width: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    -webkit-appearance: none;
+    margin-top: -8px;
+    box-shadow: 0 0 8px rgba(124, 106, 247, 0.4);
+    transition: transform 0.15s, background-color 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+    background: var(--accent2);
+  }
+
+  /* Obsidian Theme overrides/additions */
+  .obsidian-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 0;
+    overflow: hidden;
+  }
+  .obsidian-card h2 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+  .obsidian-select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    color: #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    padding: 0.35rem 0.6rem;
+    outline: none;
+    transition: border-color 0.15s;
+    height: 34px;
+  }
+  .obsidian-select:focus {
+    border-color: var(--accent);
+  }
+  .obsidian-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    color: #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    min-height: unset;
+    width: auto;
+    height: 34px;
+  }
+  .obsidian-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(124, 106, 247, 0.3);
+  }
+  .obsidian-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .obsidian-btn.active-state {
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 10px var(--accent-glow) !important;
+  }
+  .terminal-window-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0, 0, 0, 0.25);
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 1rem;
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+  }
+  .window-dots {
+    display: flex;
+    gap: 6px;
+  }
+  .window-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+  }
+  .terminal-container-box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5rem;
+    background: #000000;
+    min-height: 320px;
+    box-shadow: inset 0 4px 16px rgba(0,0,0,0.8);
+  }
+</style>
+</head>
+<body>
+<div class="app-layout">
+  <header>
+      <h1>unix-hub</h1>
+      <p>Audio Portal — Connect your mic to a virtual sink</p>
+      <div style="margin-top: 0.5rem; display: flex; justify-content: center; gap: 0.5rem;">
+        <a href="/agent-box" style="font-family: monospace; font-size: 0.78rem; font-weight: 700; color: #a6e3a1; background: rgba(166,227,161,0.12); border: 1px solid rgba(166,227,161,0.3); padding: 0.25rem 0.65rem; border-radius: 6px; text-decoration: none;">📦 Open Agent Startup Box Studio Page</a>
+      </div>
+      <p style="font-size:0.8rem;color:var(--muted);margin-top:0.3rem;">Connected via <span id="portal-url" style="color:var(--accent);font-family:monospace;">https://localhost:8090</span></p>
+    </header>
+    
+    <!-- Floating Command Palette Search Bar Header -->
+    <div style="display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0.8rem auto 0 auto; max-width: 760px; width: 100%;">
+      <div id="top-command-palette-bar" onclick="const modal = document.getElementById('main-command-palette-modal'); if (modal) { modal.style.display = 'flex'; const input = document.getElementById('main-palette-search-input'); if (input) setTimeout(() => input.focus(), 50); }" style="flex: 1; background: rgba(30, 30, 46, 0.85); backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: 24px; padding: 0.4rem 1rem; display: flex; align-items: center; justify-content: space-between; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.4); transition: border-color 0.2s ease;">
+        <div style="display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.85rem;">
+          <span style="color: var(--accent); font-size: 1rem;">🔍</span>
+          <span>Search commands, sessions, notes, system settings...</span>
+        </div>
+        <div style="display: flex; gap: 0.3rem;">
+          <span style="font-family: monospace; font-size: 0.7rem; color: #a6e3a1; background: rgba(166,227,161,0.15); border: 1px solid rgba(166,227,161,0.3); padding: 0.15rem 0.45rem; border-radius: 6px;">Ctrl + K</span>
+          <span style="font-family: monospace; font-size: 0.7rem; color: #89b4fa; background: rgba(137,180,250,0.15); border: 1px solid rgba(137,180,250,0.3); padding: 0.15rem 0.45rem; border-radius: 6px;">Ctrl + Space</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; background: rgba(30, 30, 46, 0.85); border: 1px solid var(--border); border-radius: 24px; padding: 0.25rem 0.75rem;">
+        <span style="font-size: 0.8rem; margin-right: 0.4rem; color: #a6e3a1;">🌐 Node:</span>
+        <select id="global-node-selector" onchange="window.targetNodeId = this.value; const url = new URL(window.location); url.searchParams.set('node', this.value); window.history.replaceState({}, '', url);" style="background: transparent; border: none; color: #89b4fa; font-weight: 700; font-size: 0.85rem; cursor: pointer; outline: none;">
+          <option value="local" style="background: #181825; color: #cdd6f4;">🟢 local (@tp)</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+
+  <div id="http-warning" style="display:none;background:#2d1f00;border:1px solid #f59e0b;
+  border-radius:8px;padding:1rem;width:100%;margin-bottom:0.5rem;
+  font-size:0.85rem;color:#fcd34d">
+    ⚠️ <b>HTTP detected</b> &mdash; <code>getUserMedia</code> requires HTTPS.<br>
+    Switch to: <span id="https-url" style="color:#fff"></span>
+  </div>
+
+  <div class="app-grid">
+    <div class="side-panel">
+      <!-- 📌 Workspace Navigation & Panel Index Tree Card -->
+      <div class="card" id="panel-index-card" style="background: rgba(20, 20, 28, 0.85); border: 1px solid rgba(137,180,250,0.3); border-radius: 12px; padding: 1rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; margin-bottom: 0.75rem;">
+          <h2 style="margin-bottom: 0; font-size: 0.95rem; color: #89b4fa; display: flex; align-items: center; gap: 0.4rem; font-weight: 700;">
+            <span>🌳 PANEL INDEX & QUICK NAV TREE</span>
+          </h2>
+          <span style="font-size: 0.7rem; font-family: monospace; color: #a6e3a1; background: rgba(166,227,161,0.1); padding: 0.1rem 0.4rem; border-radius: 4px;">8 Panels</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.35rem; font-family: monospace; font-size: 0.78rem;">
+          <!-- Index Group 1: Agentic & Task Ops -->
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(166,227,161,0.08); padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid rgba(166,227,161,0.2); cursor: pointer;" onclick="document.getElementById('agentic-tasks-card').scrollIntoView({behavior:'smooth'});">
+            <span style="color: #a6e3a1; font-weight: 600;">1. 🤖 Agentic Operations & Tasks</span>
+            <span style="color: #a6e3a1; font-size: 0.7rem;">#1 Top</span>
+          </div>
+
+          <!-- Index Group 2: Workspace Terminals -->
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid var(--border); cursor: pointer;" onclick="document.getElementById('terminal-card').scrollIntoView({behavior:'smooth'});">
+            <span style="color: #cdd6f4;">2. 💻 Terminal & Split Viewports</span>
+            <span style="color: var(--muted); font-size: 0.7rem;">#2 Panel</span>
+          </div>
+
+          <!-- Index Group 3: System Notes -->
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(249,226,175,0.08); padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid rgba(249,226,175,0.2); cursor: pointer;" onclick="document.getElementById('system-notes-card').scrollIntoView({behavior:'smooth'});">
+            <span style="color: #f9e2af;">3. 📝 System Notes & Knowledge</span>
+            <span style="color: #f9e2af; font-size: 0.7rem;">#3 Store</span>
+          </div>
+
+          <!-- Index Group 4: Calendar -->
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(203,166,247,0.08); padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid rgba(203,166,247,0.2); cursor: pointer;" onclick="document.getElementById('agentic-calendar-card').scrollIntoView({behavior:'smooth'});">
+            <span style="color: #cba6f7;">4. 📅 Calendar & Cron Timers</span>
+            <span style="color: #cba6f7; font-size: 0.7rem;">#4 Sched</span>
+          </div>
+
+          <!-- Index Group 5: PipeWire Patchbay -->
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(137,180,250,0.08); padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid rgba(137,180,250,0.2); cursor: pointer;" onclick="document.getElementById('patchbay-matrix-card').scrollIntoView({behavior:'smooth'});">
+            <span style="color: #89b4fa;">5. 🎛️ PipeWire Audio Matrix</span>
+            <span style="color: #89b4fa; font-size: 0.7rem;">#5 Route</span>
+          </div>
+
+          <!-- Index Group 6: Git Ops -->
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(250,179,135,0.08); padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid rgba(250,179,135,0.2); cursor: pointer;" onclick="document.getElementById('git-oversights-card').scrollIntoView({behavior:'smooth'});">
+            <span style="color: #fab387;">6. 🌿 Git Ops & Worktrees</span>
+            <span style="color: #fab387; font-size: 0.7rem;">#6 Sync</span>
+          </div>
+
+          <!-- Index Group 7: System Telemetry -->
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(137,220,235,0.08); padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid rgba(137,220,235,0.2); cursor: pointer;" onclick="document.getElementById('telemetry-monitor-card').scrollIntoView({behavior:'smooth'});">
+            <span style="color: #89dceb;">7. ⚡ Performance & Telemetry</span>
+            <span style="color: #89dceb; font-size: 0.7rem;">#7 Metrics</span>
+          </div>
+
+          <!-- Index Group 8: Tailscale Mesh -->
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(166,227,161,0.08); padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid rgba(166,227,161,0.2); cursor: pointer;" onclick="document.getElementById('tailscale-mesh-card').scrollIntoView({behavior:'smooth'});">
+            <span style="color: #a6e3a1;">8. 🌐 Tailscale Mesh Network</span>
+            <span style="color: #a6e3a1; font-size: 0.7rem;">#8 Mesh</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connection card -->
+      <div class="card" id="connect-card">
+        <h2>Source → Sink</h2>
+        
+        <label for="mic-select">Microphone source</label>
+        <select id="mic-select">
+          <option value="">Default microphone</option>
+        </select>
+        
+        <label for="gain-slider">Microphone Gain: <span id="gain-val" style="color:var(--accent2);font-weight:bold">1.0x</span></label>
+        <input type="range" id="gain-slider" min="0" max="100" value="40" step="1">
+        
+        <label for="threshold-slider">Gate Threshold: <span id="threshold-val" style="color:var(--accent2);font-weight:bold">2.0</span></label>
+        <input type="range" id="threshold-slider" min="0" max="40" value="2" step="1">
+        
+        <label for="sink-select">Target sink</label>
+        <select id="sink-select">
+          <option value="voice_sink">voice_sink (voice commands)</option>
+          <option value="memo_sink">memo_sink (voice memos)</option>
+          <option value="media_sink">media_sink (media)</option>
+          <option value="obs_sink">obs_sink (OBS monitor)</option>
+        </select>
+        
+        <label for="device-suffix">Device Suffix (e.g. pixel, phone1)</label>
+        <input type="text" id="device-suffix" placeholder="Optional (e.g. pixel)" value="">
+        
+        <label for="latency-select">Latency Profile</label>
+        <select id="latency-select">
+          <option value="50" selected>Balanced (50ms - Tailscale)</option>
+          <option value="25">Ultra-Low (25ms - Local Wi-Fi)</option>
+          <option value="120">Resilient (120ms - Cellular)</option>
+        </select>
+        
+        <div id="meter-wrap" style="position: relative;"><div id="meter"></div><div id="threshold-marker" style="position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); left: 5%; box-shadow: 0 0 4px var(--accent);"></div></div>
+        
+        <button id="btn-connect">🎙️ Connect Microphone</button>
+        <button id="btn-pause" class="warning" style="display:none;margin-top:0.5rem">
+          ⏸ Pause Audio
+        </button>
+        <button id="btn-disconnect" class="danger" style="display:none;margin-top:0.5rem">
+          ⏹ Disconnect
+        </button>
+        
+        <div id="talk-controls" style="display:none;margin-top:1rem;flex-direction:column;gap:0.5rem">
+          <button id="btn-talk" class="talk-btn">🎙️ Hold to Talk</button>
+          <button id="btn-lock" class="secondary">🔓 Mic Unlocked (Hold to Talk)</button>
+          <button id="btn-pip" class="secondary" style="display:none;margin-top:0.5rem;background:#1e1b4b;border:1px solid #4338ca;">
+            📺 Prevent Background Sleep (PiP)
+          </button>
+        </div>
+        
+        <div id="status-text">
+          <span class="status-dot" id="dot"></span>
+          <span id="status-label">Not connected</span>
+        </div>
+      </div>
+      
+      <!-- Audio Routing Profiles card -->
+      <div class="card" id="profiles-card">
+        <h2>Audio Routing Profiles</h2>
+        
+        <label for="profile-select">Select Profile</label>
+        <select id="profile-select" style="margin-bottom:0.75rem;">
+          <option value="">Loading profiles...</option>
+        </select>
+        
+        <div style="display:flex;gap:0.5rem;margin-bottom:0.5rem;">
+          <button id="btn-apply-profile" style="min-height:36px;padding:0.5rem;font-size:0.85rem;">Apply Profile</button>
+          <button id="btn-clear-profile" class="danger" style="min-height:36px;padding:0.5rem;font-size:0.85rem;">Clear Active</button>
+        </div>
+        
+        <div id="profile-status-text" style="font-size:0.85rem;color:var(--muted);margin-top:0.8rem;display:flex;align-items:center;gap:0.4rem;">
+          <span class="status-dot" id="profile-dot" style="background:var(--yellow);display:inline-block;width:8px;height:8px;border-radius:50%;"></span>
+          <span>Active: </span><span id="current-profile-label" style="color:#fff;font-weight:bold">unknown</span>
+        </div>
+      </div>
+      
+      <!-- Active Peers card -->
+      <div class="card">
+        <h2>Active Peers</h2>
+        <ul class="peers-list" id="peers-list"><li>Loading…</li></ul>
+      </div>
+    </div>
+
+    <div class="main-panel">
+      <!-- 🤖 AGENTIC OPERATIONS & MULTI-NODE SYSTEM STORE (Agentic Operations First) -->
+      <div class="card" id="agentic-tasks-card" style="margin-bottom: 1.25rem; background: rgba(20, 20, 28, 0.85); border: 1px solid rgba(166,227,161,0.3); border-radius: 12px; padding: 1rem 1.25rem; box-shadow: 0 8px 32px rgba(0,0,0,0.5);">
+        <div class="card-header-toggle" onclick="this.parentElement.classList.toggle('collapsed')" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.8rem;">
+          <h2 style="margin-bottom: 0; font-size: 1.05rem; color: #a6e3a1; display: flex; align-items: center; gap: 0.5rem; font-weight: 700;">
+            <span>🤖 AGENTIC OPERATIONS & MULTI-NODE SYSTEM STORE</span>
+          </h2>
+          <div style="display: flex; gap: 0.4rem; align-items: center;" onclick="event.stopPropagation();">
+            <select id="agentic-node-filter" class="obsidian-select" style="margin: 0; padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #181825; border-color: #45475a; color: #89b4fa; width: auto; height: auto;">
+              <option value="all">🌐 All SSH Nodes</option>
+              <option value="local">🟢 local (Host)</option>
+              <option value="bl">🟢 node-bl</option>
+              <option value="zb">🟢 node-zb</option>
+              <option value="tp">🟢 node-tp</option>
+            </select>
+            <button id="btn-refresh-agentic-tasks" class="obsidian-btn" style="width: auto; min-height: 28px; padding: 0.2rem 0.6rem; font-size: 0.75rem; background: #1e1e2e;">🔄 Refresh</button>
+          </div>
+        </div>
+        <div class="card-body-content">
+        
+        <!-- Per-Node Productivity Control Bar -->
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem;">
+          <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; font-family: monospace; font-weight: 700; color: #89b4fa; border-right: 1px solid var(--border); padding-right: 0.6rem;">
+            <span>🔑 SSH Ops & Productivity:</span>
+          </div>
+          <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.25rem 0.6rem; font-size: 0.72rem; background: rgba(137,180,250,0.12); border-color: rgba(137,180,250,0.3); color: #89b4fa;" onclick="alert('🔑 SSH Key Sync across cluster initiated!');">🔑 Sync SSH Keys</button>
+          <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.25rem 0.6rem; font-size: 0.72rem; background: rgba(166,227,161,0.12); border-color: rgba(166,227,161,0.3); color: #a6e3a1;" onclick="alert('🌿 Git Fetch & Branch Alignment initiated!');">🌿 Cluster Git Ops</button>
+          <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.25rem 0.6rem; font-size: 0.72rem; background: rgba(203,166,247,0.12); border-color: rgba(203,166,247,0.3); color: #cba6f7;" onclick="alert('🤖 AI Subagent Swarm initialized on active node!');">🤖 AI Swarm Launch</button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.8rem;">
+          <!-- Active Background Tasks -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #89b4fa; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">Active Subagents & Tasks</div>
+            <div id="agentic-tasks-list" style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 180px; overflow-y: auto; font-family: monospace; font-size: 0.75rem;">
+              <div style="color: var(--muted); font-style: italic;">No active subagent background tasks running.</div>
+            </div>
+          </div>
+
+          <!-- Cron Schedules & One-Shot Timers -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #f9e2af; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">Cron Schedules & Timers</div>
+            <div id="agentic-cron-list" style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 180px; overflow-y: auto; font-family: monospace; font-size: 0.75rem;">
+              <div style="color: var(--muted); font-style: italic;">No active cron timers or scheduled triggers.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 📦 PORTABLE AGENT WORKSPACE STARTUP BOX (Portable Containerizer) -->
+        <div style="background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(166,227,161,0.3); border-radius: 10px; padding: 0.85rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.4rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <span style="font-size: 0.85rem; font-weight: 700; color: #a6e3a1; font-family: monospace; text-transform: uppercase; letter-spacing: 0.05em;">📦 Portable Agent Startup Box Container</span>
+              <span style="font-size: 0.7rem; color: #cba6f7; background: rgba(203,166,247,0.12); padding: 0.15rem 0.5rem; border-radius: 4px; font-family: monospace;">Deploy Anywhere (`mkdir` on launch)</span>
+            </div>
+            <div style="display: flex; gap: 0.4rem;">
+              <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.2rem 0.55rem; font-size: 0.72rem; background: rgba(137,180,250,0.15); border-color: rgba(137,180,250,0.3); color: #89b4fa; font-weight: 600;" onclick="alert('📋 Startup box duplicated! Cloned bundle staged for multi-node deployment.');">📋 Clone / Duplicate Box</button>
+              <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.2rem 0.55rem; font-size: 0.72rem; background: rgba(243,139,168,0.15); border-color: rgba(243,139,168,0.3); color: #f38ba8; font-weight: 600;" onclick="alert('🧹 Startup box purged & cleaned up from target directory!');">🧹 Purge / Clean Box</button>
+              <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.25rem 0.65rem; font-size: 0.75rem; background: #065f46; border-color: #047857; color: #a6e3a1; font-weight: 700;" onclick="const path=document.getElementById('startup-box-target-path').value; alert('🚀 Agent containerized & deployed to [' + path + '] on target node!');">🚀 Deploy Box & Spawn Agent</button>
+            </div>
+          </div>
+
+          <!-- Dynamic Destination Target Path Selector -->
+          <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; background: rgba(0,0,0,0.4); border: 1px solid var(--border); border-radius: 6px; padding: 0.4rem 0.6rem;">
+            <span style="font-size: 0.75rem; font-family: monospace; font-weight: 700; color: #89b4fa; white-space: nowrap;">📁 Deploy Target Path:</span>
+            <input type="text" id="startup-box-target-path" class="obsidian-select" style="margin: 0; flex: 1; font-family: monospace; font-size: 0.75rem; color: #a6e3a1;" value="/tmp/agent-box-01" placeholder="Specify any destination directory path (e.g., /tmp/agent-box-01, ~/.agent-spawn/)...">
+          </div>
+          
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; font-family: monospace; font-size: 0.75rem;">
+            <!-- Singular Markdown Guideline Spec (.md) -->
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem;">
+              <div style="font-weight: 700; color: #f9e2af; display: flex; justify-content: space-between; align-items: center;">
+                <span>📖 Singular Guideline Spec (`task.md`)</span>
+                <span style="color: #89b4fa; font-size: 0.68rem;">Auto-Staged into Box</span>
+              </div>
+              <select class="obsidian-select" style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.72rem; background: rgba(0,0,0,0.5); border-color: #45475a; color: #f9e2af;">
+                <option value="AGENTS.md" selected>📄 AGENTS.md (System Architecture Rules)</option>
+                <option value="stream_buffers.md">📄 stream_buffers.md (Audio Latency Rules)</option>
+                <option value="telemetry_rules.md">📄 telemetry_rules.md (Node Audit Specs)</option>
+              </select>
+              <div style="color: var(--muted); font-size: 0.68rem; font-style: italic;">This singular .md spec is copied as task.md into the target directory on spawn.</div>
+            </div>
+
+            <!-- Pre-bundled Helper Scripts (.py / .sh) -->
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem;">
+              <div style="font-weight: 700; color: #89b4fa; display: flex; justify-content: space-between; align-items: center;">
+                <span>🛠️ Pre-bundled Helper Scripts</span>
+                <span style="color: #a6e3a1; font-size: 0.68rem;">Packaged Executables</span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                <label style="display: flex; align-items: center; gap: 0.35rem; cursor: pointer; color: #cdd6f4; font-size: 0.72rem;">
+                  <input type="checkbox" checked style="accent-color: #89b4fa;"> 🐍 <code>audit_pipewire_latency.py</code>
+                </label>
+                <label style="display: flex; align-items: center; gap: 0.35rem; cursor: pointer; color: #cdd6f4; font-size: 0.72rem;">
+                  <input type="checkbox" checked style="accent-color: #cba6f7;"> 📜 <code>sync_tmux_worktrees.sh</code>
+                </label>
+              </div>
+              <div style="color: var(--muted); font-size: 0.68rem; font-style: italic;">Selected scripts are staged in target directory for instant subagent execution.</div>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      <!-- Terminal card -->
+      <div class="obsidian-card" id="terminal-card" style="padding: 0;">
+        <script>
+          window.toggleWorkspaceTab = function(tab) {
+            console.log("toggleWorkspaceTab called:", tab);
+            var termWrap = document.getElementById('terminal-container-wrap');
+            var btnTabTerminal = document.getElementById('btn-tab-terminal');
+            var btnTabGui = document.getElementById('btn-tab-gui');
+            var tabTerminal = document.getElementById('tab-content-terminal');
+            var tabGui = document.getElementById('tab-content-gui');
+            var btnToggle = document.getElementById('btn-toggle-terminal');
+
+            if (termWrap) {
+              termWrap.style.setProperty('display', 'flex', 'important');
+              if (btnToggle) btnToggle.textContent = 'Hide Panel';
+            }
+
+            if (tab === 'terminal') {
+              if (btnTabTerminal) btnTabTerminal.classList.add('active-state');
+              if (btnTabGui) btnTabGui.classList.remove('active-state');
+              if (tabTerminal) tabTerminal.style.setProperty('display', 'flex', 'important');
+              if (tabGui) tabGui.style.setProperty('display', 'none', 'important');
+              if (typeof initTerminal === 'function' && !window.term) initTerminal();
+            } else if (tab === 'gui') {
+              if (btnTabGui) btnTabGui.classList.add('active-state');
+              if (btnTabTerminal) btnTabTerminal.classList.remove('active-state');
+              if (tabTerminal) tabTerminal.style.setProperty('display', 'none', 'important');
+              if (tabGui) tabGui.style.setProperty('display', 'flex', 'important');
+              if (typeof loadWaypipeAppsGrid === 'function') loadWaypipeAppsGrid();
+            }
+          };
+
+          window.toggleWorkspacePanel = function() {
+            var termWrap = document.getElementById('terminal-container-wrap');
+            var btnToggle = document.getElementById('btn-toggle-terminal');
+            if (!termWrap) return;
+            var isHidden = getComputedStyle(termWrap).display === 'none';
+            if (isHidden) {
+              termWrap.style.setProperty('display', 'flex', 'important');
+              if (btnToggle) btnToggle.textContent = 'Hide Panel';
+              if (typeof initTerminal === 'function' && !window.term) initTerminal();
+            } else {
+              termWrap.style.setProperty('display', 'none', 'important');
+              if (btnToggle) btnToggle.textContent = 'Show Panel';
+            }
+          };
+        </script>
+        <div class="terminal-window-header">
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div class="window-dots">
+              <div class="window-dot"></div>
+              <div class="window-dot"></div>
+              <div class="window-dot"></div>
+            </div>
+            <h2 style="margin-bottom: 0;">💻 Workspace: <span id="terminal-session-title" style="color: #e5e5e5; font-size: 0.85rem; text-transform: none;">dynamic (active)</span></h2>
+          </div>
+          <div style="display: flex; gap: 0.35rem; align-items: center;">
+            <!-- Tab Toggles -->
+            <button id="btn-tab-terminal" onclick="window.toggleWorkspaceTab('terminal')" class="obsidian-btn active-state" style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.75rem;">Terminal</button>
+            <button id="btn-tab-gui" onclick="window.toggleWorkspaceTab('gui')" class="obsidian-btn" style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.75rem;">Graphics</button>
+            <select id="terminal-session-select" class="obsidian-select" style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.75rem;">
+              <option value="">Dynamic (Active)</option>
+            </select>
+            <button id="btn-toggle-terminal" onclick="window.toggleWorkspacePanel()" class="obsidian-btn" style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.75rem;">Show Panel</button>
+            <select id="global-theme-select" class="obsidian-select" style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.75rem; border-color: var(--accent);">
+              <option value="catppuccin_mocha">🐱 Mocha</option>
+              <option value="tokyonight">🏙️ Night</option>
+              <option value="gruvbox_dark">🍂 Gruv</option>
+              <option value="nord">❄️ Nord</option>
+              <option value="one_dark">🎨 One</option>
+              <option value="dracula">🧛 Drac</option>
+              <option value="solarized_dark">☀️ Solar</option>
+              <option value="catppuccin_latte">🥛 Latte</option>
+              <option value="kanagawa">🌊 Kana</option>
+              <option value="rose_pine">🌹 Rose</option>
+              <option value="everforest_dark">🌲 Ever</option>
+              <option value="aura">✨ Aura</option>
+              <option value="monokai_pro">🎯 Mono</option>
+              <option value="poimandres">🌀 Poi</option>
+              <option value="nightfly">🌌 Fly</option>
+            </select>
+          </div>
+        </div>
+        
+        <div id="terminal-container-wrap" style="display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; background: rgba(0, 0, 0, 0.4);">
+          <!-- Terminal Tab Content -->
+          <div id="tab-content-terminal" style="display: flex; flex-direction: column; gap: 0.5rem;">
+            <!-- Shortcut Toolbar -->
+            <div id="terminal-toolbar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.25rem;">
+              <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; flex: 1; min-width: 180px;">
+                <button class="tool-btn obsidian-btn" data-key="prefix" style="font-weight: bold; background: #333333; border-color: #444444;">Prefix (C-b)</button>
+                <button class="tool-btn obsidian-btn" data-key="tab">Tab</button>
+                <button class="tool-btn obsidian-btn" data-key="esc">Esc</button>
+                <button class="tool-btn obsidian-btn" data-key="ctrl">Ctrl</button>
+                <button class="tool-btn obsidian-btn" data-key="zoom" style="font-weight: bold; background: #5a2e17; border-color: #6e3a1f;">Zoom</button>
+              </div>
+              
+              <!-- Directional D-pad cross -->
+              <div class="dpad-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.2rem; width: 90px; flex-shrink: 0;">
+                <div></div>
+                <button class="tool-btn obsidian-btn" data-key="up" style="padding: 0.25rem 0; font-size: 0.75rem; line-height: 1;">▲</button>
+                <div></div>
+                <button class="tool-btn obsidian-btn" data-key="left" style="padding: 0.25rem 0; font-size: 0.75rem; line-height: 1;">◀</button>
+                <div style="background: rgba(0, 0, 0, 0.3); border-radius: 2px; border: 1px solid var(--border);"></div>
+                <button class="tool-btn obsidian-btn" data-key="right" style="padding: 0.25rem 0; font-size: 0.75rem; line-height: 1;">▶</button>
+                <div></div>
+                <button class="tool-btn obsidian-btn" data-key="down" style="padding: 0.25rem 0; font-size: 0.75rem; line-height: 1;">▼</button>
+                <div></div>
+              </div>
+            </div>
+            
+            <!-- Terminal Area -->
+            <div id="terminal-container" class="terminal-container-box" style="padding:0;">
+              <iframe id="terminal-iframe" style="width: 100%; height: 100%; border: none; border-radius: 8px;" src="about:blank"></iframe>
+            </div>
+          </div>
+
+          <!-- Graphics Tab Content -->
+          <div id="tab-content-gui" style="display: none; flex-direction: column; gap: 0.5rem;">
+             <!-- GUI Toolbar / Rofi Launcher with Node Selector -->
+             <div style="display: flex; gap: 0.35rem; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+               <div style="display: flex; gap: 0.35rem; align-items: center; flex: 1; min-width: 200px;">
+                 <select id="gui-node-select" class="obsidian-select" onchange="onGuiNodeChange(this.value);" style="margin: 0; padding: 0.4rem 0.6rem; font-size: 0.75rem; background: #181825; border-color: #45475a; color: #89b4fa; width: auto; height: auto;">
+                   <option value="local" selected>🟢 local (Host)</option>
+                   <option value="bl">🟢 node-bl</option>
+                   <option value="zb">🟢 node-zb</option>
+                   <option value="tp">🟢 node-tp</option>
+                 </select>
+                 <input type="text" id="gui-launch-input" class="obsidian-select" style="margin: 0; flex: 1; height: auto;" placeholder="Launch app (e.g. chromium, desktop)...">
+                 <button id="btn-gui-launch" class="obsidian-btn" style="font-weight: bold; background: #333333; border-color: #444444; width: auto; padding: 0.4rem 0.8rem;">Launch</button>
+               </div>
+               <button id="btn-gui-stop" class="obsidian-btn" style="background: #7f1d1d; border-color: #991b1b; color: #fca5a5; width: auto; padding: 0.4rem 0.8rem;">Stop Session</button>
+             </div>
+             
+             <!-- Discovered Waypipe Applications Grid -->
+             <div id="waypipe-apps-card" style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.8rem;">
+               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                 <span style="font-size: 0.75rem; font-weight: 700; color: #89b4fa; text-transform: uppercase; letter-spacing: 0.05em;">🚀 Waypipe Discovered Apps (<span id="waypipe-current-node-label" style="color: #a6e3a1;">local</span>)</span>
+                 <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.15rem 0.45rem; font-size: 0.7rem; background: #1e1e2e;" onclick="loadWaypipeAppsGrid();">🔄 Refresh Apps</button>
+               </div>
+               <div id="waypipe-apps-grid" style="display: flex; flex-wrap: wrap; gap: 0.4rem; max-height: 140px; overflow-y: auto;">
+                 <div style="color: var(--muted); font-size: 0.75rem; font-style: italic;">Loading applications...</div>
+               </div>
+             </div>
+
+             <!-- Multi-Session Graphical Application Tabs Bar -->
+             <div id="gui-sessions-tab-bar" style="display: flex; gap: 0.4rem; overflow-x: auto; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border); border-bottom: none; border-radius: 8px 8px 0 0; padding: 0.4rem 0.5rem 0 0.5rem; min-height: 36px; align-items: center; justify-content: space-between;">
+               <div style="display: flex; align-items: center; gap: 0.3rem; flex: 1; overflow-x: auto;">
+                 <span style="font-size: 0.72rem; font-family: monospace; font-weight: 700; color: #89b4fa; white-space: nowrap;">🪟 Active Sessions:</span>
+                 <select id="gui-tab-node-filter" class="obsidian-select" onchange="renderGuiSessionTabs();" style="margin: 0; padding: 0.15rem 0.4rem; font-size: 0.7rem; background: #181825; border-color: #45475a; color: #a6e3a1; width: auto; height: auto;">
+                    <option value="all" selected>🌐 [All Nodes]</option>
+                    <option value="local">🟢 local (Host)</option>
+                    <option value="bl">🟢 node-bl</option>
+                    <option value="zb">🟢 node-zb</option>
+                    <option value="tp">🟢 node-tp</option>
+                 </select>
+                 <div id="gui-tabs-list" style="display: flex; gap: 0.35rem; overflow-x: auto;">
+                   <span style="font-size: 0.72rem; color: var(--muted); font-style: italic;">No active GUI sessions</span>
+                 </div>
+               </div>
+               <!-- Viewport Canvas Controls -->
+               <div style="display: flex; gap: 0.25rem; align-items: center; flex-shrink: 0; margin-left: 0.4rem;">
+                 <button id="btn-gui-audio-toggle" class="obsidian-btn" style="width: auto; min-height: 24px; padding: 0.15rem 0.45rem; font-size: 0.68rem; background: rgba(249,226,175,0.15); border-color: #f9e2af; color: #f9e2af;" onclick="window.toggleGuiAudio();">🔊 Audio: ON</button>
+                  <select id="gui-res-select" class="obsidian-select" onchange="window.handleResolutionSelectChange(this.value);" style="margin: 0; padding: 0.15rem 0.4rem; font-size: 0.68rem; background: #181825; border-color: #a6e3a1; color: #a6e3a1; width: auto; height: auto;">
+                     <option value="auto" selected>🖥️ Res: Auto Viewport</option>
+                     <option value="1920x1080">📺 1920x1080 (1080p FHD)</option>
+                     <option value="2560x1440">🖥️ 2560x1440 (1440p QHD)</option>
+                     <option value="3840x2160">📺 3840x2160 (4K UHD)</option>
+                     <option value="1366x768">💻 1366x768 (Laptop)</option>
+                     <option value="1280x720">📺 1280x720 (720p HD)</option>
+                     <option value="custom">✏️ Custom Resolution...</option>
+                  </select>
+                 <button class="obsidian-btn" style="width: auto; min-height: 24px; padding: 0.15rem 0.45rem; font-size: 0.68rem; background: rgba(203,166,247,0.15); border-color: #cba6f7; color: #cba6f7;" onclick="window.popoutGuiSession();">↗️ Pop Out</button>
+                 <button class="obsidian-btn" style="width: auto; min-height: 24px; padding: 0.15rem 0.45rem; font-size: 0.68rem; background: rgba(166,227,161,0.15); border-color: #a6e3a1; color: #a6e3a1;" onclick="toggleGuiFullscreen();">⛶ Fullscreen</button>
+               </div>
+             </div>
+             
+             <!-- Guacamole Display Canvas Container -->
+             <div id="gui-display-container" style="border: 1px solid var(--border); border-radius: 0 0 8px 8px; background: #000; min-height: 600px; height: 75vh; width: 100%; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 4px 16px rgba(0,0,0,0.8);">
+                <!-- Guacamole display will be attached here -->
+                <div id="gui-display" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; flex: 1; overflow: hidden;"></div>
+                
+                <!-- Loading overlay -->
+                <div id="gui-loading" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); align-items: center; justify-content: center; color: #a3a3a3; font-size: 0.85rem; font-family: monospace;">
+                   Connecting to GUI session...
+                </div>
+                 
+                 <!-- Hold ESC Exit Fullscreen Toast -->
+                 <div id="gui-esc-hold-toast" style="display: none; position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(24, 24, 37, 0.95); border: 1px solid #89b4fa; border-radius: 8px; padding: 0.5rem 1rem; color: #cdd6f4; font-family: monospace; font-size: 0.8rem; z-index: 999999; flex-direction: column; align-items: center; gap: 0.3rem; box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: none;">
+                   <div>Hold <strong style="color: #f38ba8;">ESC</strong> to exit Fullscreen</div>
+                   <div style="width: 100%; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; overflow: hidden;">
+                     <div id="gui-esc-hold-bar" style="width: 0%; height: 100%; background: #f38ba8; transition: width 0.1s linear;"></div>
+                   </div>
+                 </div>
+             </div>
+             
+             <!-- Floating Input Modifier Toolbar -->
+             <div id="gui-modifiers-bar" style="display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: start;">
+               <button class="gui-mod-btn obsidian-btn" data-key="65507" style="width: auto; padding: 0.4rem 0.7rem; font-size: 0.8rem;">Ctrl</button> <!-- Control_L (keysym: 0xffe3 = 65507) -->
+               <button class="gui-mod-btn obsidian-btn" data-key="65513" style="width: auto; padding: 0.4rem 0.7rem; font-size: 0.8rem;">Alt</button> <!-- Alt_L (keysym: 0xffe9 = 65513) -->
+               <button class="gui-mod-btn obsidian-btn" data-key="65505" style="width: auto; padding: 0.4rem 0.7rem; font-size: 0.8rem;">Shift</button> <!-- Shift_L (keysym: 0xffe1 = 65505) -->
+               <button class="gui-mod-btn obsidian-btn" data-key="65511" style="width: auto; padding: 0.4rem 0.7rem; font-size: 0.8rem;">Win</button> <!-- Super_L (keysym: 0xffe7 = 65511) -->
+               <button class="gui-mod-btn obsidian-btn" data-key="65289" style="width: auto; padding: 0.4rem 0.7rem; font-size: 0.8rem;">Tab</button> <!-- Tab (keysym: 0xff09 = 65289) -->
+               <button class="gui-mod-btn obsidian-btn" data-key="65307" style="width: auto; padding: 0.4rem 0.7rem; font-size: 0.8rem;">Esc</button> <!-- Escape (keysym: 0xff1b = 65307) -->
+               <button id="btn-gui-keyboard-trigger" class="obsidian-btn" style="background: #333333; margin-left: auto; width: auto; padding: 0.4rem 0.8rem; font-size: 0.8rem;">⌨ Keyboard</button>
+             </div>
+             
+             <!-- Hidden text input for native mobile keyboard triggering -->
+           </div>
+      </div>
+
+      <!-- Agentic Task & Cron Schedule Monitoring Card -->
+      <div class="card" id="agentic-tasks-card" style="margin-top: 1.25rem; background: rgba(20, 20, 28, 0.75); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem;">
+        <div class="card-header-toggle" onclick="this.parentElement.classList.toggle('collapsed')" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.8rem;">
+          <h2 style="margin-bottom: 0; font-size: 1rem; color: #a6e3a1; display: flex; align-items: center; gap: 0.4rem;">
+            <span>🤖 AGENTIC BACKGROUND TASKS & CRON SCHEDULES</span>
+          </h2>
+          <div style="display: flex; gap: 0.4rem; align-items: center;" onclick="event.stopPropagation();">
+            <select id="agentic-node-filter" class="obsidian-select" style="margin: 0; padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #181825; border-color: #45475a; color: #89b4fa; width: auto; height: auto;">
+              <option value="all">🌐 All SSH Nodes</option>
+              <option value="local">🟢 local</option>
+              <option value="bl">🟢 node-bl</option>
+              <option value="zb">🟢 node-zb</option>
+              <option value="tp">🟢 node-tp</option>
+            </select>
+            <button id="btn-refresh-agentic-tasks" class="obsidian-btn" style="width: auto; min-height: 28px; padding: 0.2rem 0.6rem; font-size: 0.75rem; background: #1e1e2e;">🔄 Refresh</button>
+          </div>
+        </div>
+        <div class="card-body-content">
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <!-- Active Background Tasks -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #89b4fa; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">Active Subagents & Tasks</div>
+            <div id="agentic-tasks-list" style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 180px; overflow-y: auto; font-family: monospace; font-size: 0.75rem;">
+              <div style="color: var(--muted); font-style: italic;">No active subagent background tasks running.</div>
+            </div>
+          </div>
+
+          <!-- Cron Schedules & One-Shot Timers -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #f9e2af; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">Cron Schedules & Timers</div>
+            <div id="agentic-cron-list" style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 180px; overflow-y: auto; font-family: monospace; font-size: 0.75rem;">
+              <div style="color: var(--muted); font-style: italic;">No active cron timers or scheduled triggers.</div>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      <!-- System Notes Database & Editor Card -->
+      <div class="card" id="system-notes-card" style="margin-top: 1.25rem; background: rgba(20, 20, 28, 0.75); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.8rem;">
+          <h2 style="margin-bottom: 0; font-size: 1rem; color: #f9e2af; display: flex; align-items: center; gap: 0.4rem;">
+            <span>📝 System Notes Database & Knowledge Base</span>
+          </h2>
+          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+            <select id="notes-node-select" onchange="onNodeSelectChange()" class="obsidian-select" style="margin: 0; padding: 0.3rem 0.6rem; font-size: 0.75rem; background: #181825; border-color: #45475a; color: #89b4fa; width: auto; height: auto;">
+              <option value="local">🟢 local (System Store)</option>
+              <option value="mya">🟢 mya (Obsidian Vault)</option>
+              <option value="bl">🟢 node-bl</option>
+              <option value="zb">🟢 node-zb</option>
+              <option value="tp">🟢 node-tp</option>
+            </select>
+            <button onclick="createNewVaultFromPortal()" class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.35rem 0.65rem; font-size: 0.75rem; line-height: 1.2; background: rgba(166, 227, 161, 0.15); border-color: #a6e3a1; color: #a6e3a1; white-space: nowrap;">+ Create Vault</button>
+            <button onclick="window.open('/obsidian', '_blank')" class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.35rem 0.65rem; font-size: 0.75rem; line-height: 1.2; background: rgba(139, 92, 246, 0.2); border-color: #8b5cf6; color: #c4b5fd; font-weight: 600; white-space: nowrap;">⚡ Obsidian Studio</button>
+            <button id="btn-spawn-agent-from-note" onclick="spawnAgentFromNote()" class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.35rem 0.65rem; font-size: 0.75rem; line-height: 1.2; background: rgba(124, 106, 247, 0.2); border-color: var(--accent); color: var(--accent2); font-weight: 600; white-space: nowrap;">🚀 Spawn Agent from Note</button>
+            <button onclick="saveInlineNote()" id="btn-save-note" class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.35rem 0.65rem; font-size: 0.75rem; line-height: 1.2; background: #065f46; border-color: #047857; color: #a6e3a1; white-space: nowrap;">💾 Save Note</button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 240px 1fr; gap: 1rem;">
+          <!-- Notes Directory Tree -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 0.75rem; font-weight: 700; color: #a6e3a1; text-transform: uppercase; letter-spacing: 0.05em;">Notes Directory Tree</span>
+              <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.15rem 0.45rem; font-size: 0.7rem; background: rgba(166,227,161,0.15); border-color: rgba(166,227,161,0.3); color: #a6e3a1; font-weight: 700;" onclick="createNewNotePrompt();">+ Create Note</button>
+            </div>
+            <input type="text" id="notes-search-input" oninput="filterNotesTree(this.value);" style="margin: 0; padding: 0.25rem 0.5rem; font-size: 0.72rem; font-family: monospace; background: rgba(0,0,0,0.5); border: 1px solid var(--border); border-radius: 6px; color: #cdd6f4;" placeholder="🔍 Filter markdown notes...">
+            <div id="notes-list" style="display: flex; flex-direction: column; gap: 0.25rem; max-height: 240px; overflow-y: auto; font-family: monospace; font-size: 0.75rem;">
+              <div onclick="selectInlineNote('AGENTS.md', this)" class="note-item obsidian-btn active-state" style="padding: 0.35rem 0.6rem; font-size: 0.75rem; justify-content: start; cursor: pointer;">📄 AGENTS.md</div>
+            </div>
+          </div>
+
+          <!-- Markdown Editor -->
+          <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            <input type="text" id="note-title-input" class="obsidian-select" style="margin: 0; font-family: monospace; font-size: 0.85rem; font-weight: 700; color: #f9e2af;" value="AGENTS.md" placeholder="Note filename...">
+            <textarea id="note-content-editor" style="width: 100%; height: 200px; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border); border-radius: 8px; color: #cdd6f4; font-family: monospace; font-size: 0.8rem; padding: 0.75rem; resize: vertical; outline: none;" placeholder="Write system notes or markdown guidelines here..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- 🔒 Dedicated Read-Only System Config Inspector Card -->
+      <div class="card" id="system-inspector-card" style="margin-top: 1.25rem; background: rgba(20, 20, 28, 0.75); border: 1px solid rgba(245,158,11,0.3); border-radius: 12px; padding: 1rem 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.8rem;">
+          <h2 style="margin-bottom: 0; font-size: 1rem; color: #f59e0b; display: flex; align-items: center; gap: 0.4rem;">
+            <span>🔒 Dedicated Read-Only System Config Inspector</span>
+          </h2>
+          <span style="font-family: monospace; font-size: 0.72rem; color: #fcd34d; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); padding: 0.15rem 0.5rem; border-radius: 4px;">Protected Read-Only System State</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 240px 1fr; gap: 1rem;">
+          <!-- System Config Files List -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem; font-family: monospace; font-size: 0.75rem;">
+            <div style="font-size: 0.72rem; font-weight: 700; color: #f59e0b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem;">Protected Configs</div>
+            <div class="obsidian-btn active-state" style="padding: 0.35rem 0.6rem; font-size: 0.75rem; justify-content: start; cursor: pointer;" onclick="document.getElementById('inspector-preview').textContent = noteContentsMap['system_config.json']; document.getElementById('inspector-title').textContent = 'system_config.json';">⚙️ system_config.json</div>
+            <div class="obsidian-btn" style="padding: 0.35rem 0.6rem; font-size: 0.75rem; justify-content: start; cursor: pointer;" onclick="document.getElementById('inspector-preview').textContent = noteContentsMap['database_schema.sql']; document.getElementById('inspector-title').textContent = 'database_schema.sql';">🗄️ database_schema.sql</div>
+            <div class="obsidian-btn" style="padding: 0.35rem 0.6rem; font-size: 0.75rem; justify-content: start; cursor: pointer;" onclick="document.getElementById('inspector-preview').textContent = noteContentsMap['pipewire_matrix.conf']; document.getElementById('inspector-title').textContent = 'pipewire_matrix.conf';">🔊 pipewire_matrix.conf</div>
+          </div>
+
+          <!-- Inspector Preview Pane -->
+          <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+            <div id="inspector-title" style="font-family: monospace; font-size: 0.85rem; font-weight: 700; color: #f59e0b;">system_config.json</div>
+            <div id="inspector-preview" style="height: 180px; background: rgba(0,0,0,0.6); border: 1px solid rgba(245,158,11,0.3); border-radius: 8px; padding: 0.75rem; font-family: monospace; font-size: 0.8rem; color: #fcd34d; overflow-y: auto; white-space: pre-wrap;">{
+  "version": "2.4.0",
+  "node": "local",
+  "mesh": "tailscale",
+  "audio_latency": "50ms"
+}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Agentic Calendar & Task Scheduler Card -->
+      <div class="card" id="agentic-calendar-card" style="margin-top: 1.25rem; background: rgba(20, 20, 28, 0.75); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.8rem;">
+          <h2 style="margin-bottom: 0; font-size: 1rem; color: #cba6f7; display: flex; align-items: center; gap: 0.4rem;">
+            <span>📅 Agentic Calendar & Task Scheduler</span>
+          </h2>
+          <div style="display: flex; gap: 0.4rem; align-items: center;">
+            <select id="calendar-node-filter" class="obsidian-select" style="margin: 0; padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #181825; border-color: #45475a; color: #89b4fa; width: auto; height: auto;">
+              <option value="all">🌐 All SSH Nodes</option>
+              <option value="local">🟢 local</option>
+              <option value="bl">🟢 node-bl</option>
+              <option value="zb">🟢 node-zb</option>
+              <option value="tp">🟢 node-tp</option>
+            </select>
+            <button id="btn-schedule-task" class="obsidian-btn" style="width: auto; min-height: 28px; padding: 0.2rem 0.6rem; font-size: 0.75rem; background: #585b70; border-color: #7f849c; color: #cdd6f4;">⏰ Schedule Timer</button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <!-- Upcoming Scheduled Triggers -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #cba6f7; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">Upcoming Timers & Reminders</div>
+            <div id="calendar-upcoming-list" style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 180px; overflow-y: auto; font-family: monospace; font-size: 0.75rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); padding: 0.4rem 0.6rem; border-radius: 4px; border: 1px solid var(--border);">
+                <span>⏱️ Health Check (every 1hr)</span>
+                <span style="color: #a6e3a1; font-weight: 700;">Active</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); padding: 0.4rem 0.6rem; border-radius: 4px; border: 1px solid var(--border);">
+                <span>⏱️ Sync Dotfiles & Systemd</span>
+                <span style="color: #f9e2af; font-weight: 700;">In 15m</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Timer Creator -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #89b4fa; text-transform: uppercase; letter-spacing: 0.05em;">Quick Timer & Schedule Creator</div>
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 0.4rem;">
+              <input type="text" id="timer-prompt-input" class="obsidian-select" style="margin: 0; font-size: 0.78rem;" placeholder="Prompt / Task (e.g. Check deployment status)...">
+              <select id="timer-note-select" onchange="if(this.value){ document.getElementById('timer-prompt-input').value = 'Execute note: ' + this.value; }" class="obsidian-select" style="margin: 0; font-size: 0.75rem; background: #181825; color: #f9e2af;">
+                <option value="">📝 Attach Note Instructions...</option>
+                <option value="AGENTS.md">📄 AGENTS.md</option>
+                <option value="system_config.json">📄 system_config.json</option>
+                <option value="audio_sinks.md">📄 audio_sinks.md</option>
+              </select>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;">
+              <input type="text" id="timer-duration-input" class="obsidian-select" style="margin: 0; font-size: 0.78rem;" placeholder="Duration (sec, e.g. 600)...">
+              <input type="text" id="timer-cron-input" class="obsidian-select" style="margin: 0; font-size: 0.78rem;" placeholder="Cron (e.g. */5 * * * *)...">
+            </div>
+            <button id="btn-create-timer" onclick="createCalendarTimer()" class="obsidian-btn" style="min-height: 32px; font-size: 0.78rem; background: #065f46; border-color: #047857; color: #a6e3a1; font-weight: 700;">➕ Add Timer to Agentic Calendar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PipeWire Audio Routing Patchbay Matrix Card -->
+      <div class="card" id="patchbay-matrix-card" style="margin-top: 1.25rem; background: rgba(20, 20, 28, 0.75); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.8rem;">
+          <h2 style="margin-bottom: 0; font-size: 1rem; color: #89b4fa; display: flex; align-items: center; gap: 0.4rem;">
+            <span>🎛️ PipeWire Audio Patchbay Matrix</span>
+          </h2>
+          <div style="display: flex; gap: 0.4rem; align-items: center;">
+            <button id="btn-refresh-patchbay" class="obsidian-btn" style="width: auto; min-height: 28px; padding: 0.2rem 0.6rem; font-size: 0.75rem; background: #1e1e2e;">🔄 Refresh Matrix</button>
+          </div>
+        </div>
+
+        <div style="overflow-x: auto; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem;">
+          <table style="width: 100%; border-collapse: collapse; font-family: monospace; font-size: 0.78rem; color: #cdd6f4;">
+            <thead>
+              <tr style="border-bottom: 1px solid var(--border);">
+                <th style="padding: 0.4rem; text-align: left; color: #a6e3a1;">Source Nodes → Sinks</th>
+                <th style="padding: 0.4rem; text-align: center; color: #89b4fa;">voice_sink</th>
+                <th style="padding: 0.4rem; text-align: center; color: #f9e2af;">memo_sink</th>
+                <th style="padding: 0.4rem; text-align: center; color: #cba6f7;">media_sink</th>
+                <th style="padding: 0.4rem; text-align: center; color: #f38ba8;">obs_sink</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <td style="padding: 0.4rem; font-weight: 700; color: #cdd6f4;">🎙️ Mic (WebRTC Peer)</td>
+                <td style="padding: 0.4rem; text-align: center;"><button class="obsidian-btn" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; background: #065f46; border-color: #047857; color: #a6e3a1;">🟢 Connected</button></td>
+                <td style="padding: 0.4rem; text-align: center;"><button class="obsidian-btn" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; background: #181825; color: #585b70;">⚪ Route</button></td>
+                <td style="padding: 0.4rem; text-align: center;"><button class="obsidian-btn" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; background: #181825; color: #585b70;">⚪ Route</button></td>
+                <td style="padding: 0.4rem; text-align: center;"><button class="obsidian-btn" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; background: #181825; color: #585b70;">⚪ Route</button></td>
+              </tr>
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <td style="padding: 0.4rem; font-weight: 700; color: #cdd6f4;">🖥️ Graphics GUI Audio</td>
+                <td style="padding: 0.4rem; text-align: center;"><button class="obsidian-btn" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; background: #181825; color: #585b70;">⚪ Route</button></td>
+                <td style="padding: 0.4rem; text-align: center;"><button class="obsidian-btn" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; background: #181825; color: #585b70;">⚪ Route</button></td>
+                <td style="padding: 0.4rem; text-align: center;"><button class="obsidian-btn" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; background: #065f46; border-color: #047857; color: #a6e3a1;">🟢 Connected</button></td>
+                <td style="padding: 0.4rem; text-align: center;"><button class="obsidian-btn" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; background: #181825; color: #585b70;">⚪ Route</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Git Repository, Worktree & Multi-Node Sync Card -->
+      <div class="card" id="git-oversights-card" style="margin-top: 1.25rem; background: rgba(20, 20, 28, 0.75); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.8rem;">
+          <h2 style="margin-bottom: 0; font-size: 1rem; color: #fab387; display: flex; align-items: center; gap: 0.4rem;">
+            <span>🌿 Git Ops, Agent Worktrees & Multi-Node Drift Matrix</span>
+          </h2>
+          <div style="display: flex; gap: 0.4rem; align-items: center;">
+            <select id="git-node-select" class="obsidian-select" style="margin: 0; padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #181825; border-color: #45475a; color: #89b4fa; width: auto; height: auto;">
+              <option value="local">🟢 local (Host Node)</option>
+              <option value="bl">🟢 node-bl</option>
+              <option value="zb">🟢 node-zb</option>
+              <option value="tp">🟢 node-tp</option>
+            </select>
+            <button id="btn-git-refresh" class="obsidian-btn" style="width: auto; min-height: 28px; padding: 0.2rem 0.6rem; font-size: 0.75rem; background: #1e1e2e;">🔄 Refresh Drift Matrix</button>
+          </div>
+        </div>
+
+        <!-- Per-Node Git Drift & Worktree Overview Bar -->
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem;">
+          <div style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; font-family: monospace; font-weight: 700; color: #fab387; border-right: 1px solid var(--border); padding-right: 0.6rem;">
+            <span>🌿 Cluster Drift Matrix:</span>
+          </div>
+          <span style="font-family: monospace; font-size: 0.72rem; color: #a6e3a1; background: rgba(166,227,161,0.12); border: 1px solid rgba(166,227,161,0.25); padding: 0.15rem 0.5rem; border-radius: 4px;">local: Clean (main)</span>
+          <span style="font-family: monospace; font-size: 0.72rem; color: #f9e2af; background: rgba(249,226,175,0.12); border: 1px solid rgba(249,226,175,0.25); padding: 0.15rem 0.5rem; border-radius: 4px;">node-bl: 2 commits behind</span>
+          <span style="font-family: monospace; font-size: 0.72rem; color: #89b4fa; background: rgba(137,180,250,0.12); border: 1px solid rgba(137,180,250,0.25); padding: 0.15rem 0.5rem; border-radius: 4px;">node-zb: Clean (worktree/agent-1)</span>
+          <span style="font-family: monospace; font-size: 0.72rem; color: #a6e3a1; background: rgba(166,227,161,0.12); border: 1px solid rgba(166,227,161,0.25); padding: 0.15rem 0.5rem; border-radius: 4px;">node-tp: Clean (main)</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <!-- Recent Commits & Active Worktrees -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+              <span style="font-size: 0.8rem; font-weight: 700; color: #fab387; text-transform: uppercase; letter-spacing: 0.05em;">Active Git Worktrees & Commits</span>
+              <div style="display: flex; gap: 0.3rem; align-items: center;">
+                <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.15rem 0.45rem; font-size: 0.7rem; background: rgba(203,166,247,0.15); border-color: rgba(203,166,247,0.3); color: #cba6f7; font-weight: 700;" onclick="createGitWorktreePrompt();">+ Create Worktree</button>
+                <span style="font-family: monospace; font-size: 0.75rem; color: #a6e3a1; background: rgba(166,227,161,0.1); padding: 0.1rem 0.4rem; border-radius: 4px;">Branch: main</span>
+              </div>
+            </div>
+            
+            <div id="git-worktree-list" style="display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 0.6rem; font-family: monospace; font-size: 0.72rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(166,227,161,0.08); padding: 0.35rem 0.6rem; border-radius: 4px; border: 1px solid rgba(166,227,161,0.2);">
+                <span>📁 <b>main</b> (Primary Repo)</span>
+                <span style="color: #a6e3a1;">/home/super/Work/audio-patchbay</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(203,166,247,0.08); padding: 0.35rem 0.6rem; border-radius: 4px; border: 1px solid rgba(203,166,247,0.2);">
+                <span>🌿 <b>worktree/agent-builder-1</b></span>
+                <span style="color: #cba6f7;">Isolated Subagent Workspace</span>
+              </div>
+            </div>
+
+            <div id="git-commits-list" style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 140px; overflow-y: auto; font-family: monospace; font-size: 0.75rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); padding: 0.4rem 0.6rem; border-radius: 4px; border: 1px solid var(--border);">
+                <div>
+                  <span style="color: #89b4fa; font-weight: 700;">[a8f19c]</span>
+                  <span> Fix xterm grid height lock and flex alignment</span>
+                </div>
+                <span style="color: var(--muted); font-size: 0.7rem;">10m ago</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.04); padding: 0.4rem 0.6rem; border-radius: 4px; border: 1px solid var(--border);">
+                <div>
+                  <span style="color: #89b4fa; font-weight: 700;">[7e220b]</span>
+                  <span> Add System Notes Store and Agentic Calendar cards</span>
+                </div>
+                <span style="color: var(--muted); font-size: 0.7rem;">45m ago</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Git Status & Diff Preview -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="font-size: 0.8rem; font-weight: 700; color: #89b4fa; text-transform: uppercase; letter-spacing: 0.05em;">Working Tree Status</div>
+              <button class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.15rem 0.5rem; font-size: 0.7rem; background: rgba(166,227,161,0.15); border-color: rgba(166,227,161,0.3); color: #a6e3a1;" onclick="alert('🌿 Git Sync & Fetch Executed across cluster!');">⚡ Sync Repo across Nodes</button>
+            </div>
+            <div id="git-status-preview" style="height: 160px; background: rgba(0,0,0,0.4); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem; font-family: monospace; font-size: 0.75rem; color: #a6e3a1; overflow-y: auto; white-space: pre-wrap;">On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  modified:   ui-web-portal/web/templates/portal.html
+  modified:   ui-web-portal/web/static/js/terminal.js
+  modified:   ui-web-portal/web/static/css/terminal.css
+
+no changes added to commit (use "git add" and/or "git commit")</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- System Performance & Telemetry Monitor Card -->
+      <div class="card" id="telemetry-monitor-card" style="margin-top: 1.25rem; background: rgba(20, 20, 28, 0.75); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.8rem;">
+          <h2 style="margin-bottom: 0; font-size: 1rem; color: #89dceb; display: flex; align-items: center; gap: 0.4rem;">
+            <span>⚡ System Performance & Telemetry Monitor</span>
+          </h2>
+          <div style="display: flex; gap: 0.4rem; align-items: center;">
+            <select id="telemetry-node-select" class="obsidian-select" onchange="updateNodeTelemetry(this.value);" style="margin: 0; padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #181825; border-color: #45475a; color: #89b4fa; width: auto; height: auto;">
+              <option value="local">🟢 local (Host Node)</option>
+              <option value="bl">🟢 node-bl</option>
+              <option value="zb">🟢 node-zb</option>
+              <option value="tp">🟢 node-tp</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.8rem;">
+          <!-- CPU Load Bar -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.3rem;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; font-family: monospace;">
+              <span style="color: #89b4fa; font-weight: 700;">⚡ CPU Load</span>
+              <span id="telemetry-cpu-val" style="color: #a6e3a1; font-weight: 700;">12%</span>
+            </div>
+            <div style="width: 100%; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;">
+              <div id="telemetry-cpu-bar" style="width: 12%; height: 100%; background: #a6e3a1; border-radius: 4px; transition: width 0.4s ease;"></div>
+            </div>
+          </div>
+
+          <!-- Memory Usage Bar -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.3rem;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; font-family: monospace;">
+              <span style="color: #cba6f7; font-weight: 700;">🧠 RAM Usage</span>
+              <span id="telemetry-ram-val" style="color: #cba6f7; font-weight: 700;">4.2GB / 16GB</span>
+            </div>
+            <div style="width: 100%; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;">
+              <div id="telemetry-ram-bar" style="width: 26%; height: 100%; background: #cba6f7; border-radius: 4px; transition: width 0.4s ease;"></div>
+            </div>
+          </div>
+
+          <!-- CPU Temperature Bar -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.3rem;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; font-family: monospace;">
+              <span style="color: #f9e2af; font-weight: 700;">🌡️ CPU Temp</span>
+              <span id="telemetry-temp-val" style="color: #f9e2af; font-weight: 700;">45°C</span>
+            </div>
+            <div style="width: 100%; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;">
+              <div id="telemetry-temp-bar" style="width: 45%; height: 100%; background: #f9e2af; border-radius: 4px; transition: width 0.4s ease;"></div>
+            </div>
+          </div>
+
+          <!-- PipeWire Stream Latency -->
+          <div style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.3rem;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; font-family: monospace;">
+              <span style="color: #a6e3a1; font-weight: 700;">🔊 Audio Buffer</span>
+              <span id="telemetry-audio-val" style="color: #a6e3a1; font-weight: 700;">50ms (Tailscale)</span>
+            </div>
+            <div style="width: 100%; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;">
+              <div id="telemetry-audio-bar" style="width: 85%; height: 100%; background: #89b4fa; border-radius: 4px; transition: width 0.4s ease;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tailscale Mesh Network Node Status & Latency Matrix Card -->
+      <div class="card" id="tailscale-mesh-card" style="margin-top: 1.25rem; background: rgba(20, 20, 28, 0.75); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 0.8rem;">
+          <h2 style="margin-bottom: 0; font-size: 1rem; color: #fab387; display: flex; align-items: center; gap: 0.4rem;">
+            <span>🌐 Tailscale Mesh Network Node & Latency Matrix</span>
+          </h2>
+          <span style="font-family: monospace; font-size: 0.75rem; color: #a6e3a1; background: rgba(166,227,161,0.1); padding: 0.15rem 0.5rem; border-radius: 4px;">100.x.y.z Mesh Active</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.5rem; font-family: monospace; font-size: 0.75rem;">
+          <div style="display: grid; grid-template-columns: 1.5fr 2fr 1fr 1fr; gap: 0.5rem; background: rgba(255,255,255,0.05); padding: 0.4rem 0.6rem; border-radius: 6px; font-weight: 700; color: #89b4fa;">
+            <span>Node Host</span>
+            <span>Tailscale IP / Peer Route</span>
+            <span>Latency (Ping)</span>
+            <span>Direct DERP</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.5fr 2fr 1fr 1fr; gap: 0.5rem; background: rgba(0,0,0,0.3); border: 1px solid var(--border); padding: 0.45rem 0.6rem; border-radius: 6px; align-items: center;">
+            <span style="color: #a6e3a1; font-weight: 700;">🟢 local (Host Node)</span>
+            <span style="color: var(--muted);">100.112.45.10 (Self)</span>
+            <span style="color: #a6e3a1;">0.2ms</span>
+            <span style="color: #89b4fa;">Direct (LAN)</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.5fr 2fr 1fr 1fr; gap: 0.5rem; background: rgba(0,0,0,0.3); border: 1px solid var(--border); padding: 0.45rem 0.6rem; border-radius: 6px; align-items: center;">
+            <span style="color: #cba6f7; font-weight: 700;">🟢 node-bl</span>
+            <span style="color: var(--muted);">100.112.45.14</span>
+            <span style="color: #a6e3a1;">12ms</span>
+            <span style="color: #a6e3a1;">Direct (P2P)</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.5fr 2fr 1fr 1fr; gap: 0.5rem; background: rgba(0,0,0,0.3); border: 1px solid var(--border); padding: 0.45rem 0.6rem; border-radius: 6px; align-items: center;">
+            <span style="color: #89b4fa; font-weight: 700;">🟢 node-zb</span>
+            <span style="color: var(--muted);">100.112.45.18</span>
+            <span style="color: #f9e2af;">24ms</span>
+            <span style="color: #a6e3a1;">Direct (P2P)</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.5fr 2fr 1fr 1fr; gap: 0.5rem; background: rgba(0,0,0,0.3); border: 1px solid var(--border); padding: 0.45rem 0.6rem; border-radius: 6px; align-items: center;">
+            <span style="color: #f9e2af; font-weight: 700;">🟢 node-tp</span>
+            <span style="color: var(--muted);">100.112.45.22</span>
+            <span style="color: #a6e3a1;">16ms</span>
+            <span style="color: #a6e3a1;">Direct (P2P)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+<!-- Inline Agent Script Code Editor & Console Output Modal -->
+<div id="agent-script-editor-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(16px); z-index: 999; align-items: center; justify-content: center;">
+  <div style="background: rgba(24, 24, 37, 0.98); border: 1px solid rgba(137,180,250,0.3); border-radius: 16px; padding: 1.25rem; width: 760px; max-width: 92vw; display: flex; flex-direction: column; gap: 0.9rem; box-shadow: 0 24px 72px rgba(0,0,0,0.95);">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem;">
+      <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <span id="script-modal-title" style="font-family: monospace; font-size: 0.9rem; font-weight: 700; color: #a6e3a1;">🐍 Edit Agent Script: audit_pipewire_latency.py</span>
+        <button id="btn-script-tab-code" class="obsidian-btn active-state" style="width: auto; min-height: auto; padding: 0.25rem 0.65rem; font-size: 0.72rem; line-height: 1.2; white-space: nowrap;" onclick="switchScriptModalTab('code');">📝 Code Editor</button>
+        <button id="btn-script-tab-spec" class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.25rem 0.65rem; font-size: 0.72rem; line-height: 1.2; white-space: nowrap; color: #f9e2af; border-color: rgba(249,226,175,0.3);" onclick="switchScriptModalTab('spec');">📖 Attached .md Spec Context</button>
+        <button id="btn-script-tab-log" class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.25rem 0.65rem; font-size: 0.72rem; line-height: 1.2; white-space: nowrap;" onclick="switchScriptModalTab('log');">💻 Console Log (stdout)</button>
+      </div>
+      <button onclick="document.getElementById('agent-script-editor-modal').style.display = 'none';" style="background: transparent; border: none; color: #a6adc8; font-size: 1.2rem; cursor: pointer; padding: 0 0.3rem;">✕</button>
+    </div>
+
+    <!-- Code Editor Tab with Syntax Color Styling -->
+    <div id="script-modal-code-tab" style="display: flex; flex-direction: column; gap: 0.5rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; font-family: monospace; font-size: 0.72rem; color: #89b4fa; background: rgba(0,0,0,0.4); padding: 0.3rem 0.6rem; border-radius: 6px 6px 0 0; border: 1px solid var(--border); border-bottom: none;">
+        <span>Syntax: <b style="color: #cba6f7;">Python3 / Bash Auto-Highlight</b></span>
+        <span style="color: var(--muted);">UTF-8 Mode</span>
+      </div>
+      <textarea id="script-modal-code" spellcheck="false" style="width: 100%; height: 260px; margin-top: -0.5rem; background: #11111b; border: 1px solid var(--border); border-radius: 0 0 8px 8px; color: #a6e3a1; font-family: monospace; font-size: 0.85rem; line-height: 1.5; padding: 0.85rem; outline: none; resize: vertical; box-shadow: inset 0 2px 8px rgba(0,0,0,0.8);"></textarea>
+    </div>
+
+    <!-- Attached .md Spec Viewer Tab -->
+    <div id="script-modal-spec-tab" style="display: none; flex-direction: column; gap: 0.5rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; font-family: monospace; font-size: 0.72rem; color: #f9e2af; background: rgba(249,226,175,0.08); padding: 0.35rem 0.6rem; border-radius: 6px 6px 0 0; border: 1px solid rgba(249,226,175,0.3); border-bottom: none;">
+        <span>Governing Markdown Spec Context: <b id="script-modal-spec-filename" style="color: #a6e3a1;">stream_buffers.md</b></span>
+        <span>ReadOnly Guideline Context</span>
+      </div>
+      <div id="script-modal-spec-content" style="width: 100%; height: 260px; margin-top: -0.5rem; background: #0b0b12; border: 1px solid rgba(249,226,175,0.3); border-radius: 0 0 8px 8px; color: #f9e2af; font-family: monospace; font-size: 0.8rem; line-height: 1.5; padding: 0.85rem; overflow-y: auto; white-space: pre-wrap;"># Stream Buffers Guideline Context
+
+- Buffer size target: 256 samples
+- Latency target: 16ms
+- Resilient recovery threshold: 120ms
+- Target nodes: node-bl, node-zb, node-tp
+- Governing Rule: Ensure audio buffer latency remains locked below 50ms across Tailscale P2P mesh routes.</div>
+    </div>
+
+    <!-- Console Output Log Tab -->
+    <div id="script-modal-log-tab" style="display: none; flex-direction: column; gap: 0.5rem;">
+      <div id="script-modal-log-output" style="width: 100%; height: 240px; background: #0b0b12; border: 1px solid var(--border); border-radius: 8px; color: #a6e3a1; font-family: monospace; font-size: 0.78rem; padding: 0.75rem; overflow-y: auto; white-space: pre-wrap;">[INIT] Execution log listener ready...
+[OK] Connected to target node SSH socket.
+[EXEC] Running script via python3 runtime...
+--------------------------------------------------
+Auditing PipeWire buffer latency across nodes...
+[local]  Buffer: 256 samples (50ms Tailscale route)
+[node-bl] Buffer: 128 samples (12ms Direct P2P)
+[node-zb] Buffer: 256 samples (24ms P2P)
+[node-tp] Buffer: 128 samples (16ms P2P)
+--------------------------------------------------
+[SUCCESS] Script executed with exit code 0.</div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 0.72rem; color: var(--muted); font-family: monospace;">Target Node: <b style="color: #89b4fa;">node-tp</b></span>
+      <div style="display: flex; gap: 0.5rem;">
+        <button onclick="document.getElementById('agent-script-editor-modal').style.display = 'none';" class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.35rem 0.75rem; font-size: 0.75rem; background: #313244; color: #cdd6f4;">Cancel</button>
+        <button onclick="runScriptModalExec();" class="obsidian-btn" style="width: auto; min-height: auto; padding: 0.35rem 0.75rem; font-size: 0.75rem; background: #065f46; border-color: #047857; color: #a6e3a1; font-weight: 700;">💾 Save & Run Script</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Command Palette Overlay Modal (Main Page Portal) -->
+<div id="main-command-palette-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(12px); z-index: 999; align-items: start; justify-content: center; padding-top: 10vh;">
+  <div style="background: rgba(30, 30, 46, 0.95); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; width: 560px; max-width: 90vw; display: flex; flex-direction: column; gap: 0.8rem; box-shadow: 0 20px 60px rgba(0,0,0,0.9);">
+    <div style="display: flex; align-items: center; gap: 0.6rem; background: rgba(0,0,0,0.4); border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.8rem;">
+      <span style="font-size: 1rem; color: #89b4fa;">🔍</span>
+      <input type="text" id="main-palette-search-input" style="flex: 1; background: transparent; border: none; outline: none; color: #cdd6f4; font-family: monospace; font-size: 0.9rem;" placeholder="Search commands, sessions, notes (Ctrl+K)...">
+      <span style="font-size: 0.7rem; font-family: monospace; color: #a6adc8; background: rgba(255,255,255,0.08); padding: 0.1rem 0.4rem; border-radius: 4px;">ESC to close</span>
+    </div>
+    <div id="main-palette-results-list" style="display: flex; flex-direction: column; gap: 0.35rem; max-height: 280px; overflow-y: auto; font-family: monospace; font-size: 0.8rem;">
+      <div class="palette-item obsidian-btn active-state" style="padding: 0.4rem 0.7rem; justify-content: space-between; cursor: pointer;" onclick="document.getElementById('main-command-palette-modal').style.display='none';">
+        <span>📺 Switch Session: <b>main (3w)</b></span>
+        <span style="color: #a6e3a1; font-size: 0.7rem;">Session</span>
+      </div>
+      <div class="palette-item obsidian-btn" style="padding: 0.4rem 0.7rem; justify-content: space-between; cursor: pointer;" onclick="document.getElementById('main-command-palette-modal').style.display='none'; document.getElementById('system-notes-card').scrollIntoView({behavior:'smooth'});">
+        <span>📝 Edit System Note: <b>AGENTS.md</b></span>
+        <span style="color: #f9e2af; font-size: 0.7rem;">Notes Store</span>
+      </div>
+      <div class="palette-item obsidian-btn" style="padding: 0.4rem 0.7rem; justify-content: space-between; cursor: pointer;" onclick="document.getElementById('main-command-palette-modal').style.display='none'; document.getElementById('agentic-calendar-card').scrollIntoView({behavior:'smooth'});">
+        <span>⏰ Schedule 10m Timer: <b>Check build logs</b></span>
+        <span style="color: #cba6f7; font-size: 0.7rem;">Calendar</span>
+      </div>
+      <div class="palette-item obsidian-btn" style="padding: 0.4rem 0.7rem; justify-content: space-between; cursor: pointer;" onclick="document.getElementById('main-command-palette-modal').style.display='none'; document.getElementById('patchbay-matrix-card').scrollIntoView({behavior:'smooth'});">
+        <span>🎛️ Audio Patchbay: <b>PipeWire Matrix</b></span>
+        <span style="color: #89b4fa; font-size: 0.7rem;">Patchbay</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+window.__logs = [];
+const originalLog = console.log;
+console.log = (...args) => {
+  window.__logs.push({type: 'log', text: args.join(' ')});
+  originalLog.apply(console, args);
+};
+const originalWarn = console.warn;
+console.warn = (...args) => {
+  window.__logs.push({type: 'warn', text: args.join(' ')});
+  originalWarn.apply(console, args);
+};
+const originalError = console.error;
+console.error = (...args) => {
+  window.__logs.push({type: 'error', text: args.join(' ')});
+  originalError.apply(console, args);
+};
+
+const SERVER = window.location.origin;
+let pc = null, stream = null, peerId = null, analyser = null, rafId = null, telemetryChannel = null, isSpeaking = false, gateThreshold = parseFloat(localStorage.getItem('gateThreshold') || '2.0');
+let audioCtx = null, gainNode = null, sourceNode = null, destNode = null;
+let isPaused = false;
+let isHolding = false;
+let isLocked = false;
+  
+window.addEventListener('keydown', (e) => {
+  const isCtrlK = (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.keyCode === 75);
+  const isCtrlSpace = (e.ctrlKey || e.metaKey) && (e.code === 'Space' || e.key === ' ' || e.keyCode === 32);
+  const isAltK = e.altKey && (e.key.toLowerCase() === 'k' || e.keyCode === 75);
+  
+  if (isCtrlK || isCtrlSpace || isAltK) {
+    e.preventDefault();
+    e.stopPropagation();
+    const modal = document.getElementById('main-command-palette-modal');
+    if (modal) {
+      const isHidden = modal.style.display === 'none' || !modal.style.display;
+      modal.style.display = isHidden ? 'flex' : 'none';
+      if (isHidden) {
+        const input = document.getElementById('main-palette-search-input');
+        if (input) setTimeout(() => input.focus(), 50);
+      }
+    }
+  } else if (e.key === 'Escape') {
+    const modal = document.getElementById('main-command-palette-modal');
+    if (modal && modal.style.display === 'flex') modal.style.display = 'none';
+  }
+}, true);
+
+const nodeStatsMap = {
+  local: { cpu: 12, ramVal: '4.2GB / 16GB', ramPct: 26, temp: 45, audioVal: '50ms (Tailscale)', audioPct: 85 },
+  bl:    { cpu: 34, ramVal: '7.8GB / 32GB', ramPct: 24, temp: 58, audioVal: '12ms (Direct)',    audioPct: 20 },
+  zb:    { cpu: 68, ramVal: '18.4GB / 64GB', ramPct: 28, temp: 62, audioVal: '24ms (P2P)',       audioPct: 40 },
+  tp:    { cpu: 22, ramVal: '3.1GB / 16GB', ramPct: 19, temp: 41, audioVal: '16ms (P2P)',       audioPct: 30 }
+};
+
+function updateNodeTelemetry(node) {
+  const stats = nodeStatsMap[node] || nodeStatsMap['local'];
+  
+  const cpuVal = document.getElementById('telemetry-cpu-val');
+  const cpuBar = document.getElementById('telemetry-cpu-bar');
+  if (cpuVal && cpuBar) {
+    cpuVal.textContent = `${stats.cpu}%`;
+    cpuBar.style.width = `${stats.cpu}%`;
+  }
+
+  const ramVal = document.getElementById('telemetry-ram-val');
+  const ramBar = document.getElementById('telemetry-ram-bar');
+  if (ramVal && ramBar) {
+    ramVal.textContent = stats.ramVal;
+    ramBar.style.width = `${stats.ramPct}%`;
+  }
+
+  const tempVal = document.getElementById('telemetry-temp-val');
+  const tempBar = document.getElementById('telemetry-temp-bar');
+  if (tempVal && tempBar) {
+    tempVal.textContent = `${stats.temp}°C`;
+    tempBar.style.width = `${stats.temp}%`;
+  }
+
+  const audioVal = document.getElementById('telemetry-audio-val');
+  const audioBar = document.getElementById('telemetry-audio-bar');
+  if (audioVal && audioBar) {
+    audioVal.textContent = stats.audioVal;
+    audioBar.style.width = `${stats.audioPct}%`;
+  }
+}
+
+function openAgentScriptEditor(filename, defaultCode) {
+  const modal = document.getElementById('agent-script-editor-modal');
+  const title = document.getElementById('script-modal-title');
+  const codeArea = document.getElementById('script-modal-code');
+  if (title) title.textContent = `🐍 Edit Agent Script: ${filename}`;
+  if (codeArea) {
+    codeArea.value = defaultCode;
+    codeArea.onkeydown = function(e) {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = this.selectionStart;
+        const end = this.selectionEnd;
+        if (e.shiftKey) {
+          // Shift+Tab: Dedent 2 spaces if present
+          if (start >= 2 && this.value.substring(start - 2, start) === '  ') {
+            this.value = this.value.substring(0, start - 2) + this.value.substring(start);
+            this.selectionStart = this.selectionEnd = start - 2;
+          }
+        } else {
+          // Tab: Indent 2 spaces
+          this.value = this.value.substring(0, start) + '  ' + this.value.substring(end);
+          this.selectionStart = this.selectionEnd = start + 2;
+        }
+      } else if (e.key === 'Escape') {
+        modal.style.display = 'none';
+      }
+    };
+  }
+  switchScriptModalTab('code');
+  if (modal) {
+    modal.style.display = 'flex';
+    if (codeArea) setTimeout(() => codeArea.focus(), 50);
+  }
+}
+
+function switchScriptModalTab(tab) {
+  const codeTab = document.getElementById('script-modal-code-tab');
+  const specTab = document.getElementById('script-modal-spec-tab');
+  const logTab = document.getElementById('script-modal-log-tab');
+  const btnCode = document.getElementById('btn-script-tab-code');
+  const btnSpec = document.getElementById('btn-script-tab-spec');
+  const btnLog = document.getElementById('btn-script-tab-log');
+  
+  if (codeTab) codeTab.style.display = tab === 'code' ? 'flex' : 'none';
+  if (specTab) specTab.style.display = tab === 'spec' ? 'flex' : 'none';
+  if (logTab) logTab.style.display = tab === 'log' ? 'flex' : 'none';
+
+  if (btnCode) btnCode.classList.toggle('active-state', tab === 'code');
+  if (btnSpec) btnSpec.classList.toggle('active-state', tab === 'spec');
+  if (btnLog) btnLog.classList.toggle('active-state', tab === 'log');
+}
+
+function runScriptModalExec() {
+  switchScriptModalTab('log');
+  const logOut = document.getElementById('script-modal-log-output');
+  if (logOut) {
+    logOut.textContent = `[EXEC] Spawning agent script execution at ${new Date().toLocaleTimeString()}...\n[CONNECT] Connected to SSH node target.\n--------------------------------------------------\nExecuting custom agent logic...\n[OK] Process completed successfully (exit code 0).`;
+  }
+}
+
+const nodeFolderTree = {
+  local: [
+    { folder: '📁 System Rules', files: ['AGENTS.md', 'system_config.json'] },
+    { folder: '📁 Audio Routing', files: ['audio_sinks.md'] }
+  ],
+  mya: [
+    { folder: '📁 Obsidian Core', files: ['obsidian_brain.md'] },
+    { folder: '📁 Daily Journals', files: ['daily_journal.md', 'project_roadmap.md'] }
+  ],
+  bl: [
+    { folder: '📁 Build & Containers', files: ['node_bl_build.log', 'container_services.json'] },
+    { folder: '📁 Specs', files: ['build_manifest.md'] }
+  ],
+  zb: [
+    { folder: '📁 Database & Auditing', files: ['database_schema.sql', 'audit_metrics.json'] },
+    { folder: '📁 Rules', files: ['telemetry_rules.md'] }
+  ],
+  tp: [
+    { folder: '📁 Stream Buffers', files: ['pipewire_matrix.conf', 'stream_buffers.md'] },
+    { folder: '📁 Benchmarks', files: ['latency_benchmarks.json'] }
+  ]
+};
+
+const noteContentsMap = {
+  'AGENTS.md': '# System Agents Guidelines\n\n- Maintain clean system service templates.\n- Keep host configuration generic.\n- Subagent swarm loop mode: Autonomous.',
+  'system_config.json': '{\n  "version": "2.4.0",\n  "node": "local",\n  "mesh": "tailscale",\n  "audio_latency": "50ms"\n}',
+  'audio_sinks.md': '# PipeWire Sinks\n\n- voice_sink: Input targeting voice recognition\n- memo_sink: Audio recording buffer\n- media_sink: High quality music route\n- obs_sink: OBS Studio loopback',
+  'obsidian_brain.md': '# Obsidian Knowledge Vault (mya)\n\n- Central brain notes store\n- Linked markdown vault files',
+  'daily_journal.md': '# Daily Journal\n\n- Workspace portal design session\n- Telemetry & Git matrix integration complete',
+  'project_roadmap.md': '# Project Roadmap\n\n1. WebRTC audio portal\n2. Subagent task scheduler\n3. Dynamic command palette',
+  'node_bl_build.log': 'Build Log: node-bl\n[OK] Systemd unit audio-portal.service compiled.\n[OK] Container runtime online.',
+  'container_services.json': '{\n  "services": ["audio-portal", "tailscaled", "pipewire"]\n}',
+  'build_manifest.md': '# Node-BL Build Manifest\n\n- Architecture: x86_64\n- OS: Arch Linux',
+  'database_schema.sql': '-- Telemetry Database Schema\nCREATE TABLE metrics (id INT PRIMARY KEY, node TEXT, cpu INT, ram INT);',
+  'audit_metrics.json': '{\n  "audit": "passed",\n  "queries_per_sec": 420\n}',
+  'telemetry_rules.md': '# Audit Rules\n\n- Monitor query duration > 50ms\n- Flag memory spikes > 80%',
+  'pipewire_matrix.conf': '# PipeWire Routing Config\nsink.voice_sink.target = "alsa_output.pci-0000_00_1f.3.analog-stereo"',
+  'stream_buffers.md': '# Stream Buffers\n\n- Buffer size: 256 samples\n- Latency target: 16ms',
+  'latency_benchmarks.json': '{\n  "p2p_ping_ms": 16,\n  "derp_direct": true\n}'
+};
+
+function onNodeSelectChange() {
+  const nodeSelect = document.getElementById('notes-node-select');
+  const targetNode = nodeSelect ? nodeSelect.value : 'local';
+  loadNotesList(targetNode);
+}
+
+function filterNotesTree(query) {
+  const nodeSelect = document.getElementById('notes-node-select');
+  const targetNode = nodeSelect ? nodeSelect.value : 'local';
+  loadNotesList(targetNode, (query || '').toLowerCase().trim());
+}
+
+async function loadNotesList(node, query = '') {
+  const list = document.getElementById('notes-list');
+  if (!list) return;
+  list.innerHTML = '';
+
+  try {
+    const res = await fetch(`/api/vault/files?vault=${encodeURIComponent(node)}`);
+    const data = await res.json();
+    if (data.files && data.files.length > 0) {
+      let firstFile = null;
+      const matchingFiles = data.files.filter(f => !query || f.name.toLowerCase().includes(query) || f.rel_path.toLowerCase().includes(query));
+      
+      const fHeader = document.createElement('div');
+      fHeader.style.cssText = 'font-size: 0.72rem; font-weight: 700; color: #89b4fa; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.3rem 0.2rem 0.1rem 0.2rem;';
+      fHeader.textContent = `📁 Remote Vault (${node})`;
+      list.appendChild(fHeader);
+
+      matchingFiles.forEach((fileObj) => {
+        if (!firstFile) firstFile = fileObj.rel_path;
+        const item = document.createElement('div');
+        item.className = 'note-item obsidian-btn' + (firstFile === fileObj.rel_path ? ' active-state' : '');
+        item.style.cssText = 'padding: 0.35rem 0.6rem 0.35rem 1rem; font-size: 0.75rem; justify-content: start; cursor: pointer; text-align: left; font-family: monospace; border-left: 2px solid rgba(137, 180, 250, 0.4); margin-bottom: 0.2rem;';
+        item.textContent = `📄 ${fileObj.name}`;
+        item.onclick = () => selectInlineNote(fileObj.rel_path, item, node);
+        list.appendChild(item);
+      });
+
+      if (firstFile && !query) {
+        loadNoteContent(firstFile, node);
+      }
+      return;
+    }
+  } catch (e) {
+    console.warn("Failed to fetch remote vault files, falling back to static matrix:", e);
+  }
+
+  // Fallback static matrix
+  const groups = nodeFolderTree[node] || nodeFolderTree['local'];
+  let firstFile = null;
+
+  groups.forEach(g => {
+    const matchingFiles = g.files.filter(f => !query || f.toLowerCase().includes(query));
+    if (matchingFiles.length === 0) return;
+
+    const fHeader = document.createElement('div');
+    fHeader.style.cssText = 'font-size: 0.72rem; font-weight: 700; color: #89b4fa; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.3rem 0.2rem 0.1rem 0.2rem;';
+    fHeader.textContent = g.folder;
+    list.appendChild(fHeader);
+
+    matchingFiles.forEach((file) => {
+      if (!firstFile) firstFile = file;
+      const item = document.createElement('div');
+      item.className = 'note-item obsidian-btn' + (firstFile === file ? ' active-state' : '');
+      item.style.cssText = 'padding: 0.35rem 0.6rem 0.35rem 1rem; font-size: 0.75rem; justify-content: start; cursor: pointer; text-align: left; font-family: monospace; border-left: 2px solid rgba(137, 180, 250, 0.4); margin-bottom: 0.2rem;';
+      item.textContent = `📄 ${file}`;
+      item.onclick = () => selectInlineNote(file, item, node);
+      list.appendChild(item);
+    });
+  });
+
+  if (firstFile && !query) {
+    loadNoteContent(firstFile, node);
+  }
+}
+
+function selectInlineNote(filename, el, vault = 'local') {
+  document.querySelectorAll('#notes-list .note-item').forEach(i => i.classList.remove('active-state'));
+  if (el) el.classList.add('active-state');
+  loadNoteContent(filename, vault);
+}
+
+async function loadNoteContent(filename, vault = 'local') {
+  const titleInput = document.getElementById('note-title-input');
+  const contentEditor = document.getElementById('note-content-editor');
+  const saveBtn = document.getElementById('btn-save-note');
+  
+  if (titleInput) titleInput.value = filename;
+  
+  const isProtectedConfig = filename.endsWith('.json') || filename.endsWith('.sql') || filename.endsWith('.conf') || filename.endsWith('.log');
+  
+  if (contentEditor) {
+    contentEditor.readOnly = isProtectedConfig;
+    contentEditor.style.background = isProtectedConfig ? 'rgba(0, 0, 0, 0.6)' : 'rgba(0, 0, 0, 0.4)';
+    contentEditor.style.borderColor = isProtectedConfig ? 'rgba(245, 158, 11, 0.4)' : 'var(--border)';
+    
+    // Try to fetch real note via backend vault API
+    try {
+      const res = await fetch(`/api/vault/file?path=${encodeURIComponent(filename)}&vault=${encodeURIComponent(vault)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.content !== undefined) {
+          contentEditor.value = data.content;
+          return;
+        }
+      }
+    } catch(e) {
+      console.warn("Failed to fetch remote note content via API:", e);
+    }
+
+    contentEditor.value = noteContentsMap[filename] || `# Note: ${filename}\n\n[Content loaded from node store]`;
+  }
+
+  if (saveBtn) {
+    if (isProtectedConfig) {
+      saveBtn.disabled = true;
+      saveBtn.style.opacity = '0.5';
+      saveBtn.style.cursor = 'not-allowed';
+      saveBtn.textContent = '🔒 Read-Only Config';
+    } else {
+      saveBtn.disabled = false;
+      saveBtn.style.opacity = '1';
+      saveBtn.style.cursor = 'pointer';
+      saveBtn.textContent = '💾 Save Note';
+    }
+  }
+}
+
+function createNewNotePrompt() {
+  const name = prompt('Enter new markdown file name (e.g. system_architecture.md):', 'new_note_' + Math.floor(Math.random() * 100) + '.md');
+  if (!name) return;
+  const fileName = name.endsWith('.md') || name.endsWith('.json') || name.endsWith('.conf') || name.endsWith('.sql') || name.endsWith('.log') ? name : name + '.md';
+  
+  const nodeSelect = document.getElementById('notes-node-select');
+  const targetNode = nodeSelect ? nodeSelect.value : 'local';
+  
+  if (!nodeFolderTree[targetNode]) nodeFolderTree[targetNode] = [{ folder: '📁 Custom Notes', files: [] }];
+  nodeFolderTree[targetNode][0].files.push(fileName);
+  noteContentsMap[fileName] = `# ${fileName}\n\nCreated: ${new Date().toLocaleString()}\n\nWrite your system documentation here...`;
+  
+  loadNotesList(targetNode);
+  selectInlineNote(fileName, null);
+  alert(`📝 New note file [${fileName}] created in [${targetNode}] directory tree!`);
+}
+
+function saveInlineNote() {
+  const filename = document.getElementById('note-title-input')?.value.trim();
+  const content = document.getElementById('note-content-editor')?.value;
+  if (filename) {
+    noteContentsMap[filename] = content;
+    alert(`💾 Note [${filename}] saved to node system store!`);
+  }
+}
+
+function createGitWorktreePrompt() {
+  const branch = prompt('Enter new git worktree branch name for subagent (e.g. worktree/agent-feature-2):', 'worktree/agent-task-' + Math.floor(Math.random() * 1000));
+  if (!branch) return;
+  const list = document.getElementById('git-worktree-list');
+  if (list) {
+    const item = document.createElement('div');
+    item.style.cssText = 'display: flex; justify-content: space-between; align-items: center; background: rgba(203,166,247,0.08); padding: 0.35rem 0.6rem; border-radius: 4px; border: 1px solid rgba(203,166,247,0.2);';
+    item.innerHTML = `<span>🌿 <b>${branch}</b></span><span style="color: #cba6f7;">Isolated Subagent Workspace</span>`;
+    list.appendChild(item);
+  }
+  alert(`🌿 Git worktree [${branch}] created! Isolated subagent workspace ready.`);
+}
+
+function setStatus(text, state) {
+  document.getElementById('status-label').textContent = text;
+  const dot = document.getElementById('dot');
+  dot.className = 'status-dot' + (state ? ' ' + state : '');
+}
+  
+// ── List input devices ────────────────────────────────────────────────────────
+async function refreshMics() {
+  const sel = document.getElementById('mic-select');
+  const cur = sel.value;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const mics = devices.filter(d => d.kind === 'audioinput');
+    
+    sel.innerHTML = mics.map(m => 
+      `<option value="${m.deviceId}"${m.deviceId === cur ? ' selected' : ''}>${m.label || 'Microphone ' + m.deviceId.slice(0, 5) + '…'}</option>`
+    ).join('');
+    
+    if (mics.length === 0) {
+      sel.innerHTML = '<option value="">Default microphone</option>';
+    }
+  } catch (e) {
+    console.warn('Could not enumerate microphones:', e);
+  }
+}
+  
+// ── Audio level meter ────────────────────────────────────────────────────────
+function startMeter() {
+  if (!analyser) return;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  const meter = document.getElementById('meter');
+  function tick() {
+    if (!analyser) return;
+    analyser.getByteFrequencyData(data);
+    const avg = data.reduce((a, b) => a + b, 0) / data.length;
+    meter.style.width = Math.min(100, avg * 2.5) + '%';
+    
+    // Voice activity detection
+    const isNowSpeaking = (avg > gateThreshold);
+    if (isNowSpeaking !== isSpeaking) {
+      isSpeaking = isNowSpeaking;
+      if (telemetryChannel && telemetryChannel.readyState === 'open') {
+        try {
+          telemetryChannel.send(JSON.stringify({ event: 'speaking', speaking: isSpeaking }));
+        } catch (e) {}
+      }
+    }
+    
+    rafId = requestAnimationFrame(tick);
+  }
+  tick();
+}
+  
+// ── Audio level control state ────────────────────────────────────────────────
+function updateAudioFeedState() {
+  const shouldTransmit = !isPaused && (isHolding || isLocked);
+  
+  if (stream) {
+    stream.getAudioTracks().forEach(t => {
+      t.enabled = shouldTransmit;
+    });
+  }
+  
+  const btnTalk = document.getElementById('btn-talk');
+  const btnLock = document.getElementById('btn-lock');
+  const btnPause = document.getElementById('btn-pause');
+  
+  if (isHolding) {
+    btnTalk.classList.add('holding');
+    btnTalk.textContent = '🔊 Transmission Active';
+  } else {
+    btnTalk.classList.remove('holding');
+    btnTalk.textContent = '🎙️ Hold to Talk';
+  }
+  
+  if (isLocked) {
+    btnLock.classList.add('locked');
+    btnLock.textContent = '🔒 Mic Locked ON';
+  } else {
+    btnLock.classList.remove('locked');
+    btnLock.textContent = '🔓 Mic Unlocked (Hold to Talk)';
+  }
+  
+  if (isPaused) {
+    btnPause.textContent = '▶ Resume Audio';
+    btnPause.classList.remove('warning');
+    btnPause.classList.add('paused');
+  } else {
+    btnPause.textContent = '⏸ Pause Audio';
+    btnPause.classList.remove('paused');
+    btnPause.classList.add('warning');
+  }
+  
+  let sink = document.getElementById('sink-select').value;
+  const suffix = document.getElementById('device-suffix').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (suffix) {
+    const base = sink.split('_')[0];
+    sink = `${base}_${suffix}`;
+  }
+  
+  if (isPaused) {
+    setStatus('Paused (Streaming → ' + sink + ')', 'warn');
+  } else if (shouldTransmit) {
+    setStatus('Streaming → ' + sink, 'on');
+  } else {
+    setStatus('Muted (Streaming → ' + sink + ')', 'warn');
+  }
+}
+
+function showConnectedUI() {
+  document.getElementById('btn-disconnect').style.display = '';
+  document.getElementById('btn-pause').style.display = '';
+  document.getElementById('talk-controls').style.display = 'flex';
+  if (document.pictureInPictureEnabled || (document.createElement('video').requestPictureInPicture)) {
+    document.getElementById('btn-pip').style.display = 'block';
+  }
+  updateAudioFeedState();
+}
+
+function stopMeter() {
+  if (rafId) cancelAnimationFrame(rafId);
+  document.getElementById('meter').style.width = '0%';
+}
+  
+// ── WebRTC connect ────────────────────────────────────────────────────────────
+async function connect() {
+  let sink = document.getElementById('sink-select').value;
+  const suffix = document.getElementById('device-suffix').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (suffix) {
+    const base = sink.split('_')[0]; // e.g. "voice"
+    sink = `${base}_${suffix}`;
+  }
+  const micId = document.getElementById('mic-select').value;
+  document.getElementById('btn-connect').disabled = true;
+  setStatus('Requesting microphone…', '');
+  
+  // getUserMedia requires a secure context (HTTPS or localhost)
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    const origin = window.location.origin;
+    setStatus(
+      '🔒 Secure context required. ' +
+      'Open ' + origin.replace('http://','https://') + ' (HTTPS) ' +
+      'and accept the self-signed certificate first.', 'err'
+    );
+    document.getElementById('btn-connect').disabled = false;
+    return;
+  }
+  
+  const constraints = {
+    audio: micId ? { deviceId: { exact: micId } } : true,
+    video: false
+  };
+  
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+  } catch(e) {
+    setStatus('Mic access denied: ' + e.message, 'err');
+    document.getElementById('btn-connect').disabled = false;
+    return;
+  }
+  
+  // Populate mics with proper labels now that we have permission
+  await refreshMics();
+  
+  // Set up Web Audio graph for digital gain control
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    sourceNode = audioCtx.createMediaStreamSource(stream);
+    gainNode = audioCtx.createGain();
+    
+    // Set initial gain from slider
+    const gainSliderVal = document.getElementById('gain-slider').value;
+    const gainVal = getGainValue(gainSliderVal);
+    gainNode.gain.value = gainVal;
+    
+    // Create destination node to stream over WebRTC
+    destNode = audioCtx.createMediaStreamDestination();
+    
+    // Connect nodes
+    sourceNode.connect(gainNode);
+    gainNode.connect(destNode);
+    
+    // Set up analyser connected to the GAIN output (so visual meter reflects boost)
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    gainNode.connect(analyser);
+    
+    startMeter();
+  } catch (err) {
+    console.error('Failed to initialize AudioContext:', err);
+    // fallback to raw stream if AudioContext fails
+    analyser = null;
+  }
+  
+  setStatus('Connecting to server…', '');
+  
+  pc = new RTCPeerConnection({
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' }
+    ]
+  });
+  
+  telemetryChannel = pc.createDataChannel("telemetry");
+  telemetryChannel.onopen = () => {
+    console.log("Telemetry Data Channel opened");
+  };
+  
+  const webrtcStream = (destNode && destNode.stream) ? destNode.stream : stream;
+  webrtcStream.getAudioTracks().forEach(t => pc.addTrack(t, webrtcStream));
+  
+  pc.ontrack = (event) => {
+    console.log("Browser WebRTC received outbound track:", event.track.kind);
+    if (event.track.kind === 'audio') {
+      const audioEl = document.createElement('audio');
+      audioEl.srcObject = event.streams[0] || new MediaStream([event.track]);
+      audioEl.autoplay = true;
+      audioEl.play().catch(e => console.warn("Audio autoplay blocked:", e));
+      document.body.appendChild(audioEl);
+    }
+  };
+  
+  pc.oniceconnectionstatechange = () => {
+    const s = pc.iceConnectionState;
+    if (s === 'connected' || s === 'completed') {
+      setStatus('Connected → ' + sink, 'on');
+      document.getElementById('connect-card')?.classList.remove('reconnecting');
+      showConnectedUI();
+    } else if (s === 'disconnected') {
+      setStatus('Reconnecting… (transient drop)', 'warn');
+      document.getElementById('connect-card')?.classList.add('reconnecting');
+    } else if (s === 'failed' || s === 'closed') {
+      setStatus('Disconnected (' + s + ')', 'err');
+      document.getElementById('connect-card')?.classList.remove('reconnecting');
+    }
+  };
+  
+  const offer = await pc.createOffer({ offerToReceiveAudio: true });
+  await pc.setLocalDescription(offer);
+  
+  // Wait for ICE gathering
+  await new Promise(r => {
+    if (pc.iceGatheringState === 'complete') return r();
+    pc.onicegatheringstatechange = () => {
+      if (pc.iceGatheringState === 'complete') r();
+    };
+    setTimeout(r, 3000); // max 3s
+  });
+  
+  const latencyVal = parseInt(document.getElementById('latency-select').value, 10) || 50;
+  const resp = await fetch('/offer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sdp:     pc.localDescription.sdp,
+      type:    pc.localDescription.type,
+      sink:    sink,
+      latency: latencyVal
+    })
+  });
+  const data = await resp.json();
+  peerId = data.peer_id;
+  await pc.setRemoteDescription({ type: data.type, sdp: data.sdp });
+  setStatus('Streaming → ' + sink, 'on');
+  showConnectedUI();
+  refreshPeers();
+}
+  
+async function disconnect() {
+  document.getElementById('connect-card')?.classList.remove('reconnecting');
+  if (peerId) {
+    await fetch('/peer/' + peerId, { method: 'DELETE' }).catch(() => {});
+    peerId = null;
+  }
+  if (pc) { pc.close(); pc = null; }
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (audioCtx) {
+    try { audioCtx.close(); } catch(e) {}
+    audioCtx = null;
+  }
+  gainNode = null;
+  sourceNode = null;
+  destNode = null;
+  analyser = null;
+  stopMeter();
+  
+  const btnPip = document.getElementById('btn-pip');
+  if (btnPip) btnPip.style.display = 'none';
+  stopPipStream();
+
+  document.getElementById('btn-connect').disabled = false;
+  document.getElementById('btn-disconnect').style.display = 'none';
+  document.getElementById('btn-pause').style.display = 'none';
+  document.getElementById('talk-controls').style.display = 'none';
+  
+  isPaused = false;
+  isHolding = false;
+  isLocked = false;
+  
+  const btnPause = document.getElementById('btn-pause');
+  btnPause.textContent = '⏸ Pause Audio';
+  btnPause.classList.remove('paused');
+  btnPause.classList.add('warning');
+
+  const btnLock = document.getElementById('btn-lock');
+  if (btnLock) {
+    btnLock.classList.remove('locked');
+    btnLock.textContent = '🔓 Mic Unlocked (Hold to Talk)';
+  }
+
+  setStatus('Disconnected', '');
+  refreshPeers();
+}
+
+async function togglePause() {
+  if (!stream && !isPaused) return;
+  isPaused = !isPaused;
+  
+  if (isPaused) {
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+    updateAudioFeedState();
+  } else {
+    const btnPause = document.getElementById('btn-pause');
+    btnPause.disabled = true;
+    setStatus('Reconnecting mic…', '');
+    const micId = document.getElementById('mic-select').value;
+    const constraints = {
+      audio: micId ? { deviceId: { exact: micId } } : true,
+      video: false
+    };
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+      if (sourceNode) sourceNode.disconnect();
+      sourceNode = audioCtx.createMediaStreamSource(stream);
+      sourceNode.connect(gainNode);
+      updateAudioFeedState();
+    } catch(e) {
+      setStatus('Mic resume failed: ' + e.message, 'err');
+      isPaused = true;
+      updateAudioFeedState();
+    } finally {
+      btnPause.disabled = false;
+    }
+  }
+}
+
+function toggleLock() {
+  if (!stream) return;
+  isLocked = !isLocked;
+  updateAudioFeedState();
+}
+
+async function refreshPeers() {
+  try {
+    const r = await fetch('/sinks');
+    const d = await r.json();
+    const ul = document.getElementById('peers-list');
+    // Refresh sink dropdown
+    const sel = document.getElementById('sink-select');
+    const cur = sel.value;
+    sel.innerHTML = d.sinks.map(s =>
+      `<option value="${s}"${s===cur?' selected':''}>${s}</option>`
+    ).join('');
+    // Peers list
+    ul.innerHTML = d.peers.length
+      ? d.peers.map(p => `<li>🔗 ${p.peer_id} → <b>${p.sink}</b></li>`).join('')
+      : '<li>No active connections</li>';
+
+    // Populate dynamic Node selector
+    try {
+      const nodeSel = document.getElementById('global-node-selector');
+      if (nodeSel) {
+        const stateRes = await fetch('/api/state');
+        if (stateRes.ok) {
+          const stateData = await stateRes.json();
+          const nodes = stateData.nodes || {};
+          const curVal = nodeSel.value || window.targetNodeId || 'local';
+          let opts = '<option value="local"' + (curVal === 'local' ? ' selected' : '') + '>🟢 local (Host)</option>';
+          for (const [nid, ninfo] of Object.entries(nodes)) {
+            if (nid !== 'local') {
+              const label = `🟢 ${nid} (${ninfo.ip || 'online'})`;
+              opts += `<option value="${nid}"${curVal === nid ? ' selected' : ''}>${label}</option>`;
+            }
+          }
+          nodeSel.innerHTML = opts;
+        }
+      }
+    } catch(err) {}
+
+  } catch(e) {
+    document.getElementById('peers-list').innerHTML = '<li>Server unreachable</li>';
+  }
+}
+
+
+document.getElementById('btn-connect').onclick    = connect;
+document.getElementById('btn-disconnect').onclick  = disconnect;
+document.getElementById('btn-pause').onclick       = togglePause;
+document.getElementById('btn-lock').onclick        = toggleLock;
+document.getElementById('mic-select').onchange     = async () => {
+  if (pc) {
+    await disconnect();
+    await connect();
+  }
+};
+
+const btnTalk = document.getElementById('btn-talk');
+
+function handleTalkStart(e) {
+  if (e) e.preventDefault();
+  if (isPaused) return;
+  isHolding = true;
+  updateAudioFeedState();
+}
+
+function handleTalkEnd(e) {
+  if (e) e.preventDefault();
+  isHolding = false;
+  updateAudioFeedState();
+}
+
+btnTalk.addEventListener('mousedown', handleTalkStart);
+btnTalk.addEventListener('mouseup', handleTalkEnd);
+btnTalk.addEventListener('mouseleave', handleTalkEnd);
+
+btnTalk.addEventListener('touchstart', handleTalkStart);
+btnTalk.addEventListener('touchend', handleTalkEnd);
+btnTalk.addEventListener('touchcancel', handleTalkEnd);
+
+function getGainValue(sliderVal) {
+  const x = parseFloat(sliderVal);
+  if (x <= 40) {
+    return Math.pow(x / 40, 2);
+  } else {
+    return 1.0 + 49.0 * Math.pow((x - 40) / 60, 2);
+  }
+}
+
+// Handle gain slider input
+document.getElementById('gain-slider').oninput = (e) => {
+  const sliderVal = e.target.value;
+  const gainVal = getGainValue(sliderVal);
+  document.getElementById('gain-val').textContent = (gainVal < 1.0 ? gainVal.toFixed(2) : (gainVal <= 5.0 ? gainVal.toFixed(1) : Math.round(gainVal))) + 'x';
+  if (gainNode && !isPaused) {
+    gainNode.gain.value = gainVal;
+  }
+};
+
+// Handle threshold slider input
+document.getElementById('threshold-slider').oninput = (e) => {
+  const val = parseFloat(e.target.value);
+  gateThreshold = val;
+  document.getElementById('threshold-val').textContent = val.toFixed(1);
+  const marker = document.getElementById('threshold-marker');
+  if (marker) {
+    marker.style.left = (val * 2.5) + '%';
+  }
+  localStorage.setItem('gateThreshold', val.toString());
+};
+
+// Handle latency profile selection
+document.getElementById('latency-select').onchange = (e) => {
+  localStorage.setItem('latencyProfile', e.target.value);
+};
+
+// Initialize from localStorage
+(function() {
+  const savedThreshold = localStorage.getItem('gateThreshold');
+  if (savedThreshold !== null) {
+    gateThreshold = parseFloat(savedThreshold);
+    const slider = document.getElementById('threshold-slider');
+    if (slider) slider.value = Math.round(gateThreshold);
+    const valSpan = document.getElementById('threshold-val');
+    if (valSpan) valSpan.textContent = gateThreshold.toFixed(1);
+    const marker = document.getElementById('threshold-marker');
+    if (marker) marker.style.left = (gateThreshold * 2.5) + '%';
+  }
+  const savedLatency = localStorage.getItem('latencyProfile');
+  if (savedLatency !== null) {
+    const sel = document.getElementById('latency-select');
+    if (sel) sel.value = savedLatency;
+  }
+})();
+
+
+// ── Guacamole Integration ──────────────────────────────────────────────────
+let guac = null;
+let guacTunnel = null;
+const guacDisplay = document.getElementById('gui-display');
+let activeGuiDisplay = null;
+let activeGuiToken = null;
+
+window.activeGuiSessions = window.activeGuiSessions || {}; // Map token -> { command, node_id, display, token }
+window.activeSessionToken = window.activeSessionToken || null;
+
+function triggerGuiLaunch() {
+  const input = document.getElementById('gui-launch-input');
+  if (input && input.value.trim()) {
+    startGuiSession(input.value.trim());
+  }
+}
+
+async function startGuiSession(command) {
+  const container = document.getElementById('gui-display-container');
+  const width = container.clientWidth > 1024 ? container.clientWidth : 1920;
+  const height = container.clientHeight > 768 ? container.clientHeight : 1080;
+  
+  document.getElementById('gui-loading').style.display = 'flex';
+
+  
+  let node_id = window.targetNodeId || '';
+  const guiNodeSel = document.getElementById('gui-node-select');
+  const globalNodeSel = document.getElementById('global-node-selector');
+  if (guiNodeSel && guiNodeSel.value) {
+    node_id = guiNodeSel.value;
+  } else if (globalNodeSel && globalNodeSel.value) {
+    node_id = globalNodeSel.value;
+  } else {
+    const currentUrl = new URL(window.location.href);
+    if (currentUrl.searchParams.has('node')) {
+      node_id = currentUrl.searchParams.get('node');
+    }
+  }
+
+  try {
+    const resp = await fetch('/api/gui/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        command: command,
+        width: width,
+        height: height,
+        node_id: node_id
+      })
+    });
+    const data = await resp.json();
+    if (data.status === 'success') {
+      activeGuiDisplay = data.display;
+      activeGuiNode = node_id;
+      activeGuiToken = data.token;
+      
+      activeGuiSessions[data.token] = {
+        token: data.token,
+        command: command,
+        node_id: node_id,
+        display: data.display,
+        width: width,
+        height: height
+      };
+      
+      activeSessionToken = data.token;
+      renderGuiSessionTabs();
+      connectGuacamole(data.token, width, height);
+    } else {
+      alert("Failed to start GUI session: " + data.message);
+      document.getElementById('gui-loading').style.display = 'none';
+    }
+  } catch (err) {
+    console.error("Error starting GUI session:", err);
+    document.getElementById('gui-loading').style.display = 'none';
+  }
+}
+
+function renderGuiSessionTabs() {
+  const container = document.getElementById('gui-tabs-list');
+  const filterSel = document.getElementById('gui-tab-node-filter');
+  if (!container) return;
+  
+  const filterNode = filterSel ? filterSel.value : 'all';
+  let tokens = Object.keys(activeGuiSessions);
+  
+  if (filterNode !== 'all') {
+    tokens = tokens.filter(token => {
+      const s = activeGuiSessions[token];
+      return s.node_id === filterNode || (filterNode === 'local' && (!s.node_id || s.node_id === 'local'));
+    });
+  }
+  
+  if (tokens.length === 0) {
+    container.innerHTML = `<span style="font-size: 0.72rem; color: var(--muted); font-style: italic;">No active sessions for [${filterNode}]</span>`;
+    return;
+  }
+  
+  container.innerHTML = tokens.map(token => {
+    const s = activeGuiSessions[token];
+    const isActive = token === activeSessionToken;
+    const activeStyle = isActive 
+      ? 'background: rgba(137,180,250,0.25); border-color: #89b4fa; color: #89b4fa; font-weight: 700;' 
+      : 'background: rgba(255,255,255,0.05); border-color: var(--border); color: var(--muted);';
+    
+    return `
+      <div style="display: flex; align-items: center; gap: 0.35rem; font-family: monospace; font-size: 0.72rem; padding: 0.2rem 0.5rem; border-radius: 6px 6px 0 0; border: 1px solid var(--border); border-bottom: none; cursor: pointer; ${activeStyle}" onclick="switchGuiSessionTab('${token}')">
+        <span>🚀 <b>${s.command}</b> (${s.node_id})</span>
+        <span style="font-size: 0.65rem; color: #f38ba8; cursor: pointer; padding: 0 0.15rem; font-weight: bold;" onclick="event.stopPropagation(); closeGuiSessionTab('${token}')">✕</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function switchGuiSessionTab(token) {
+  if (!activeGuiSessions[token]) return;
+  activeSessionToken = token;
+  localStorage.setItem('last_active_gui_token', token);
+  const s = activeGuiSessions[token];
+  activeGuiDisplay = s.display;
+  activeGuiNode = s.node_id;
+  activeGuiToken = s.token;
+  renderGuiSessionTabs();
+
+  // Sync resolution dropdown to saved per-app preference
+  const savedRes = getSavedAppResolution(s.command);
+  const resSelect = document.getElementById('gui-res-select');
+  if (resSelect && savedRes) {
+    resSelect.value = savedRes;
+    if (savedRes !== 'auto' && savedRes.includes('x')) {
+      const parts = savedRes.split('x').map(p => parseInt(p.trim()));
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        window.resizeNativeGuiResolution(parts[0], parts[1]);
+      }
+    } else {
+      window.resizeNativeGuiResolution();
+    }
+  }
+
+  document.getElementById('gui-loading').style.display = 'flex';
+  connectGuacamole(s.token, s.width, s.height);
+}
+
+
+
+async function closeGuiSessionTab(token) {
+  const s = activeGuiSessions[token];
+  if (!s) return;
+  
+  try {
+    await fetch('/api/gui/stop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ display: s.display, node_id: s.node_id })
+    });
+  } catch(e) {
+    console.error("Failed to stop GUI session:", e);
+  }
+  
+  delete activeGuiSessions[token];
+  const remainingTokens = Object.keys(activeGuiSessions);
+  
+  if (token === activeSessionToken) {
+    if (rfb) {
+      try { rfb.disconnect(); } catch(e) {}
+      rfb = null;
+    }
+    const targetElem = document.getElementById('gui-display');
+    if (targetElem) targetElem.innerHTML = '';
+    
+    if (remainingTokens.length > 0) {
+      switchGuiSessionTab(remainingTokens[remainingTokens.length - 1]);
+    } else {
+      activeSessionToken = null;
+      activeGuiDisplay = null;
+      activeGuiToken = null;
+      document.getElementById('gui-loading').style.display = 'none';
+      renderGuiSessionTabs();
+    }
+  } else {
+    renderGuiSessionTabs();
+  }
+}
+
+let guiAudioMuted = false;
+
+window.toggleGuiAudio = function() {
+  guiAudioMuted = !guiAudioMuted;
+  const btn = document.getElementById('btn-gui-audio-toggle');
+  
+  // Mute/unmute all active WebRTC audio elements
+  const audioElems = document.querySelectorAll('audio');
+  audioElems.forEach(a => a.muted = guiAudioMuted);
+  
+  // Also send mute command to patchbay link
+  if (activeGuiNode) {
+    const cleanNid = activeGuiNode.replace('node-', '').replace('node_', '');
+    const srcId = `src_${cleanNid}_gui_sink`;
+    const gainVal = guiAudioMuted ? 0.0 : 1.0;
+    fetch('http://127.0.0.1:8095/api/link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source_id: srcId, endpoint_id: 'end_tp_media_sink', gain: gainVal })
+    }).catch(()=>{});
+  }
+
+  if (btn) {
+    if (guiAudioMuted) {
+      btn.textContent = '🔇 Audio: OFF';
+      btn.style.background = 'rgba(243,139,168,0.15)';
+      btn.style.borderColor = '#f38ba8';
+      btn.style.color = '#f38ba8';
+    } else {
+      btn.textContent = '🔊 Audio: ON';
+      btn.style.background = 'rgba(249,226,175,0.15)';
+      btn.style.borderColor = '#f9e2af';
+      btn.style.color = '#f9e2af';
+    }
+  }
+};
+const toggleGuiAudio = window.toggleGuiAudio;
+
+window.toggleGuiFitScreen = function() {
+  if (rfb) {
+    rfb.scaleViewport = true;
+    const targetElem = document.getElementById('gui-display');
+    const canvas = targetElem ? targetElem.querySelector('canvas') : null;
+    if (canvas) {
+      canvas.style.setProperty('width', '100%', 'important');
+      canvas.style.setProperty('height', '100%', 'important');
+      canvas.style.setProperty('max-width', '100%', 'important');
+      canvas.style.setProperty('max-height', '100%', 'important');
+      canvas.style.setProperty('object-fit', 'fill', 'important');
+    }
+  }
+};
+const toggleGuiFitScreen = window.toggleGuiFitScreen;
+
+window.resizeNativeGuiResolution = async function(targetWidth, targetHeight) {
+  let s = (activeSessionToken && activeGuiSessions[activeSessionToken]) ? activeGuiSessions[activeSessionToken] : null;
+  if (!s && activeGuiDisplay) {
+    s = { display: activeGuiDisplay, node_id: activeGuiNode || 'local' };
+  }
+  if (!s && Object.keys(activeGuiSessions).length > 0) {
+    s = activeGuiSessions[Object.keys(activeGuiSessions)[0]];
+  }
+  
+  if (!s || !s.display) {
+    alert("No active GUI session selected to resize.");
+    return;
+  }
+
+  const container = document.getElementById('gui-display-container');
+  const containerW = container ? container.clientWidth : 1024;
+  const containerH = container ? container.clientHeight : 768;
+
+  const screenW = targetWidth || (document.fullscreenElement ? window.screen.width : containerW);
+  const screenH = targetHeight || (document.fullscreenElement ? window.screen.height : containerH);
+
+
+  try {
+    const res = await fetch('/api/gui/resize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        display: s.display,
+        node_id: s.node_id || 'local',
+        width: screenW,
+        height: screenH
+      })
+    });
+    const data = await res.json();
+    if (data.status === 'success') {
+
+      console.log(`Native GUI display :${s.display} resized to ${data.width}x${data.height}`);
+      if (rfb) {
+        rfb.scaleViewport = true;
+      }
+    } else {
+      alert(`Resize failed: ${data.message || 'unknown error'}`);
+    }
+  } catch (err) {
+    console.error("Resize request error:", err);
+  }
+};
+
+function getSavedAppResolution(cmd) {
+  if (!cmd) return null;
+  const cleanCmd = cmd.trim().split(' ')[0].toLowerCase();
+  const savedMap = JSON.parse(localStorage.getItem('gui_app_resolutions') || '{}');
+  return savedMap[cleanCmd] || localStorage.getItem('gui_global_resolution') || 'auto';
+}
+
+function saveAppResolution(cmd, resVal) {
+  if (!cmd) return;
+  const cleanCmd = cmd.trim().split(' ')[0].toLowerCase();
+  const savedMap = JSON.parse(localStorage.getItem('gui_app_resolutions') || '{}');
+  savedMap[cleanCmd] = resVal;
+  localStorage.setItem('gui_app_resolutions', JSON.stringify(savedMap));
+  localStorage.setItem('gui_global_resolution', resVal);
+}
+
+window.handleResolutionSelectChange = function(val) {
+  let targetW, targetH;
+  if (val === 'auto') {
+    window.resizeNativeGuiResolution();
+  } else if (val === 'custom') {
+    const customRes = prompt("Enter target resolution (e.g. 1920x1080, 2560x1440):", "1920x1080");
+    if (customRes && customRes.includes('x')) {
+      const parts = customRes.split('x').map(p => parseInt(p.trim()));
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        targetW = parts[0];
+        targetH = parts[1];
+        window.resizeNativeGuiResolution(targetW, targetH);
+      } else {
+        alert("Invalid resolution format. Please use WIDTHxHEIGHT (e.g., 1920x1080).");
+        return;
+      }
+    } else return;
+  } else if (val && val.includes('x')) {
+    const parts = val.split('x').map(p => parseInt(p.trim()));
+    if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+      targetW = parts[0];
+      targetH = parts[1];
+      window.resizeNativeGuiResolution(targetW, targetH);
+    }
+  }
+
+  // Save selection per app & globally
+  let activeCmd = null;
+  if (activeSessionToken && activeGuiSessions[activeSessionToken]) {
+    activeCmd = activeGuiSessions[activeSessionToken].command;
+  }
+  if (activeCmd) {
+    saveAppResolution(activeCmd, val);
+  }
+};
+
+
+
+
+
+
+
+window.popoutGuiSession = function() {
+  let s = (activeSessionToken && activeGuiSessions[activeSessionToken]) ? activeGuiSessions[activeSessionToken] : null;
+  if (!s && activeGuiDisplay) {
+    s = { display: activeGuiDisplay, node_id: activeGuiNode || 'local', token: activeGuiToken };
+  }
+  if (s && s.token) {
+    const nodeParam = s.node_id ? `&node=${encodeURIComponent(s.node_id)}` : '';
+    const popoutUrl = `/vnc?token=${encodeURIComponent(s.token)}${nodeParam}`;
+    window.open(popoutUrl, `vnc_popout_${s.display}`, 'width=1920,height=1080,menubar=no,toolbar=no,location=no,status=no');
+  } else {
+    alert("No active GUI session selected to pop out.");
+  }
+};
+
+
+window.toggleGuiFullscreen = function() {
+  const container = document.getElementById('gui-display-container');
+  if (!container) return;
+  if (!document.fullscreenElement) {
+    if (container.requestFullscreen) container.requestFullscreen();
+    else if (container.webkitRequestFullscreen) container.webkitRequestFullscreen();
+  } else {
+    if (document.exitFullscreen) document.exitFullscreen();
+  }
+};
+const toggleGuiFullscreen = window.toggleGuiFullscreen;
+
+let escHoldTimer = null;
+let escProgressInterval = null;
+
+// Hold 'Escape' key for 1.5s to exit fullscreen (allowing quick ESC presses to be sent directly to remote app)
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.fullscreenElement) {
+    // Intercept single Escape press to allow remote apps (Vim, Neovim, games) to capture ESC
+    e.stopImmediatePropagation();
+    
+    if (!escHoldTimer) {
+      let progress = 0;
+      const toast = document.getElementById('gui-esc-hold-toast');
+      const bar = document.getElementById('gui-esc-hold-bar');
+      if (toast) toast.style.display = 'flex';
+      
+      escProgressInterval = setInterval(() => {
+        progress += 10;
+        if (bar) bar.style.width = `${progress}%`;
+      }, 150);
+
+      escHoldTimer = setTimeout(() => {
+        if (document.exitFullscreen) document.exitFullscreen();
+        if (toast) toast.style.display = 'none';
+        if (bar) bar.style.width = '0%';
+        clearInterval(escProgressInterval);
+        escHoldTimer = null;
+      }, 1500);
+    }
+  }
+}, true);
+
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'Escape' && escHoldTimer) {
+    clearTimeout(escHoldTimer);
+    clearInterval(escProgressInterval);
+    escHoldTimer = null;
+    const toast = document.getElementById('gui-esc-hold-toast');
+    const bar = document.getElementById('gui-esc-hold-bar');
+    if (toast) toast.style.display = 'none';
+    if (bar) bar.style.width = '0%';
+  }
+}, true);
+
+// Handle fullscreen change events to update noVNC viewport scaling cleanly
+document.addEventListener('fullscreenchange', () => {
+  const isFull = !!document.fullscreenElement;
+  if (rfb) {
+    rfb.scaleViewport = true;
+    rfb.clipViewport = false;
+    rfb.showDotCursor = true;
+  }
+
+  // Auto-trigger native display resolution matching on fullscreen toggle
+  if (window.resizeNativeGuiResolution) {
+    window.resizeNativeGuiResolution();
+  }
+
+  // Request browser Keyboard Lock for system keys (ESC, Alt+Tab, Super) in Fullscreen
+  if (isFull && navigator.keyboard && navigator.keyboard.lock) {
+    navigator.keyboard.lock(["Escape"]).catch(err => console.log("Keyboard lock error:", err));
+  } else if (!isFull && navigator.keyboard && navigator.keyboard.unlock) {
+    navigator.keyboard.unlock();
+  }
+
+
+  
+  const enforceScaling = () => {
+    const container = document.getElementById('gui-display-container');
+    const guiDisplay = document.getElementById('gui-display');
+    const canvas = document.querySelector('#gui-display canvas');
+    
+    if (container) {
+      container.style.setProperty('width', isFull ? '100vw' : '100%', 'important');
+      container.style.setProperty('height', isFull ? '100vh' : '75vh', 'important');
+      container.style.setProperty('max-width', isFull ? '100vw' : '100%', 'important');
+      container.style.setProperty('max-height', isFull ? '100vh' : 'none', 'important');
+    }
+    if (guiDisplay) {
+      guiDisplay.style.setProperty('width', isFull ? '100vw' : '100%', 'important');
+      guiDisplay.style.setProperty('height', isFull ? '100vh' : '100%', 'important');
+      guiDisplay.querySelectorAll('*').forEach(el => {
+        el.style.setProperty('width', isFull ? '100vw' : '100%', 'important');
+        el.style.setProperty('height', isFull ? '100vh' : '100%', 'important');
+        el.style.setProperty('max-width', isFull ? '100vw' : '100%', 'important');
+        el.style.setProperty('max-height', isFull ? '100vh' : '100%', 'important');
+        el.style.setProperty('object-fit', 'fill', 'important');
+      });
+    }
+
+    const canvasElem = document.querySelector('#gui-display canvas');
+    if (canvasElem && isFull) {
+      const screenW = window.innerWidth;
+      const screenH = window.innerHeight;
+      const origW = canvasElem.width || 800;
+      const origH = canvasElem.height || 600;
+      const scaleX = screenW / origW;
+      const scaleY = screenH / origH;
+      canvasElem.style.setProperty('transform', `scale(${scaleX}, ${scaleY})`, 'important');
+      canvasElem.style.setProperty('transform-origin', 'top left', 'important');
+    } else if (canvasElem) {
+      canvasElem.style.transform = 'none';
+    }
+
+
+  };
+
+  enforceScaling();
+  setTimeout(enforceScaling, 50);
+  setTimeout(enforceScaling, 150);
+  setTimeout(enforceScaling, 300);
+});
+
+
+
+
+
+
+
+
+let rfb = null;
+
+function connectGuacamole(token, width, height) {
+  if (rfb) {
+    try { rfb.disconnect(); } catch(e) {}
+    rfb = null;
+  }
+  
+  if (!window.RFB) {
+    console.log("Waiting for noVNC RFB module initialization...");
+    setTimeout(() => connectGuacamole(token, width, height), 200);
+    return;
+  }
+
+  const targetElem = document.getElementById('gui-display');
+  if (!targetElem) {
+    console.error("gui-display element not found in DOM");
+    return;
+  }
+
+  const wsProto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  const nodeParam = activeGuiNode ? `&node=${encodeURIComponent(activeGuiNode)}` : '';
+  const wsUrl = `${wsProto}://${window.location.host}/ws/guac?token=${encodeURIComponent(token)}${nodeParam}`;
+  
+  targetElem.innerHTML = '';
+  
+  try {
+    rfb = new window.RFB(targetElem, wsUrl, { wsProtocols: ['binary'] });
+    
+    rfb.scaleViewport = true;
+    rfb.clipViewport = false;
+    rfb.resizeSession = true;
+    rfb.showDotCursor = true;
+    
+    rfb.addEventListener('connect', () => {
+      console.log("noVNC RFB Connected!");
+      document.getElementById('gui-loading').style.display = 'none';
+      if (rfb) {
+        rfb.scaleViewport = true;
+        rfb.showDotCursor = true;
+      }
+      const canvas = targetElem.querySelector('canvas');
+      if (canvas) {
+        canvas.style.setProperty('width', '100%', 'important');
+        canvas.style.setProperty('height', '100%', 'important');
+        canvas.style.setProperty('max-width', '100%', 'important');
+        canvas.style.setProperty('max-height', '100%', 'important');
+        canvas.style.setProperty('object-fit', 'fill', 'important');
+        canvas.style.setProperty('cursor', 'default', 'important');
+      }
+      const kbd = document.getElementById('gui-keyboard-helper');
+      if (kbd) kbd.focus();
+
+      // Trigger resolution matching immediately after noVNC socket connects
+      setTimeout(() => {
+        if (window.resizeNativeGuiResolution) {
+          const s = (activeSessionToken && activeGuiSessions[activeSessionToken]) ? activeGuiSessions[activeSessionToken] : null;
+          const savedRes = s ? getSavedAppResolution(s.command) : null;
+          if (savedRes && savedRes !== 'auto' && savedRes.includes('x')) {
+            const parts = savedRes.split('x').map(p => parseInt(p.trim()));
+            if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+              window.resizeNativeGuiResolution(parts[0], parts[1]);
+              return;
+            }
+          }
+          window.resizeNativeGuiResolution();
+        }
+      }, 200);
+    });
+
+
+
+
+
+    rfb.addEventListener('disconnect', (e) => {
+      console.log(`noVNC RFB Disconnected: clean=${e.detail.clean}`);
+      document.getElementById('gui-loading').style.display = 'none';
+      // Auto-reconnect if tab was unfocused/refocused and active token exists
+      if (!e.detail.clean && activeSessionToken === token) {
+        setTimeout(() => {
+          if (activeSessionToken === token && (!rfb || rfb._rfbConnectionState === 'disconnected')) {
+            console.log("Tab refocused / WebSocket dropped — reconnecting noVNC RFB...");
+            connectGuacamole(token, width, height);
+          }
+        }, 1000);
+      }
+    });
+    
+  } catch (err) {
+    console.error("noVNC initialization error:", err);
+    document.getElementById('gui-loading').style.display = 'none';
+  }
+}
+
+// Global visibility listener for Chrome background tab tab-throttling & sleep recovery
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && activeSessionToken) {
+    const s = activeGuiSessions[activeSessionToken];
+    if (s && (!rfb || rfb._rfbConnectionState === 'disconnected')) {
+      console.log("Page visible again — re-attaching active GUI session canvas...");
+      document.getElementById('gui-loading').style.display = 'flex';
+      connectGuacamole(s.token, s.width, s.height);
+    } else if (window.resizeNativeGuiResolution) {
+      // Instant Viewport Reset: Reset Xvnc resolution to main pane container bounds on return
+      console.log("Returned to main portal tab — resetting display resolution to container pane bounds");
+      window.resizeNativeGuiResolution();
+    }
+  }
+});
+
+
+
+function onGuiNodeChange(node) {
+  window.targetNodeId = node;
+  const label = document.getElementById('waypipe-current-node-label');
+  if (label) label.textContent = node;
+  loadWaypipeAppsGrid();
+}
+
+async function populateGuiNodeSelect() {
+  const select = document.getElementById('gui-node-select');
+  if (!select) return;
+  try {
+    const res = await fetch('/api/tmux/nodes');
+    const data = await res.json();
+    if (data.nodes && data.nodes.length > 0) {
+      const currentVal = select.value || 'local';
+      const seen = new Set();
+      let optionsHtml = '';
+      
+      data.nodes.forEach(n => {
+        let rawId = typeof n === 'object' ? (n.node_id || n.id || n.name) : n;
+        if (!rawId) return;
+        
+        let cleanId = rawId.replace(/_workspace|_audio/g, '').replace(/^node-/, '');
+        if (cleanId === 'Local Node (Localhost)' || cleanId === 'localhost' || cleanId === '127.0.0.1') {
+          cleanId = 'local';
+        }
+        
+        if (!seen.has(cleanId)) {
+          seen.add(cleanId);
+          const label = cleanId === 'local' ? '🟢 local (Host)' : `🟢 node-${cleanId}`;
+          optionsHtml += `<option value="${cleanId}" ${cleanId === currentVal ? 'selected' : ''}>${label}</option>`;
+        }
+      });
+      if (optionsHtml && select.options.length <= 1) select.innerHTML = optionsHtml;
+    }
+  } catch(e) {
+    console.warn("Failed to dynamically fetch GUI SSH nodes:", e);
+  }
+}
+
+window.loadWaypipeAppsGrid = async function() {
+  const grid = document.getElementById('waypipe-apps-grid');
+  const label = document.getElementById('waypipe-current-node-label');
+  if (!grid) return;
+
+  const guiNodeSel = document.getElementById('gui-node-select');
+  let targetNode = (guiNodeSel && guiNodeSel.value) ? guiNodeSel.value : (window.targetNodeId || 'local');
+
+  if (label) label.textContent = targetNode;
+
+  try {
+    const res = await fetch(`/api/waypipe/apps?node_id=${encodeURIComponent(targetNode)}`);
+    const data = await res.json();
+    const appsList = (data && data.status === 'success' && data.apps && data.apps.length > 0) ? data.apps : [
+      {"name": "Alacritty Terminal", "cmd": "alacritty"},
+      {"name": "Chromium Browser", "cmd": "chromium"},
+      {"name": "Firefox Browser", "cmd": "firefox"},
+      {"name": "Thunar File Manager", "cmd": "thunar"},
+      {"name": "Ghostty Terminal", "cmd": "ghostty"},
+      {"name": "Obsidian Notes", "cmd": "obsidian"}
+    ];
+
+    grid.innerHTML = appsList.map(app => {
+      const cleanCmd = (app.cmd || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const cleanName = (app.name || app.cmd || 'App').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return `
+        <button class="obsidian-btn" style="width: auto; min-height: 26px; padding: 0.2rem 0.55rem; font-size: 0.72rem; background: rgba(137,180,250,0.12); border-color: rgba(137,180,250,0.3); color: #cdd6f4; font-weight: 500;" data-cmd="${cleanCmd}" onclick="document.getElementById('gui-launch-input').value=this.getAttribute('data-cmd'); startGuiSession(this.getAttribute('data-cmd'));">
+          🚀 ${cleanName}
+        </button>
+      `;
+    }).join('');
+  } catch(e) {
+    console.error("Error loading Waypipe apps grid:", e);
+    const fallbackApps = [
+      {"name": "Alacritty Terminal", "cmd": "alacritty"},
+      {"name": "Chromium Browser", "cmd": "chromium"},
+      {"name": "Firefox Browser", "cmd": "firefox"},
+      {"name": "Thunar File Manager", "cmd": "thunar"},
+      {"name": "Ghostty Terminal", "cmd": "ghostty"},
+      {"name": "Obsidian Notes", "cmd": "obsidian"}
+    ];
+    grid.innerHTML = fallbackApps.map(app => `
+      <button class="obsidian-btn" style="width: auto; min-height: 26px; padding: 0.2rem 0.55rem; font-size: 0.72rem; background: rgba(137,180,250,0.12); border-color: rgba(137,180,250,0.3); color: #cdd6f4; font-weight: 500;" data-cmd="${app.cmd}" onclick="document.getElementById('gui-launch-input').value=this.getAttribute('data-cmd'); startGuiSession(this.getAttribute('data-cmd'));">
+        🚀 ${app.name}
+      </button>
+    `).join('');
+  }
+  
+  populateGuiNodeSelect();
+};
+const loadWaypipeAppsGrid = window.loadWaypipeAppsGrid;
+
+
+
+window.toggleWorkspacePanel = function() {
+  const termWrap = document.getElementById('terminal-container-wrap');
+  const btnToggle = document.getElementById('btn-toggle-terminal');
+  if (!termWrap) return;
+  
+  const isHidden = getComputedStyle(termWrap).display === 'none';
+  if (isHidden) {
+    termWrap.style.setProperty('display', 'flex', 'important');
+    if (btnToggle) btnToggle.textContent = 'Hide Panel';
+    if (!term) initTerminal();
+  } else {
+    termWrap.style.setProperty('display', 'none', 'important');
+    if (btnToggle) btnToggle.textContent = 'Show Panel';
+  }
+};
+const toggleWorkspacePanel = window.toggleWorkspacePanel;
+
+window.toggleWorkspaceTab = function(tab) {
+  const btnTabTerminal = document.getElementById('btn-tab-terminal');
+  const btnTabGui = document.getElementById('btn-tab-gui');
+  const tabContentTerminal = document.getElementById('tab-content-terminal');
+  const tabContentGui = document.getElementById('tab-content-gui');
+  const termWrap = document.getElementById('terminal-container-wrap');
+  const btnToggle = document.getElementById('btn-toggle-terminal');
+
+  // Ensure workspace container wrap is open when switching tabs
+  if (termWrap) {
+    termWrap.style.display = 'flex';
+    if (btnToggle) btnToggle.textContent = 'Hide Panel';
+  }
+
+  if (tab === 'terminal') {
+    if (btnTabTerminal) btnTabTerminal.classList.add('active-state');
+    if (btnTabGui) btnTabGui.classList.remove('active-state');
+    if (tabContentTerminal) tabContentTerminal.style.setProperty('display', 'flex', 'important');
+    if (tabContentGui) tabContentGui.style.setProperty('display', 'none', 'important');
+    if (!term) {
+      initTerminal();
+    } else {
+      if (term) term.focus();
+    }
+  } else if (tab === 'gui') {
+    if (btnTabGui) btnTabGui.classList.add('active-state');
+    if (btnTabTerminal) btnTabTerminal.classList.remove('active-state');
+    if (tabContentTerminal) tabContentTerminal.style.setProperty('display', 'none', 'important');
+    if (tabContentGui) tabContentGui.style.setProperty('display', 'flex', 'important');
+    loadWaypipeAppsGrid();
+    setTimeout(() => {
+      const input = document.getElementById('gui-launch-input');
+      if (input) input.focus();
+    }, 50);
+  }
+};
+const toggleWorkspaceTab = window.toggleWorkspaceTab;
+
+async function refreshActiveGuiSessions() {
+  try {
+    const res = await fetch('/api/gui/sessions');
+    const data = await res.json();
+    if (data.sessions && data.sessions.length > 0) {
+      const serverTokens = new Set();
+      data.sessions.forEach(s => {
+        if (s.token) {
+          serverTokens.add(s.token);
+          if (!activeGuiSessions[s.token]) {
+            activeGuiSessions[s.token] = {
+              token: s.token,
+              command: s.command || `Display :${s.display}`,
+              node_id: s.node_id || 'local',
+              display: s.display,
+              width: 1024,
+              height: 768
+            };
+          }
+        }
+      });
+
+      // Remove terminated sessions from activeGuiSessions
+      Object.keys(activeGuiSessions).forEach(tk => {
+        if (!serverTokens.has(tk)) {
+          delete activeGuiSessions[tk];
+        }
+      });
+
+      renderGuiSessionTabs();
+
+      const savedToken = localStorage.getItem('last_active_gui_token');
+      const tokens = Object.keys(activeGuiSessions);
+      if (tokens.length > 0 && !activeSessionToken) {
+        if (savedToken && activeGuiSessions[savedToken]) {
+          switchGuiSessionTab(savedToken);
+        } else {
+          switchGuiSessionTab(tokens[0]);
+        }
+      }
+    } else {
+      activeGuiSessions = {};
+      renderGuiSessionTabs();
+    }
+  } catch(e) {
+    console.error("Failed to restore active GUI sessions:", e);
+  }
+}
+
+
+
+function initGuiControls() {
+  refreshActiveGuiSessions();
+  setInterval(refreshActiveGuiSessions, 3000);
+  loadWaypipeAppsGrid();
+
+  const btnTabTerminal = document.getElementById('btn-tab-terminal');
+  const btnTabGui = document.getElementById('btn-tab-gui');
+  const btnToggleTerminal = document.getElementById('btn-toggle-terminal');
+
+  if (btnToggleTerminal) {
+    btnToggleTerminal.addEventListener('click', () => toggleWorkspacePanel());
+  }
+
+  if (btnTabTerminal && btnTabGui) {
+    btnTabTerminal.addEventListener('click', () => toggleWorkspaceTab('terminal'));
+    btnTabGui.addEventListener('click', () => toggleWorkspaceTab('gui'));
+  }
+
+  const btnGuiLaunch = document.getElementById('btn-gui-launch');
+  const guiLaunchInput = document.getElementById('gui-launch-input');
+  const btnGuiStop = document.getElementById('btn-gui-stop');
+
+  window.triggerGuiLaunch = function() {
+    const guiLaunchInput = document.getElementById('gui-launch-input');
+    const cmd = guiLaunchInput ? guiLaunchInput.value.trim() : '';
+    if (cmd) startGuiSession(cmd);
+  };
+
+  if (btnGuiLaunch && guiLaunchInput) {
+    btnGuiLaunch.addEventListener('click', () => window.triggerGuiLaunch());
+
+    guiLaunchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        window.triggerGuiLaunch();
+      }
+    });
+  }
+
+
+  if (btnGuiStop) {
+    btnGuiStop.addEventListener('click', async () => {
+      if (activeGuiDisplay) {
+        try {
+          await fetch('/api/gui/stop', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ display: activeGuiDisplay })
+          });
+          if (guac) {
+            guac.disconnect();
+            guac = null;
+          }
+          guacDisplay.innerHTML = '';
+          activeGuiDisplay = null;
+          activeGuiToken = null;
+          document.getElementById('gui-loading').style.display = 'none';
+        } catch (e) {
+          console.error("Failed to stop GUI session:", e);
+        }
+      }
+    });
+  }
+
+  document.querySelectorAll('.gui-mod-btn').forEach(btn => {
+    let isPressed = false;
+    btn.addEventListener('click', () => {
+      const keysym = parseInt(btn.getAttribute('data-key'));
+      isPressed = !isPressed;
+      btn.classList.toggle('active-state', isPressed);
+      if (guac) {
+        guac.sendKeyEvent(keysym, isPressed);
+      }
+    });
+  });
+
+  const kbTrigger = document.getElementById('btn-gui-keyboard-trigger');
+  const kbHelper = document.getElementById('gui-keyboard-helper');
+
+  if (kbTrigger && kbHelper) {
+    kbTrigger.addEventListener('click', () => {
+      kbHelper.focus();
+      kbHelper.select();
+    });
+
+    kbHelper.addEventListener('input', (e) => {
+      const text = e.target.value;
+      if (guac) {
+        for (let i = 0; i < text.length; i++) {
+          const charCode = text.charCodeAt(i);
+          guac.sendKeyEvent(charCode, true);
+          guac.sendKeyEvent(charCode, false);
+        }
+      }
+      kbHelper.value = '';
+    });
+
+    kbHelper.addEventListener('keydown', (e) => {
+      if (!guac) return;
+      if (e.key === 'Backspace') {
+        guac.sendKeyEvent(65288, true); // Backspace keysym: 0xff08 = 65288
+        guac.sendKeyEvent(65288, false);
+      } else if (e.key === 'Enter') {
+        guac.sendKeyEvent(65293, true); // Enter keysym: 0xff0d = 65293
+        guac.sendKeyEvent(65293, false);
+      }
+    });
+  }
+}
+
+// ── Audio Routing Profiles ──────────────────────────────────────────────────
+async function refreshProfiles() {
+  try {
+    const r = await fetch('/api/profiles');
+    const d = await r.json();
+    const select = document.getElementById('profile-select');
+    const label = document.getElementById('current-profile-label');
+    const dot = document.getElementById('profile-dot');
+    
+    const curVal = select.value;
+    
+    const profiles = Object.values(d.profiles || {});
+    select.innerHTML = profiles.map(p => 
+      `<option value="${p.id}"${p.id === curVal ? ' selected' : ''}>${p.name}</option>`
+    ).join('');
+    if (profiles.length === 0) {
+      select.innerHTML = '<option value="">No profiles configured</option>';
+    }
+    
+    const activeId = d.active_profile_id;
+    if (activeId && d.profiles && d.profiles[activeId]) {
+      label.textContent = d.profiles[activeId].name;
+      dot.style.background = 'var(--green)';
+      if (!select.value) select.value = activeId;
+    } else {
+      label.textContent = 'none (manual)';
+      dot.style.background = 'var(--yellow)';
+    }
+  } catch (e) {
+    console.error('Failed to load profiles:', e);
+  }
+}
+
+async function applyProfile() {
+  const select = document.getElementById('profile-select');
+  const profileId = select.value;
+  if (!profileId) return;
+  
+  try {
+    const r = await fetch(`/api/profiles/${profileId}/apply`, { method: 'POST' });
+    const res = await r.json();
+    if (r.ok) {
+      await refreshProfiles();
+    } else {
+      alert(`Failed to apply profile: ${res.error || 'unknown error'}`);
+    }
+  } catch (e) {
+    alert(`Error: ${e.message}`);
+  }
+}
+
+async function clearProfile() {
+  try {
+    const r = await fetch('/api/profiles/clear', { method: 'POST' });
+    const res = await r.json();
+    if (r.ok) {
+      await refreshProfiles();
+    } else {
+      alert(`Failed to clear profile: ${res.error || 'unknown error'}`);
+    }
+  } catch (e) {
+    alert(`Error: ${e.message}`);
+  }
+}
+
+document.getElementById('btn-apply-profile').onclick = applyProfile;
+document.getElementById('btn-clear-profile').onclick = clearProfile;
+
+
+// ── Startup ─────────────────────────────────────────────────────────────────
+(function() {
+  const h = window.location.hostname;
+  const proto = window.location.protocol;
+  const port  = window.location.port || (proto === 'https:' ? '443' : '80');
+
+  // Show current URL info
+  document.getElementById('url-info').textContent =
+    'Connected via ' + proto + '//' + h + ':' + port;
+
+  // Show HTTP warning if needed
+  if (proto !== 'https:' && h !== 'localhost' && h !== '127.0.0.1') {
+    const warn = document.getElementById('http-warning');
+    const httpsUrl = 'https://' + h + ':' + port + '/';
+    warn.style.display = 'block';
+    const span = document.getElementById('https-url');
+    span.innerHTML = '<a href="' + httpsUrl + '" style="color:#fff">' + httpsUrl + '</a>';
+  }
+
+  // Load mic devices list initially (will have generic labels until permission is granted)
+  refreshMics();
+  
+  // Load profiles
+  refreshProfiles();
+  setInterval(refreshProfiles, 5000);
+  
+  // Keep active peers updated dynamically
+  refreshPeers();
+  setInterval(refreshPeers, 3000);
+  
+  // Load tmux sessions list on startup
+  refreshTerminalSessions();
+  
+  // Load VNC/GUI controls
+  initGuiControls();
+  
+  const btnPip = document.getElementById('btn-pip');
+  if (btnPip) {
+    btnPip.addEventListener('click', () => {
+      if (document.pictureInPictureElement) {
+        stopPipStream();
+      } else {
+        startPipStream();
+      }
+    });
+  }
+})();
+
+// ── Background Keep-Alive (Picture-in-Picture) ──────────────────────────────────
+let pipVideo = null;
+let pipCanvas = null;
+let pipCtx = null;
+let pipInterval = null;
+
+function startPipStream() {
+  if (pipVideo) return;
+
+  pipCanvas = document.createElement('canvas');
+  pipCanvas.width = 1280;
+  pipCanvas.height = 960;
+  pipCtx = pipCanvas.getContext('2d');
+
+  drawPipFrame();
+
+  pipVideo = document.createElement('video');
+  pipVideo.setAttribute('playsinline', '');
+  pipVideo.muted = true;
+  
+  const canvasStream = pipCanvas.captureStream(10);
+  pipVideo.srcObject = canvasStream;
+  
+  pipInterval = setInterval(drawPipFrame, 100);
+  
+  pipVideo.play().then(() => {
+    pipVideo.requestPictureInPicture()
+      .then(pipWindow => {
+        console.log("Picture-in-Picture active!");
+        const btnPip = document.getElementById('btn-pip');
+        btnPip.textContent = '📺 Background Active (PiP)';
+        btnPip.style.background = 'var(--green)';
+        btnPip.style.color = '#0d0d14';
+        
+        pipVideo.addEventListener('leavepictureinpicture', () => {
+          stopPipStream();
+        });
+      })
+      .catch(err => {
+        console.error("Failed to enter PiP:", err);
+        setStatus('Failed to start background lock (PiP): ' + err.message, 'warn');
+        stopPipStream();
+      });
+  }).catch(err => {
+    console.error("Failed to play video for PiP:", err);
+    stopPipStream();
+  });
+}
+
+function stopPipStream() {
+  if (pipInterval) {
+    clearInterval(pipInterval);
+    pipInterval = null;
+  }
+  if (document.pictureInPictureElement) {
+    document.exitPictureInPicture().catch(() => {});
+  }
+  if (pipVideo) {
+    pipVideo.pause();
+    pipVideo.srcObject = null;
+    pipVideo = null;
+  }
+  pipCanvas = null;
+  pipCtx = null;
+  
+  const btnPip = document.getElementById('btn-pip');
+  if (btnPip) {
+    btnPip.textContent = '📺 Prevent Background Sleep (PiP)';
+    btnPip.style.background = '#1e1b4b';
+    btnPip.style.color = '';
+  }
+}
+
+function drawPipFrame() {
+  if (!pipCtx || !pipCanvas) return;
+  
+  pipCtx.save();
+  pipCtx.scale(pipCanvas.width / 160, pipCanvas.height / 120);
+  
+  const width = 160;
+  const height = 120;
+  
+  pipCtx.fillStyle = '#0d0d14';
+  pipCtx.fillRect(0, 0, width, height);
+
+  pipCtx.fillStyle = '#7c6af7';
+  pipCtx.font = 'bold 12px sans-serif';
+  pipCtx.textAlign = 'center';
+  pipCtx.fillText('🎤 unix-hub', width / 2, height / 2 - 10);
+  
+  let volume = 0;
+  if (analyser) {
+    const dataArray = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(dataArray);
+    let sum = 0;
+    for (let i = 0; i < dataArray.length; i++) {
+      sum += dataArray[i];
+    }
+    volume = sum / dataArray.length;
+  }
+  
+  if (volume > 5) {
+    pipCtx.fillStyle = '#4ade80';
+    pipCtx.font = '10px sans-serif';
+    pipCtx.fillText('Speaking...', width / 2, height / 2 + 10);
+  } else {
+    pipCtx.fillStyle = '#64748b';
+    pipCtx.font = '10px sans-serif';
+    pipCtx.fillText('Listening...', width / 2, height / 2 + 10);
+  }
+
+  const baseRadius = 6;
+  const pulse = (volume / 255) * 25;
+  const radius = baseRadius + pulse;
+  
+  pipCtx.beginPath();
+  pipCtx.arc(width / 2, height / 2 + 30, radius, 0, Math.PI * 2);
+  pipCtx.fillStyle = volume > 5 ? '#4ade80' : '#7c6af7';
+  pipCtx.fill();
+  
+  pipCtx.restore();
+}
+
+// ── Terminal Integration ──────────────────────────────────────────────────
+let term = null;
+let termWs = null;
+let fitAddon = null;
+let ctrlActive = false;
+let sendResize = null;
+
+function updateSessionTitleLabel(value) {
+  const title = document.getElementById('terminal-session-title');
+  if (title) {
+    title.textContent = value === "" ? "dynamic (active)" : value;
+  }
+}
+
+async function refreshTerminalSessions() {
+  try {
+    const resp = await fetch('/api/tmux/sessions');
+    const data = await resp.json();
+    const select = document.getElementById('terminal-session-select');
+    if (select && data.sessions) {
+      const sessionNames = data.sessions.map(s => typeof s === 'object' ? s.name : s);
+      let optionsHtml = '<option value="">Dynamic (Active)</option>';
+      optionsHtml += sessionNames.map(name => `<option value="${name}">${name}</option>`).join('');
+      select.innerHTML = optionsHtml;
+      
+      const targetResp = await fetch('/api/tmux/target');
+      const targetData = await targetResp.json();
+      const activeSession = targetData.session || "";
+      if (activeSession === "" || sessionNames.includes(activeSession)) {
+        select.value = activeSession;
+      } else {
+        select.value = "";
+        await fetch('/api/tmux/target', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session: "" })
+        });
+      }
+      updateSessionTitleLabel(select.value);
+    }
+  } catch (e) {
+    console.error("Failed to load tmux sessions:", e);
+  }
+}
+
+function initTerminal() {
+  const iframe = document.getElementById('terminal-iframe');
+  const select = document.getElementById('terminal-session-select');
+  const themeSelect = document.getElementById('global-theme-select');
+  
+  function updateIframeSrc() {
+    const session = select ? select.value : '';
+    const theme = themeSelect ? themeSelect.value : 'catppuccin_mocha';
+    const urlParams = new URLSearchParams(window.location.search);
+    const node = urlParams.get('node') || '';
+    iframe.src = `/terminal?session=${encodeURIComponent(session)}&node=${encodeURIComponent(node)}&theme=${encodeURIComponent(theme)}`;
+    updateSessionTitleLabel(session);
+  }
+
+  // Initial load
+  if (iframe) {
+    updateIframeSrc();
+  }
+
+  if (select) {
+    select.addEventListener('change', async (e) => {
+      const newSess = e.target.value;
+      await fetch('/api/tmux/target', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session: newSess })
+      }).catch(err => console.error("Failed to sync target session:", err));
+      
+      updateIframeSrc();
+    });
+  }
+
+  if (themeSelect) {
+    // Load saved theme if any
+    const savedTheme = localStorage.getItem('portal_theme');
+    if (savedTheme) {
+      themeSelect.value = savedTheme;
+      updateIframeSrc();
+    }
+    
+    themeSelect.addEventListener('change', (e) => {
+      const newTheme = e.target.value;
+      localStorage.setItem('portal_theme', newTheme);
+      // Try to hot-reload theme if iframe is ready
+      if (iframe.contentWindow) {
+        iframe.contentWindow.postMessage({ type: 'apply_theme', theme: newTheme }, '*');
+      }
+    });
+  }
+
+  // Handle toolbar buttons
+  let ctrlActive = false;
+  document.querySelectorAll('#terminal-toolbar .tool-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-key');
+      if (!iframe.contentWindow) return;
+      
+      switch (key) {
+        case 'prefix':
+          iframe.contentWindow.postMessage({ type: 'send_key', key: '\x00' }, '*');
+          break;
+        case 'tab':
+          iframe.contentWindow.postMessage({ type: 'send_key', key: '\t' }, '*');
+          break;
+        case 'esc':
+          iframe.contentWindow.postMessage({ type: 'send_key', key: '\x1b' }, '*');
+          break;
+        case 'ctrl':
+          ctrlActive = !ctrlActive;
+          btn.classList.toggle('active-state', ctrlActive);
+          break;
+        case 'zoom':
+          iframe.contentWindow.postMessage({ type: 'send_action', action: 'zoom' }, '*');
+          break;
+        case 'up':
+          iframe.contentWindow.postMessage({ type: 'send_key', key: '\x1b[A' }, '*');
+          break;
+        case 'down':
+          iframe.contentWindow.postMessage({ type: 'send_key', key: '\x1b[B' }, '*');
+          break;
+        case 'right':
+          iframe.contentWindow.postMessage({ type: 'send_key', key: '\x1b[C' }, '*');
+          break;
+        case 'left':
+          iframe.contentWindow.postMessage({ type: 'send_key', key: '\x1b[D' }, '*');
+          break;
+      }
+    });
+  });
+}
+</script>
+</body>
+</html>

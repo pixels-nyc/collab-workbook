@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+	<title>Obsidian Native Engine</title>
+	<link href="/static/css/obsidian_app.css" type="text/css" rel="stylesheet"/>
+</head>
+<body class="theme-dark mod-linux obsidian-app">
+<!-- Official Obsidian CodeMirror & Helper Library Dependencies -->
+<script type="text/javascript" src="/static/lib/codemirror/codemirror.js"></script>
+<script type="text/javascript" src="/static/lib/codemirror/overlay.js"></script>
+<script type="text/javascript" src="/static/lib/codemirror/markdown.js"></script>
+<script type="text/javascript" src="/static/lib/codemirror/cm-addons.js"></script>
+<script type="text/javascript" src="/static/lib/codemirror/vim.js"></script>
+<script type="text/javascript" src="/static/lib/codemirror/meta.min.js"></script>
+<script type="text/javascript" src="/static/lib/moment.min.js"></script>
+<script type="text/javascript" src="/static/lib/pixi.min.js"></script>
+<script type="text/javascript" src="/static/lib/i18next.min.js"></script>
+<script type="text/javascript" src="/static/lib/scrypt.js"></script>
+<script type="text/javascript" src="/static/lib/turndown.js"></script>
+
+<!-- Official Obsidian DOM Extensions & Core Application Bundle -->
+<script type="text/javascript" src="/static/js/obsidian_enhance.js"></script>
+<script type="text/javascript" src="/static/js/obsidian_app_core.js"></script>
+
+<script>
+// Electron WebSocket IPC Proxy Bridge
+(function initElectronIpcBridge() {
+  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ipcWs = new WebSocket(`${wsProtocol}//${window.location.host}/ws/obsidian_ipc`);
+  const ipcCallbacks = {};
+  
+  ipcWs.onopen = () => console.log("🔌 Electron WebSocket IPC Bridge Connected.");
+  ipcWs.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.channel && ipcCallbacks[msg.channel]) {
+        ipcCallbacks[msg.channel](msg.response);
+      }
+    } catch(err) {
+      console.warn("IPC Message decode error:", err);
+    }
+  };
+
+  window.electron = window.electron || {
+    ipcRenderer: {
+      send: (channel, data) => {
+        if (ipcWs.readyState === WebSocket.OPEN) {
+          ipcWs.send(JSON.stringify({ channel, payload: data }));
+        }
+      },
+      sendSync: (channel, data) => {
+        if (channel === 'version') return '1.13.4';
+        if (channel === 'disable-update') return true;
+        return null;
+      },
+      on: (channel, callback) => {
+        ipcCallbacks[channel] = callback;
+      }
+    }
+  };
+})();
+</script>
+</body>
+</html>

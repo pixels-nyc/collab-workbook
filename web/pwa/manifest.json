@@ -1,0 +1,44 @@
+{
+  "name": "SysControl OS Terminal",
+  "short_name": "SysControl",
+  "description": "Minimalist OS Management PWA & Web Terminal",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='%230f172a'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' font-size='260' fill='%2338bdf8' font-family='monospace'>%3E_</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mission Control",
+      "short_name": "Mission",
+      "description": "Launch Mission Control Workspaces Grid",
+      "url": "/#mission"
+    },
+    {
+      "name": "FZF Suite",
+      "short_name": "FZF",
+      "description": "Launch FZF OS Tools Drawer",
+      "url": "/#fzf"
+    },
+    {
+      "name": "Fleet Nodes",
+      "short_name": "Fleet",
+      "description": "Launch Computer Node Manager",
+      "url": "/#nodes"
+    },
+    {
+      "name": "Term Settings",
+      "short_name": "Settings",
+      "description": "Launch Terminal Configurator & Themes",
+      "url": "/#theme"
+    }
+  ]
+}

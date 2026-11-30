@@ -1,0 +1,421 @@
+  <div id="panel-workspace" class="tab-panel">
+    <div class="obsidian-card" id="terminal-card" style="padding: 0; background: transparent; border: none; box-shadow: none;">
+
+      
+      <div id="terminal-container-wrap" style="display: flex; flex-direction: column; gap: 0.4rem; padding: 0; background: transparent;">
+
+        <!-- Tab Content: Terminal -->
+        <div id="tab-content-terminal" style="display: flex; flex-direction: column; gap: 0.8rem; width: 100%; overflow-y: auto; padding: 0 0.5rem; background: transparent; position: relative;">
+          
+          <style>
+            .workspace-premium-toolbar {
+              position: absolute;
+              top: 0.4rem;
+              left: 50%;
+              transform: translateX(-50%);
+              z-index: 1000;
+              display: flex;
+              align-items: center;
+              gap: 0.6rem;
+              padding: 0.35rem 1rem;
+              margin: 0;
+              width: fit-content;
+              max-width: 95vw;
+              background: rgba(20, 20, 28, 0.92);
+              backdrop-filter: blur(24px) saturate(180%);
+              -webkit-backdrop-filter: blur(24px) saturate(180%);
+              border: 1px solid rgba(255, 255, 255, 0.15);
+              border-radius: 9999px;
+              box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+              transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+              white-space: nowrap;
+            }
+
+            .workspace-premium-toolbar:hover {
+              background: rgba(25, 25, 35, 0.96);
+              border-color: rgba(255, 255, 255, 0.25);
+              box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            }
+
+            .premium-select, .premium-btn {
+              background: rgba(0, 0, 0, 0.4);
+              color: #fff;
+              border: 1px solid rgba(255, 255, 255, 0.15);
+              border-radius: 8px;
+              padding: 0.25rem 0.6rem;
+              font-size: 0.8rem;
+              outline: none;
+              transition: all 0.2s ease;
+              cursor: pointer;
+            }
+
+            .premium-select:hover, .premium-btn:hover {
+              background: rgba(255, 255, 255, 0.1);
+              border-color: rgba(255, 255, 255, 0.3);
+            }
+
+            .premium-select:focus {
+              border-color: #89b4fa;
+              box-shadow: 0 0 0 2px rgba(137, 180, 250, 0.2);
+            }
+
+            .premium-btn:active {
+              transform: translateY(1px);
+            }
+
+            .premium-label {
+              font-size: 0.75rem;
+              color: rgba(255, 255, 255, 0.7);
+              font-weight: 600;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+            }
+
+            .premium-divider {
+              width: 1px;
+              height: 20px;
+              background: rgba(255, 255, 255, 0.12);
+              margin: 0 0.2rem;
+            }
+
+              #workspace-tools-dropdown-panel {
+              position: absolute;
+              top: 0.2rem;
+              right: 0;
+              display: none;
+              flex-direction: column;
+              gap: 0.85rem;
+              background: rgba(15, 15, 23, 0.96);
+              backdrop-filter: blur(24px) saturate(180%);
+              -webkit-backdrop-filter: blur(24px) saturate(180%);
+              border: 1px solid rgba(255, 255, 255, 0.15);
+              border-radius: 16px;
+              padding: 1.1rem;
+              box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.05);
+              z-index: 2000;
+              width: 330px;
+            }
+            #workspace-tools-dropdown-panel.open {
+              display: flex !important;
+              animation: dropdownFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            }
+            @keyframes dropdownFadeIn {
+              from { opacity: 0; transform: translateY(-8px); }
+              to { opacity: 1; transform: translateY(0); }
+            }
+
+            #desktop-right-sidebar {
+              transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+              overflow: hidden;
+              opacity: 1;
+            }
+
+            #desktop-right-sidebar.collapsed {
+              width: 0 !important;
+              padding-left: 0 !important;
+              padding-right: 0 !important;
+              border-width: 0 !important;
+              opacity: 0;
+              margin-left: -1rem;
+            }
+
+            #terminal-stack-container.columns-1 {
+              flex-direction: column !important;
+              align-items: center !important;
+            }
+            #terminal-stack-container.columns-1 .terminal-card-instance {
+              width: 100% !important;
+              max-width: 1256px !important;
+              height: auto !important;
+            }
+            #terminal-stack-container.columns-1 .terminal-card-instance .iframe-wrap {
+              width: 100% !important;
+              max-width: 100% !important;
+              height: calc(100vh - 240px) !important;
+              max-height: 640px !important;
+              min-height: 420px !important;
+              flex: 0 0 auto !important;
+            }
+
+            #terminal-stack-container.columns-2 {
+              flex-direction: row !important;
+              flex-wrap: wrap !important;
+              justify-content: center !important;
+              align-items: flex-start !important;
+            }
+            #terminal-stack-container.columns-2 .terminal-card-instance {
+              width: calc(50% - 0.4rem) !important;
+              max-width: calc(50% - 0.4rem) !important;
+              height: auto !important;
+            }
+            #terminal-stack-container.columns-2 .terminal-card-instance .iframe-wrap {
+              width: 100% !important;
+              max-width: 100% !important;
+              height: calc(100vh - 250px) !important;
+              max-height: 540px !important;
+              min-height: 380px !important;
+              flex: 0 0 auto !important;
+            }
+
+            #terminal-stack-container.columns-3 {
+              flex-direction: row !important;
+              flex-wrap: wrap !important;
+              justify-content: center !important;
+              align-items: flex-start !important;
+            }
+            #terminal-stack-container.columns-3 .terminal-card-instance {
+              width: calc(33.33% - 0.54rem) !important;
+              max-width: calc(33.33% - 0.54rem) !important;
+              height: auto !important;
+            }
+            #terminal-stack-container.columns-3 .terminal-card-instance .iframe-wrap {
+              width: 100% !important;
+              max-width: 100% !important;
+              height: calc(100vh - 260px) !important;
+              max-height: 460px !important;
+              min-height: 320px !important;
+              flex: 0 0 auto !important;
+            }
+
+            @media (max-width: 768px) {
+              #workspace-tools-dropdown-panel {
+                width: calc(100% - 1rem) !important;
+                right: 0.5rem !important;
+              }
+              #terminal-stack-container.columns-1 .terminal-card-instance .iframe-wrap {
+                height: calc(100dvh - 160px) !important;
+                min-height: 380px !important;
+              }
+              #terminal-stack-container.columns-2 .terminal-card-instance {
+                width: 100% !important;
+                max-width: 100% !important;
+              }
+              #terminal-stack-container.columns-2 .terminal-card-instance .iframe-wrap {
+                height: calc(50dvh - 100px) !important;
+                min-height: 280px !important;
+              }
+              #terminal-stack-container.columns-3 .terminal-card-instance {
+                width: 100% !important;
+                max-width: 100% !important;
+              }
+              #terminal-stack-container.columns-3 .terminal-card-instance .iframe-wrap {
+                height: calc(40dvh - 90px) !important;
+                min-height: 240px !important;
+              }
+              #desktop-right-sidebar {
+                width: 100% !important;
+                height: 320px !important;
+              }
+            }
+          </style>
+
+          <div style="display: flex; width: 100%; gap: 1rem; align-items: flex-start; height: 100%;">
+            <div id="terminal-stack-container" style="display: flex; flex-direction: column; align-items: center; gap: 0.8rem; flex: 1; overflow-x: auto;"></div>
+            
+            <div id="desktop-right-sidebar" style="width: 320px; flex-shrink: 0; display: flex; flex-direction: column; gap: 1rem; background: rgba(15, 15, 20, 0.65); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 1rem; height: calc(100vh - 160px); overflow-y: auto; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+              <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.6rem; margin-bottom: 0.2rem;">
+                <h3 style="margin: 0; font-size: 0.95rem; color: var(--text); font-weight: 600; letter-spacing: 0.5px;">🤖 ACTIVE AGENTS</h3>
+                <button onclick="triggerAgentRefresh()" class="premium-btn" style="height: 24px; padding: 0 0.5rem; font-size: 0.7rem; display: flex; align-items: center; gap: 0.2rem; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); border-radius: 6px;">🔄</button>
+              </div>
+              <div id="agents-container-sidebar" style="display: flex; flex-direction: column; gap: 0.8rem; overflow-y: auto; flex: 0 1 auto; max-height: 45%; margin-bottom: 0.5rem;">
+                <div style="color: var(--muted); font-size: 0.85rem; font-style: italic;">Loading agents...</div>
+              </div>
+
+              <!-- Chat Divider -->
+              <div id="agent-chat-divider" style="height: 1px; background: rgba(255,255,255,0.1); margin: 0.2rem 0; display: none;"></div>
+
+              <!-- Agent Chat Panel -->
+              <div id="agent-chat-panel" style="display: none; flex-direction: column; gap: 0.6rem; flex: 1 1 auto; min-height: 220px; overflow: hidden;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span id="chat-agent-name" style="font-size: 0.8rem; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.5px;">🤖 CHAT: NONE</span>
+                  <button onclick="closeAgentChat()" class="premium-btn" style="height: 20px; padding: 0 0.4rem; font-size: 0.65rem; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); border-radius: 4px;">Close</button>
+                </div>
+                
+                <!-- Chat Message Log -->
+                <div id="agent-chat-history" style="flex: 1 1 auto; overflow-y: auto; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.75rem; font-family: monospace;">
+                </div>
+                
+                <!-- Quick-Actions Line -->
+                <div style="display: flex; gap: 0.3rem; flex-wrap: wrap;">
+                  <button onclick="sendAgentControlKey('C-c')" class="premium-btn" style="height: 22px; padding: 0 0.4rem; font-size: 0.65rem; background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.2); color: #fca5a5; border-radius: 4px;">Ctrl+C</button>
+                  <button onclick="sendAgentControlKey('C-d')" class="premium-btn" style="height: 22px; padding: 0 0.4rem; font-size: 0.65rem; background: rgba(245, 194, 231, 0.1); border-color: rgba(245, 194, 231, 0.2); color: #f5c2e7; border-radius: 4px;">Ctrl+D</button>
+                  <button onclick="clearAgentChatHistory()" class="premium-btn" style="height: 22px; padding: 0 0.4rem; font-size: 0.65rem; margin-left: auto; background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.1); color: #cdd6f4; border-radius: 4px;">Clear</button>
+                </div>
+                
+                <!-- Input Section -->
+                <div style="display: flex; gap: 0.4rem; align-items: center;">
+                  <textarea id="agent-chat-input" class="premium-select" style="flex: 1; height: 36px; padding: 0.4rem; font-family: monospace; font-size: 0.8rem; resize: none; border-radius: 6px; background: rgba(0,0,0,0.4); line-height: 1.2; border: 1px solid rgba(255,255,255,0.15);" placeholder="Send input or keys..."></textarea>
+                  <button id="btn-send-agent-chat" onclick="sendAgentChatMessage()" class="premium-btn" style="background: rgba(137, 180, 250, 0.15); border-color: rgba(137, 180, 250, 0.3); color: #89b4fa; padding: 0 0.8rem; font-weight: 600; height: 36px; border-radius: 6px;">Send</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            const themeSelect = document.getElementById('workspace-theme-select');
+            const layoutContainer = document.getElementById('workspace-layout-buttons');
+            const workspaceId = window.activeNodeId || 'global'; // Or extract from URL/state
+
+            // Fetch Themes
+            fetch('/api/workspace/themes')
+              .then(res => res.json())
+              .then(data => {
+                themeSelect.innerHTML = '<option value="">Select a theme...</option>';
+                data.themes.sort().forEach(theme => {
+                  const opt = document.createElement('option');
+                  opt.value = theme;
+                  opt.textContent = theme;
+                  themeSelect.appendChild(opt);
+                });
+              })
+              .catch(err => console.error('Failed to load themes:', err));
+
+            // Apply Theme
+            themeSelect.addEventListener('change', (e) => {
+              const theme = e.target.value;
+              if (!theme) return;
+              fetch('/api/workspace/apply-theme', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ workspace_id: workspaceId, theme: theme })
+              });
+            });
+
+            // Fetch Layouts
+            fetch('/api/workspace/layouts')
+              .then(res => res.json())
+              .then(data => {
+                layoutContainer.innerHTML = '';
+                data.layouts.forEach(layout => {
+                  const btn = document.createElement('button');
+                  btn.className = 'premium-btn';
+                  btn.textContent = layout;
+                  btn.onclick = () => {
+                    fetch('/api/workspace/apply-layout', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ workspace_id: workspaceId, layout: layout })
+                    });
+                  };
+                  layoutContainer.appendChild(btn);
+                });
+              })
+              .catch(err => console.error('Failed to load layouts:', err));
+
+            // Grid Columns Selector Logic
+            const colButtons = document.querySelectorAll('.grid-col-btn');
+            const stackContainer = document.getElementById('terminal-stack-container');
+            
+            // Set initial state
+            stackContainer.classList.add('columns-1');
+            window.paneSyncEnabled = false;
+            
+            colButtons.forEach(btn => {
+              btn.addEventListener('click', () => {
+                const cols = btn.getAttribute('data-cols');
+                
+                // Clear existing columns classes
+                stackContainer.classList.remove('columns-1', 'columns-2', 'columns-3');
+                stackContainer.classList.add(`columns-${cols}`);
+                
+                colButtons.forEach(b => b.classList.remove('active-state'));
+                btn.classList.add('active-state');
+                
+                if (typeof window.resetTerminalContainers === 'function') {
+                  window.resetTerminalContainers();
+                  setTimeout(window.resetTerminalContainers, 150);
+                }
+              });
+            });
+
+            // Pane Sync Logic
+            const btnSyncPanes = document.getElementById('btn-sync-panes');
+            btnSyncPanes.addEventListener('click', () => {
+              window.paneSyncEnabled = !window.paneSyncEnabled;
+              if (window.paneSyncEnabled) {
+                btnSyncPanes.textContent = '🔗 Sync Inputs: ON';
+                btnSyncPanes.style.background = 'rgba(245, 194, 231, 0.3)';
+                btnSyncPanes.style.borderColor = '#f5c2e7';
+              } else {
+                btnSyncPanes.textContent = '🔗 Sync Inputs: OFF';
+                btnSyncPanes.style.background = 'rgba(245, 194, 231, 0.15)';
+                btnSyncPanes.style.borderColor = 'rgba(245, 194, 231, 0.3)';
+              }
+            });
+
+            // Sidebar Toggle Logic
+            const btnToggleTools = document.getElementById('btn-toggle-tools');
+            const rightSidebar = document.getElementById('desktop-right-sidebar');
+            btnToggleTools.addEventListener('click', () => {
+              rightSidebar.classList.toggle('collapsed');
+              if (rightSidebar.classList.contains('collapsed')) {
+                btnToggleTools.style.opacity = '0.7';
+                btnToggleTools.style.background = 'rgba(0, 0, 0, 0.4)';
+                btnToggleTools.style.color = '#fff';
+                btnToggleTools.style.borderColor = 'rgba(255, 255, 255, 0.15)';
+              } else {
+                btnToggleTools.style.opacity = '1';
+                btnToggleTools.style.background = 'rgba(137, 180, 250, 0.15)';
+                btnToggleTools.style.color = '#89b4fa';
+                btnToggleTools.style.borderColor = 'rgba(137, 180, 250, 0.3)';
+              }
+              if (typeof window.resetTerminalContainers === 'function') {
+                window.resetTerminalContainers();
+                setTimeout(window.resetTerminalContainers, 350);
+              }
+            });
+          });
+        </script>
+        </div>
+
+        <!-- Tab Content: Graphics -->
+        <div id="tab-content-gui" style="display: none; flex-direction: column; gap: 0.4rem;">
+           <div class="workspace-premium-toolbar" style="margin: 0 auto 1rem auto; width: 100%; max-width: 600px; border-radius: 12px;">
+             <input type="text" id="gui-launch-input" class="premium-select" style="flex: 1; min-width: 200px; font-family: monospace; font-size: 0.9rem;" placeholder="Launch graphical app (e.g. firefox)...">
+             <button id="btn-gui-launch" class="premium-btn" style="background: rgba(166, 227, 161, 0.15); border-color: rgba(166, 227, 161, 0.3); color: #a6e3a1; font-weight: 600;">▶ Launch</button>
+             <div class="premium-divider"></div>
+             <button id="btn-gui-stop" class="premium-btn" style="background: rgba(243, 139, 168, 0.15); border-color: rgba(243, 139, 168, 0.3); color: #f38ba8; font-weight: 600;">■ Stop</button>
+             <div class="premium-divider"></div>
+             <div id="vnc-touch-mode-wrap" style="display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0;">
+               <button id="btn-vnc-touch-mode" class="premium-btn" style="background: rgba(137, 180, 250, 0.15); border-color: rgba(137, 180, 250, 0.3); color: #89b4fa; font-weight: 600;">👆 Direct Touch</button>
+             </div>
+           </div>
+           
+           <div id="gui-display-container" style="border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; background: #0f0f14; min-height: 400px; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.7); margin-bottom: 1rem;">
+              <div id="gui-display" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;"></div>
+              <div id="gui-loading" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 15, 20, 0.85); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); align-items: center; justify-content: center; color: #a3a3a3; font-size: 0.9rem; border-radius: 12px;">
+                 Connecting...
+              </div>
+              <!-- Touchpad Overlay Controls -->
+              <div id="vnc-touchpad-overlay" style="display: none; position: absolute; inset: 0; pointer-events: none; z-index: 10;">
+                <!-- Scroll strip on the right -->
+                <div id="vnc-scroll-strip" style="position: absolute; top: 20px; bottom: 60px; right: 10px; width: 32px; background: rgba(20, 20, 28, 0.75); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 0; box-shadow: 0 4px 12px rgba(0,0,0,0.6); user-select: none; -webkit-user-select: none; touch-action: none;">
+                  <div style="font-size: 0.75rem; opacity: 0.6; pointer-events: none;">▲</div>
+                  <div style="font-size: 0.8rem; pointer-events: none; filter: grayscale(1);">📜</div>
+                  <div style="font-size: 0.75rem; opacity: 0.6; pointer-events: none;">▼</div>
+                </div>
+                <!-- Action buttons at bottom left -->
+                <div id="vnc-action-overlay" style="position: absolute; bottom: 10px; left: 10px; display: flex; gap: 6px; pointer-events: auto;">
+                  <button id="btn-guac-l-lock" class="obsidian-btn" style="height: 36px; padding: 0 0.6rem; font-size: 0.75rem; background: rgba(30, 41, 59, 0.8); border-color: rgba(255,255,255,0.1); width: auto; min-height: unset; margin: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.5);">🔓 Drag Lock</button>
+                  <button id="btn-guac-r-click" class="obsidian-btn" style="height: 36px; padding: 0 0.6rem; font-size: 0.75rem; background: rgba(30, 41, 59, 0.8); border-color: rgba(255,255,255,0.1); width: auto; min-height: unset; margin: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.5);">🖱️ Right Click</button>
+                </div>
+              </div>
+           </div>
+           
+           <div id="gui-modifiers-bar" style="display: flex; flex-wrap: wrap; gap: 0.25rem; justify-content: start;">
+             <button class="gui-mod-btn obsidian-btn" data-key="65507">Ctrl</button>
+             <button class="gui-mod-btn obsidian-btn" data-key="65513">Alt</button>
+             <button class="gui-mod-btn obsidian-btn" data-key="65505">Shift</button>
+             <button class="gui-mod-btn obsidian-btn" data-key="65511">Win</button>
+             <button class="gui-mod-btn obsidian-btn" data-key="65289">Tab</button>
+             <button class="gui-mod-btn obsidian-btn" data-key="65307">Esc</button>
+             <button id="btn-gui-keyboard-trigger" class="obsidian-btn" style="background: #333333; margin-left: auto;">⌨ KB</button>
+           </div>
+           
+           <textarea id="gui-keyboard-helper" style="position: absolute; left: -10000px; top: -10000px; width: 1px; height: 1px; opacity: 0; pointer-events: none;"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>

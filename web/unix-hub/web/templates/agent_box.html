@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>unix-hub — Agent Startup Box Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d0e15;
+      --card-bg: rgba(20, 20, 28, 0.85);
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #cdd6f4;
+      --accent: #a6e3a1;
+      --accent-blue: #89b4fa;
+      --accent-purple: #cba6f7;
+      --accent-amber: #f9e2af;
+      --accent-red: #f38ba8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1.5rem;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(166, 227, 161, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(137, 180, 250, 0.08) 0px, transparent 50%);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 1rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .header-nav {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: rgba(166, 227, 161, 0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background: rgba(166, 227, 161, 0.25);
+    }
+
+    .btn-danger {
+      background: rgba(243, 139, 168, 0.15);
+      border-color: var(--accent-red);
+      color: var(--accent-red);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 1.5rem;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      margin-bottom: 1rem;
+    }
+
+    .form-label {
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      color: var(--accent-blue);
+    }
+
+    .input, select, textarea {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.5rem 0.75rem;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    .input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .script-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.5rem 0.75rem;
+      margin-bottom: 0.4rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0.4rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .tab-btn {
+      padding: 0.35rem 0.75rem;
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #89adc8;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: rgba(137, 180, 250, 0.15);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+
+    .code-editor {
+      width: 100%;
+      height: 380px;
+      background: #0b0b12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      padding: 1rem;
+      resize: vertical;
+      outline: none;
+    }
+
+    .terminal-output {
+      width: 100%;
+      height: 380px;
+      background: #050508;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      padding: 1rem;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-title">
+      <span>📦 PORTABLE AGENT STARTUP BOX STUDIO</span>
+    </div>
+    <div class="header-nav">
+      <a href="/" class="btn">🏠 Main Portal</a>
+      <button class="btn btn-primary" onclick="deployStartupBox()">🚀 Deploy Box & Spawn Agent</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Left Configuration Sidebar -->
+    <div style="display: flex; flex-direction: column; gap: 1rem;">
+      
+      <!-- Box Destination Container -->
+      <div class="card">
+        <div class="card-title">
+          <span style="color: var(--accent);">📁 Target Destination Path</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Target SSH Node</label>
+          <select id="box-node-select">
+            <option value="local">🟢 local (Host Node)</option>
+            <option value="bl">🟢 node-bl</option>
+            <option value="zb">🟢 node-zb</option>
+            <option value="tp">🟢 node-tp</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">Destination Directory (`mkdir -p`)</label>
+          <input type="text" id="box-path-input" class="input" value="/tmp/agent-box-01">
+        </div>
+      </div>
+
+      <!-- Singular Markdown Guideline Spec (.md) -->
+      <div class="card">
+        <div class="card-title">
+          <span style="color: var(--accent-amber);">📖 Singular Guideline Spec</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Select task.md Guideline</label>
+          <select id="box-md-select" onchange="loadSpecPreview(this.value)">
+            <option value="AGENTS.md" selected>📄 AGENTS.md (System Rules)</option>
+            <option value="stream_buffers.md">📄 stream_buffers.md (Audio Latency Rules)</option>
+            <option value="telemetry_rules.md">📄 telemetry_rules.md (Audit Specs)</option>
+          </select>
+        </div>
+        <button class="btn" style="width: 100%; justify-content: center;" onclick="switchTab('spec')">👁️ Inspect Spec Content</button>
+      </div>
+
+      <!-- Helper Executables Checklist -->
+      <div class="card">
+        <div class="card-title">
+          <span style="color: var(--accent-purple);">🛠️ Pre-bundled Executables</span>
+        </div>
+        <div id="script-checklist">
+          <div class="script-item">
+            <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
+              <input type="checkbox" checked style="accent-color: var(--accent-blue);"> 🐍 <code>audit_pipewire_latency.py</code>
+            </label>
+            <button class="btn" style="padding: 0.15rem 0.4rem; font-size: 0.7rem;" onclick="editScript('audit_pipewire_latency.py')">📝 Edit</button>
+          </div>
+          <div class="script-item">
+            <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
+              <input type="checkbox" checked style="accent-color: var(--accent-purple);"> 📜 <code>sync_tmux_worktrees.sh</code>
+            </label>
+            <button class="btn" style="padding: 0.15rem 0.4rem; font-size: 0.7rem;" onclick="editScript('sync_tmux_worktrees.sh')">📝 Edit</button>
+          </div>
+        </div>
+        <div style="display: flex; gap: 0.4rem; margin-top: 0.8rem;">
+          <button class="btn" style="flex: 1; justify-content: center;" onclick="cloneStartupBox()">📋 Clone Box</button>
+          <button class="btn btn-danger" style="flex: 1; justify-content: center;" onclick="purgeStartupBox()">🧹 Purge Box</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Main Content Workspace Editor / Logs -->
+    <div class="card" style="display: flex; flex-direction: column;">
+      <div class="tabs">
+        <button id="tab-btn-code" class="tab-btn active" onclick="switchTab('code')">📝 Script Editor</button>
+        <button id="tab-btn-spec" class="tab-btn" onclick="switchTab('spec')">📖 task.md Spec Viewer</button>
+        <button id="tab-btn-log" class="tab-btn" onclick="switchTab('log')">💻 Console Execution Log</button>
+      </div>
+
+      <!-- Tab: Code Editor -->
+      <div id="tab-content-code" style="display: flex; flex-direction: column; gap: 0.6rem; flex: 1;">
+        <div style="display: flex; justify-content: space-between; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;">
+          <span style="color: var(--accent-blue);">Active File: <b id="active-filename" style="color: var(--accent);">audit_pipewire_latency.py</b></span>
+          <span style="color: var(--accent-amber);">Press Tab to Indent (2 spaces) | Shift+Tab to Dedent</span>
+        </div>
+        <textarea id="code-editor-area" class="code-editor" spellcheck="false">import subprocess
+import json
+
+print("Auditing PipeWire buffer latency across SSH nodes...")
+# Guideline context from stream_buffers.md
+target_latency_ms = 16
+print(f"Target Latency set to: {target_latency_ms}ms")</textarea>
+      </div>
+
+      <!-- Tab: Spec Viewer -->
+      <div id="tab-content-spec" style="display: none; flex-direction: column; gap: 0.6rem; flex: 1;">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--accent-amber);">
+          Staged Guideline Spec: <b id="spec-filename-label" style="color: var(--accent);">AGENTS.md</b>
+        </div>
+        <textarea id="spec-editor-area" class="code-editor" readonly style="color: var(--accent-amber); background: #08080f;"># System Architecture & Unix Hub Rules
+
+- Maintain templates and configurations for systemd services.
+- Keep system service templates generic and separate from private local state.
+- Ensure audio buffer latency remains locked below 50ms across Tailscale P2P mesh routes.</textarea>
+      </div>
+
+      <!-- Tab: Console Log -->
+      <div id="tab-content-log" style="display: none; flex-direction: column; gap: 0.6rem; flex: 1;">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--accent-blue);">
+          Agent Deployment & Execution Terminal Output:
+        </div>
+        <div id="terminal-output-area" class="terminal-output">[INIT] Startup Box Studio ready.
+[IDLE] Select node and destination path to containerize subagent workspace.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const specsMap = {
+      'AGENTS.md': '# System Architecture & Unix Hub Rules\n\n- Maintain templates and configurations for systemd services.\n- Keep system service templates generic and separate from private local state.\n- Ensure audio buffer latency remains locked below 50ms across Tailscale P2P mesh routes.',
+      'stream_buffers.md': '# Stream Buffers Guideline Context\n\n- Buffer size target: 256 samples\n- Latency target: 16ms\n- Resilient recovery threshold: 120ms\n- Target nodes: node-bl, node-zb, node-tp',
+      'telemetry_rules.md': '# Node Audit Specs\n\n- Monitor CPU load spikes > 80%\n- Flag RAM consumption exceeding 12GB\n- Audit PipeWire audio frame drops'
+    };
+
+    const scriptsMap = {
+      'audit_pipewire_latency.py': 'import subprocess\nimport json\n\nprint("Auditing PipeWire buffer latency across SSH nodes...")\ntarget_latency_ms = 16\nprint(f"Target Latency set to: {target_latency_ms}ms")',
+      'sync_tmux_worktrees.sh': '#!/bin/bash\necho "Syncing tmux git worktrees across cluster..."\ngit worktree list'
+    };
+
+    function editScript(filename) {
+      document.getElementById('active-filename').textContent = filename;
+      document.getElementById('code-editor-area').value = scriptsMap[filename] || `# File: ${filename}`;
+      switchTab('code');
+    }
+
+    function loadSpecPreview(filename) {
+      document.getElementById('spec-filename-label').textContent = filename;
+      document.getElementById('spec-editor-area').value = specsMap[filename] || `# Spec: ${filename}`;
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tab-content-code').style.display = tab === 'code' ? 'flex' : 'none';
+      document.getElementById('tab-content-spec').style.display = tab === 'spec' ? 'flex' : 'none';
+      document.getElementById('tab-content-log').style.display = tab === 'log' ? 'flex' : 'none';
+
+      document.getElementById('tab-btn-code').classList.toggle('active', tab === 'code');
+      document.getElementById('tab-btn-spec').classList.toggle('active', tab === 'spec');
+      document.getElementById('tab-btn-log').classList.toggle('active', tab === 'log');
+    }
+
+    function deployStartupBox() {
+      const node = document.getElementById('box-node-select').value;
+      const path = document.getElementById('box-path-input').value;
+      const spec = document.getElementById('box-md-select').value;
+      
+      switchTab('log');
+      const term = document.getElementById('terminal-output-area');
+      term.textContent = `[DEPLOY] Containerizing agent startup box...\n[SSH] Connecting to node [${node}]...\n[MKDIR] Executing: mkdir -p ${path}\n[STAGE] Copying ${spec} -> ${path}/task.md\n[STAGE] Staging helper scripts into ${path}/\n[CD] cd ${path} && exec bash\n--------------------------------------------------\n[SUCCESS] Agent spawned in containerized startup box at [${path}]!`;
+    }
+
+    function cloneStartupBox() {
+      alert('📋 Startup box duplicated! Cloned bundle staged for multi-node deployment.');
+    }
+
+    function purgeStartupBox() {
+      const path = document.getElementById('box-path-input').value;
+      switchTab('log');
+      const term = document.getElementById('terminal-output-area');
+      term.textContent = `[PURGE] Cleaning up startup box at [${path}]...\n[RM] Executing: rm -rf ${path}\n[SUCCESS] Startup box purged clean!`;
+    }
+
+    // Code area key bindings (Tab & Shift+Tab)
+    const codeEditor = document.getElementById('code-editor-area');
+    codeEditor.onkeydown = function(e) {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = this.selectionStart;
+        const end = this.selectionEnd;
+        if (e.shiftKey) {
+          if (start >= 2 && this.value.substring(start - 2, start) === '  ') {
+            this.value = this.value.substring(0, start - 2) + this.value.substring(start);
+            this.selectionStart = this.selectionEnd = start - 2;
+          }
+        } else {
+          this.value = this.value.substring(0, start) + '  ' + this.value.substring(end);
+          this.selectionStart = this.selectionEnd = start + 2;
+        }
+      }
+    };
+  </script>
+</body>
+</html>

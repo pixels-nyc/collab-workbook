@@ -1,0 +1,3966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>unix-hub Unified Waypipe &amp; VNC Viewer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-dark: #0b0e14;
+      --panel-bg: rgba(18, 22, 30, 0.94);
+      --card-bg: rgba(30, 37, 48, 0.72);
+      --card-hover: rgba(45, 55, 72, 0.9);
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --border-color: rgba(255, 255, 255, 0.12);
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      position: relative;
+      color-scheme: dark;
+      touch-action: none;
+    }
+
+    select, select.form-control, select.bar-select {
+      color-scheme: dark !important;
+      background-color: #1e2530 !important;
+      color: #f3f4f6 !important;
+      border: 1px solid var(--border-color) !important;
+    }
+    select option, select optgroup {
+      background-color: #161b22 !important;
+      color: #f3f4f6 !important;
+      padding: 10px !important;
+    }
+
+    /* Viewer Viewport & Transform Stage */
+    #viewer-viewport {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #gui-display {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: 0 0;
+      will-change: transform;
+      background: #000;
+    }
+
+    #gui-display.crisp-mode {
+      display: block;
+    }
+
+    #gui-display canvas {
+      object-fit: contain !important;
+      cursor: default !important;
+      display: block;
+    }
+
+    /* Virtual Trackpad Cursor Overlay */
+    #virtual-cursor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 22px;
+      height: 22px;
+      pointer-events: none;
+      z-index: 9100;
+      display: none;
+      transform: translate(-3px, -3px);
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+    }
+
+    /* Peek (View-Only) Banner */
+    #peek-banner {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9200;
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 7px 14px;
+      max-width: 94vw;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #fde68a;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+    #peek-banner.agent-driving {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(96, 165, 250, 0.65);
+      color: #dbeafe;
+      border-radius: 16px;
+    }
+    #peek-banner:hover {
+      background: rgba(245, 158, 11, 0.28);
+    }
+    #peek-banner.agent-driving:hover {
+      background: rgba(59, 130, 246, 0.3);
+    }
+    #peek-banner .peek-cta {
+      background: rgba(245, 158, 11, 0.9);
+      color: #111827;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.74rem;
+    }
+    .peek-steer-group {
+      display: none;
+      align-items: center;
+      gap: 5px;
+    }
+    #peek-banner.agent-driving .peek-steer-group {
+      display: inline-flex;
+    }
+    .peek-steer-btn {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(147, 197, 253, 0.4);
+      color: #e0f2fe;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .peek-steer-btn:hover {
+      background: rgba(59, 130, 246, 0.45);
+      color: #fff;
+    }
+    .peek-steer-btn.warn {
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+    }
+
+    /* Take Control Confirmation Dialog */
+    #take-control-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9900;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .confirm-card {
+      width: 100%;
+      max-width: 360px;
+      background: #161b22;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .confirm-card h3 {
+      margin: 0 0 8px 0;
+      font-size: 1.05rem;
+      color: #fde68a;
+    }
+    .confirm-card p {
+      margin: 0 0 18px 0;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .confirm-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    /* Draggable Floating Edge Pill HUD */
+    #hud-pill {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: 14px;
+      z-index: 9300;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(15, 20, 28, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      transition: opacity 0.35s ease;
+    }
+    #hud-pill.dimmed { opacity: 0.4; }
+    #hud-pill:active { cursor: grabbing; }
+    .hud-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warning);
+      flex-shrink: 0;
+    }
+    .hud-dot.connected { background: var(--success); box-shadow: 0 0 8px rgba(16, 185, 129, 0.7); }
+    .hud-dot.offline { background: var(--danger); }
+    .hud-pill-sep { opacity: 0.3; }
+    .hud-zoom-tag {
+      font-size: 0.7rem;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.18);
+      padding: 1px 6px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    /* Optional Pinned Mini-Bar */
+    #pinned-minibar {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      right: 14px;
+      z-index: 9250;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(15, 20, 28, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .minibar-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .minibar-btn:hover, .minibar-btn.active {
+      background: rgba(59, 130, 246, 0.25);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+
+    /* Compact Bottom Action Sheet */
+    #hud-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9400;
+      background: rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+    }
+    #hud-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 9450;
+      background: rgba(17, 22, 31, 0.97);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px 20px 0 0;
+      padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+      max-height: 82vh;
+      overflow-y: auto;
+      transform: translateY(105%);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6);
+      display: none;
+    }
+    #hud-sheet.open {
+      transform: translateY(0);
+    }
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.24);
+      margin: 0 auto 12px;
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .sheet-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .sheet-meta {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+    .sheet-section {
+      margin-bottom: 12px;
+    }
+    .sheet-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .sheet-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .sheet-chip {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      padding: 7px 11px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .sheet-chip:hover { background: rgba(255, 255, 255, 0.14); }
+    .sheet-chip.active {
+      background: rgba(59, 130, 246, 0.24);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+    .sheet-chip.amber.active {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--warning);
+      color: #fde68a;
+    }
+    .sheet-chip.danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+    .sheet-win-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      width: 100%;
+    }
+    .sheet-win-bar select {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+    }
+
+    /* Sticky Modifier Strip (Keyboard-Safe) */
+    #modifier-strip {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 42px;
+      z-index: 9350;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 0 8px;
+      background: rgba(15, 19, 27, 0.94);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .mod-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f3f4f6;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .mod-btn.latched {
+      background: rgba(59, 130, 246, 0.32);
+      border-color: #60a5fa;
+      color: #bfdbfe;
+    }
+    .mod-btn.accent {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+    .mod-btn.close-strip {
+      margin-left: auto;
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+
+    /* Toast Notification */
+    #vnc-toast {
+      position: fixed;
+      top: max(56px, calc(env(safe-area-inset-top) + 46px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 9950;
+      background: rgba(17, 24, 39, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f9fafb;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #vnc-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Common buttons */
+    .btn-icon {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn-icon:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+    .btn-icon.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-icon.danger { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .btn-icon.danger:hover { background: rgba(239, 68, 68, 0.4); color: #fff; }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    /* Launcher Portal Modal (Fallback) */
+    #portal-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 12, 16, 0.95);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 9600;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 28px 16px;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .portal-container { width: 100%; max-width: 880px; }
+    .portal-header { text-align: center; margin-bottom: 20px; }
+    .portal-title { font-size: 1.6rem; font-weight: 700; margin: 0 0 8px 0; background: linear-gradient(135deg, #60a5fa, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .portal-subtitle { font-size: 0.9rem; color: var(--text-muted); margin: 0; }
+
+    .portal-tabs { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab-btn { padding: 8px 18px; border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid var(--border-color); color: var(--text-muted); font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
+    .tab-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+
+    .section-label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin: 16px 0 10px 0; }
+
+    .app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .app-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s ease; display: flex; flex-direction: column; justify-content: space-between; }
+    .app-card:hover { background: var(--card-hover); border-color: var(--accent); transform: translateY(-2px); }
+    .app-card.selected { border-color: var(--accent); background: rgba(59, 130, 246, 0.15); box-shadow: 0 0 0 2px var(--accent); }
+
+    .app-icon-title { display: flex; align-items: center; gap: 12px; }
+    .app-icon { font-size: 1.5rem; width: 38px; height: 38px; border-radius: 8px; background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; }
+    .app-name { font-weight: 600; font-size: 0.96rem; color: var(--text-main); }
+    .app-desc { font-size: 0.78rem; color: var(--text-muted); line-height: 1.35; }
+
+    .controls-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    @media (max-width: 600px) {
+      .controls-row { grid-template-columns: 1fr; }
+    }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+    .form-control { background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border-color); color: var(--text-main); padding: 10px 12px; border-radius: 8px; font-size: 0.9rem; outline: none; }
+    .form-control:focus { border-color: var(--accent); background: rgba(255, 255, 255, 0.1); }
+
+    .launch-btn { width: 100%; padding: 13px; background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35); }
+    .launch-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .sessions-table { width: 100%; border-collapse: collapse; margin-top: 8px; background: var(--card-bg); border-radius: 10px; overflow: hidden; border: 1px solid var(--border-color); display: block; overflow-x: auto; }
+    .sessions-table th, .sessions-table td { padding: 10px 12px; text-align: left; font-size: 0.82rem; white-space: nowrap; }
+    .sessions-table th { background: rgba(255,255,255,0.04); color: var(--text-muted); font-weight: 600; border-bottom: 1px solid var(--border-color); }
+    .sessions-table tr:not(:last-child) td { border-bottom: 1px solid var(--border-color); }
+
+    #gui-keyboard-helper {
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      font-size: 16px;
+    }
+
+    /* App Closed / Session Ended Overlay */
+    #session-ended-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 320;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(8, 11, 18, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .ended-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: rgba(17, 24, 39, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 18px;
+      padding: 22px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ended-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .ended-icon {
+      font-size: 1.7rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .ended-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ended-title {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .ended-subtitle {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      word-break: break-word;
+    }
+
+    .ended-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      margin-top: 6px;
+    }
+
+    .ended-badge.clean {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .ended-badge.crash {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.38);
+    }
+
+    .ended-warm-hint {
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
+      padding: 8px 11px;
+    }
+
+    .ended-log-details {
+      background: rgba(10, 14, 24, 0.9);
+      border: 1px solid rgba(239, 68, 68, 0.28);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+    }
+
+    .ended-log-details summary {
+      cursor: pointer;
+      color: #fca5a5;
+      font-weight: 600;
+      user-select: none;
+    }
+
+    .ended-log-pre {
+      margin: 8px 0 0;
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.73rem;
+      line-height: 1.4;
+      color: #e2e8f0;
+    }
+
+    .ended-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .ended-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(30, 41, 59, 0.85);
+      color: #f1f5f9;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .ended-btn:active { transform: scale(0.985); }
+    .ended-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .ended-btn.primary {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border-color: rgba(96, 165, 250, 0.5);
+      color: #ffffff;
+    }
+
+    .ended-btn.secondary {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.36);
+      color: #a7f3d0;
+    }
+
+    .ended-launcher-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .ended-app-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+
+    .ended-app-chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .ended-app-chip:hover {
+      border-color: #60a5fa;
+      background: rgba(37, 99, 235, 0.25);
+    }
+
+    .ended-custom-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .ended-custom-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      font-size: 0.85rem;
+    }
+
+    /* UX Wins: Heads Strip, Telemetry, Long-Press Ring, Touch Loupe, Voice & Superwhisper */
+    .sheet-heads-strip {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+    }
+    .sheet-heads-strip .sheet-chip {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .telemetry-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #6ee7b7;
+      font-size: 0.68rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      vertical-align: middle;
+    }
+
+    #longpress-ring {
+      position: fixed;
+      width: 52px;
+      height: 52px;
+      margin-left: -26px;
+      margin-top: -26px;
+      pointer-events: none;
+      z-index: 9150;
+      display: none;
+    }
+    #longpress-ring.active {
+      display: block;
+    }
+    #longpress-ring svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+    #longpress-ring .lp-bg {
+      fill: rgba(15, 23, 42, 0.35);
+      stroke: rgba(255, 255, 255, 0.22);
+      stroke-width: 3.5;
+    }
+    #longpress-ring .lp-fg {
+      fill: none;
+      stroke: #60a5fa;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-dasharray: 125.66;
+      stroke-dashoffset: 125.66;
+    }
+    #longpress-ring.active .lp-fg {
+      animation: lp-fill 0.4s linear forwards;
+    }
+    @keyframes lp-fill {
+      from { stroke-dashoffset: 125.66; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    #touch-loupe {
+      position: fixed;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2.5px solid rgba(96, 165, 250, 0.9);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 0, 0, 0.5);
+      background: #000;
+      pointer-events: none;
+      z-index: 9160;
+      display: none;
+    }
+    #touch-loupe canvas {
+      width: 120px;
+      height: 120px;
+      display: block;
+    }
+    #touch-loupe .loupe-crosshair {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    #touch-loupe .loupe-crosshair::before,
+    #touch-loupe .loupe-crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(96, 165, 250, 0.7);
+    }
+    #touch-loupe .loupe-crosshair::before {
+      left: 50%;
+      top: 50%;
+      width: 14px;
+      height: 1.5px;
+      transform: translate(-50%, -50%);
+    }
+    #touch-loupe .loupe-crosshair::after {
+      left: 50%;
+      top: 50%;
+      width: 1.5px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Voice Mic Recording RMS Glow */
+    .mic-btn {
+      position: relative;
+      transition: box-shadow 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .mic-btn.mic-recording {
+      background: rgba(239, 68, 68, 0.28) !important;
+      border-color: #ef4444 !important;
+      color: #fecaca !important;
+      box-shadow: 0 0 calc(8px + var(--mic-rms, 0) * 22px) calc(var(--mic-rms, 0) * 4px) rgba(239, 68, 68, 0.82);
+    }
+
+    /* Voice Preview Bar above Modifier Strip */
+    #voice-preview-bar {
+      position: fixed;
+      left: 8px;
+      right: 8px;
+      bottom: 48px;
+      z-index: 9360;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      background: rgba(17, 24, 39, 0.96);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+    #voice-preview-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      outline: none;
+    }
+    #voice-preview-input:focus {
+      border-color: var(--accent);
+    }
+    .sw-status-line {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+  <script type="module">
+    import RFB from 'https://cdn.jsdelivr.net/npm/@novnc/novnc@1.4.0/core/rfb.js';
+    window.RFB = RFB;
+  </script>
+</head>
+<body>
+
+  <!-- Viewer Viewport & Transformable Canvas Stage -->
+  <div id="viewer-viewport">
+    <div id="gui-display"></div>
+  </div>
+
+  <!-- High-Contrast Virtual Trackpad Cursor Overlay -->
+  <svg id="virtual-cursor" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 2 L4 19 L9.2 14.5 L13.4 22 L16.2 20.5 L12 13 L18.5 13 Z" fill="#ffffff" stroke="#0b0e14" stroke-width="2" stroke-linejoin="round"/>
+  </svg>
+
+  <!-- 400ms Long-Press Radial Ring Indicator -->
+  <div id="longpress-ring" aria-hidden="true">
+    <svg viewBox="0 0 48 48">
+      <circle class="lp-bg" cx="24" cy="24" r="20"></circle>
+      <circle class="lp-fg" cx="24" cy="24" r="20"></circle>
+    </svg>
+  </div>
+
+  <!-- Circular 2x Precision Touch Loupe -->
+  <div id="touch-loupe" aria-hidden="true">
+    <canvas id="touch-loupe-canvas" width="120" height="120"></canvas>
+    <div class="loupe-crosshair"></div>
+  </div>
+
+  <!-- Peek (View-Only) Banner -->
+  <div id="peek-banner" role="button" tabindex="0" title="Tap to take control">
+    <span id="peek-banner-label">👁 Peek (View-Only)</span>
+    <span class="peek-steer-group" id="peek-steer-group">
+      <button type="button" class="peek-steer-btn" data-steer="pause">⏸ Pause</button>
+      <button type="button" class="peek-steer-btn" data-steer="yield">🤝 Yield</button>
+      <button type="button" class="peek-steer-btn warn" data-steer="force-input">⚡ Force Input</button>
+    </span>
+    <span class="peek-cta">Take Control</span>
+  </div>
+
+  <!-- 1-Tap Take Control Confirmation Modal -->
+  <div id="take-control-modal" role="dialog" aria-modal="true" aria-labelledby="take-control-title">
+    <div class="confirm-card">
+      <h3 id="take-control-title">Unlock Interactive Control?</h3>
+      <p>This session is currently in <b>Peek (View-Only)</b> mode. Taking control will unlock pointer and keyboard input.</p>
+      <div class="confirm-actions">
+        <button class="btn-icon" id="btn-cancel-take-control">Stay View-Only</button>
+        <button class="btn-icon active" id="btn-confirm-take-control">Take Control</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Closed / Session Ended Overlay -->
+  <div id="session-ended-overlay" role="dialog" aria-modal="true" aria-labelledby="ended-title">
+    <div class="ended-card">
+      <div class="ended-header">
+        <div class="ended-icon" id="ended-icon">✅</div>
+        <div class="ended-title-wrap">
+          <h3 class="ended-title" id="ended-title">App Closed</h3>
+          <p class="ended-subtitle" id="ended-subtitle">The application exited cleanly.</p>
+          <span class="ended-badge clean" id="ended-badge" style="display: none;">Exit code 0</span>
+        </div>
+      </div>
+
+      <div class="ended-warm-hint" id="ended-warm-hint" style="display: none;"></div>
+
+      <details class="ended-log-details" id="ended-log-details" style="display: none;">
+        <summary id="ended-log-summary">View Crash Log</summary>
+        <pre class="ended-log-pre" id="ended-log-pre"></pre>
+      </details>
+
+      <div class="ended-actions">
+        <button class="ended-btn primary" id="btn-ended-relaunch">↻ Relaunch App</button>
+        <button class="ended-btn secondary" id="btn-ended-launch-another">🚀 Launch Another App</button>
+        <button class="ended-btn" id="btn-ended-back-portal">← Back to Portal</button>
+      </div>
+
+      <div class="ended-launcher-panel" id="ended-launcher-panel">
+        <div class="ended-app-chips" id="ended-app-chips"></div>
+        <div class="ended-custom-row">
+          <input type="text" id="ended-custom-cmd" placeholder="Custom command (e.g. ghostty, chromium)" />
+          <button class="ended-btn primary" id="btn-ended-custom-go" style="width: auto; padding: 8px 14px;">Launch</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Draggable Floating Edge Pill HUD -->
+  <div id="hud-pill" role="button" tabindex="0" aria-label="Open viewer controls">
+    <span class="hud-dot" id="hud-dot"></span>
+    <span id="hud-node">local</span>
+    <span class="hud-pill-sep">·</span>
+    <span id="hud-mode-icon">🖱️</span>
+    <span class="hud-zoom-tag" id="hud-zoom-tag">1.0x</span>
+  </div>
+
+  <!-- Optional Pinned Mini-Bar -->
+  <div id="pinned-minibar">
+    <button class="minibar-btn" id="minibar-kbd-btn" title="Toggle Keyboard">⌨ Keyboard</button>
+    <button class="minibar-btn" id="minibar-mode-btn" title="Cycle Input Mode">🖱️ Trackpad</button>
+    <button class="minibar-btn mic-btn" id="minibar-mic-btn" title="Hold to Talk or Tap to Lock">🎤 Mic</button>
+  </div>
+
+  <!-- Bottom Action Sheet -->
+  <div id="hud-sheet-backdrop"></div>
+  <div id="hud-sheet" role="dialog" aria-modal="true" aria-label="Viewer Controls">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div>
+        <div class="sheet-title" id="sheet-title">Viewer Controls</div>
+        <div class="sheet-meta" id="sheet-meta">Connected · local <span id="sheet-telemetry-badge" class="telemetry-badge">--ms · --fps</span></div>
+      </div>
+      <button class="sheet-chip" id="btn-close-sheet">✕ Close</button>
+    </div>
+
+    <div class="sheet-section" id="sheet-heads-section">
+      <div class="sheet-label">Heads &amp; Slots</div>
+      <div class="sheet-heads-strip" id="sheet-heads-strip">
+        <span style="font-size:0.75rem;color:var(--text-muted);">Loading heads...</span>
+      </div>
+    </div>
+
+    <div class="sheet-section">
+      <div class="sheet-label">Control Mode</div>
+      <div class="sheet-row" id="sheet-input-modes">
+        <button class="sheet-chip" data-input-mode="trackpad">🖱️ Trackpad</button>
+        <button class="sheet-chip" data-input-mode="touch">👆 Touch</button>
+        <button class="sheet-chip" data-input-mode="pan">✋ Pan</button>
+        <button class="sheet-chip amber" data-input-mode="peek">👁 Peek</button>
+      </div>
+    </div>
+
+    <div class="sheet-section">
+      <div class="sheet-label">Display &amp; Scale</div>
+      <div class="sheet-row" id="sheet-display-modes">
+        <button class="sheet-chip" data-display-mode="smart">✨ Smart</button>
+        <button class="sheet-chip" data-display-mode="fit">⊡ Fit</button>
+        <button class="sheet-chip" data-display-mode="crisp">1:1 Crisp</button>
+        <button class="sheet-chip" id="btn-sheet-rotate-lock">🔒 Rotate Lock</button>
+        <button class="sheet-chip" id="btn-sheet-fullscreen">⛶ Fullscreen</button>
+      </div>
+      <div class="sheet-row" id="sheet-presets" style="margin-top: 6px;">
+        <button class="sheet-chip" data-preset="720x1280">📱 720×1280</button>
+        <button class="sheet-chip" data-preset="1280x720">📱 1280×720</button>
+        <button class="sheet-chip" data-preset="1280x800">📲 1280×800</button>
+        <button class="sheet-chip" data-preset="1920x1080">🖥️ 1080p</button>
+      </div>
+    </div>
+
+    <div class="sheet-section">
+      <div class="sheet-label">Stream Quality</div>
+      <div class="sheet-row" id="sheet-quality-modes">
+        <button class="sheet-chip" data-quality="fast">⚡ Fast</button>
+        <button class="sheet-chip" data-quality="balanced">⚖ Balanced</button>
+        <button class="sheet-chip" data-quality="crisp">💎 Crisp</button>
+      </div>
+    </div>
+
+    <div class="sheet-section">
+      <div class="sheet-label">Voice &amp; Superwhisper</div>
+      <div class="sw-status-line" id="sw-status-line">
+        <span id="sw-status-text">Superwhisper: checking...</span>
+        <button class="sheet-chip mic-btn" id="btn-sheet-voice" style="padding:4px 9px;font-size:0.74rem;">🎤 Dictate</button>
+      </div>
+      <div class="sheet-row" id="sheet-voice-routes" style="margin-bottom: 6px;">
+        <button class="sheet-chip" data-voice-route="type">⌨ Type</button>
+        <button class="sheet-chip" data-voice-route="command">⚡ Cmd</button>
+        <button class="sheet-chip" data-voice-route="agent">🤖 Agent</button>
+        <button class="sheet-chip" id="btn-voice-preview-toggle">👁 Preview</button>
+      </div>
+      <div class="sheet-row" id="sheet-sw-controls">
+        <button class="sheet-chip" data-sw-mode="offline">Offline</button>
+        <button class="sheet-chip" data-sw-mode="offline_lite">Lite</button>
+        <button class="sheet-chip" data-sw-mode="cloud">Cloud</button>
+        <button class="sheet-chip" id="btn-sw-paste-last">📋 Paste Last Dictation</button>
+      </div>
+    </div>
+
+    <div class="sheet-section">
+      <div class="sheet-label">Tools</div>
+      <div class="sheet-row">
+        <button class="sheet-chip" id="btn-sheet-keyboard">⌨ Keyboard</button>
+        <button class="sheet-chip" id="btn-sheet-pin-minibar">📌 Pin Mini-Bar</button>
+        <button class="sheet-chip" id="btn-sheet-paste">📋 Paste → Remote</button>
+        <button class="sheet-chip" id="btn-sheet-copy">📄 Copy ← Remote</button>
+        <button class="sheet-chip" id="btn-sheet-audio">🔊 Audio</button>
+        <button class="sheet-chip" id="btn-sheet-windows">🪟 Windows</button>
+      </div>
+      <div class="sheet-win-bar" id="sheet-windows-panel" style="display: none;">
+        <select id="bar-window-select" class="bar-select" title="Active Windows">
+          <option value="">🪟 Windows (0)</option>
+        </select>
+        <button class="sheet-chip" id="btn-win-maximize" title="Maximize">⛶</button>
+        <button class="sheet-chip danger" id="btn-win-close" title="Close">✕</button>
+        <button class="sheet-chip" id="btn-alt-tab" title="Alt+Tab">Alt+Tab</button>
+      </div>
+    </div>
+
+    <div class="sheet-section" style="margin-bottom: 0;">
+      <div class="sheet-label">Session &amp; Navigation</div>
+      <div class="sheet-row">
+        <a class="sheet-chip" id="btn-sheet-portal-link" href="/lock-qr" style="text-decoration: none;">← Portal</a>
+        <button class="sheet-chip" id="btn-sheet-launcher">⚡ Sessions</button>
+        <button class="sheet-chip" id="btn-sheet-reconnect">↻ Reconnect</button>
+        <button class="sheet-chip danger" id="btn-disconnect">■ Stop Session</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compact Voice Preview Bar (above Modifier Strip) -->
+  <div id="voice-preview-bar">
+    <input type="text" id="voice-preview-input" placeholder="Edit transcript before sending..." />
+    <button class="mod-btn accent" id="voice-preview-send">Send</button>
+    <button class="mod-btn" id="voice-preview-cancel">✕</button>
+  </div>
+
+  <!-- Sticky Modifier Strip (Keyboard-Safe) -->
+  <div id="modifier-strip">
+    <button class="mod-btn" data-key="Escape">Esc</button>
+    <button class="mod-btn" data-key="Tab">Tab</button>
+    <button class="mod-btn" data-mod="Control_L">Ctrl</button>
+    <button class="mod-btn" data-mod="Alt_L">Alt</button>
+    <button class="mod-btn" data-mod="Super_L">Super</button>
+    <button class="mod-btn" data-key="Up">↑</button>
+    <button class="mod-btn" data-key="Down">↓</button>
+    <button class="mod-btn" data-key="Left">←</button>
+    <button class="mod-btn" data-key="Right">→</button>
+    <button class="mod-btn mic-btn" id="mod-mic-btn" title="Hold to Talk or Tap to Lock">🎤</button>
+    <button class="mod-btn accent" id="mod-copy-btn">Copy</button>
+    <button class="mod-btn accent" id="mod-paste-btn">Paste</button>
+    <button class="mod-btn close-strip" id="mod-hide-btn" title="Hide Strip">✕</button>
+  </div>
+
+  <!-- Toast -->
+  <div id="vnc-toast"></div>
+
+  <!-- Hidden Keyboard Input Element for Mobile/IME -->
+  <input type="text" id="gui-keyboard-helper" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" />
+
+  <!-- Web Desktop Portal Launcher Dashboard Modal (Fallback) -->
+  <div id="portal-modal">
+    <div class="portal-container">
+      <div class="portal-header">
+        <h1 class="portal-title">unix-hub Web Portal &amp; Sessions</h1>
+        <p class="portal-subtitle">Launch GPU-accelerated desktops and persistent Waypipe application forwarding across your mesh.</p>
+      </div>
+
+      <div class="portal-tabs">
+        <button class="tab-btn active" id="tab-vnc-btn">🖥️ Web Desktops (VNC)</button>
+        <button class="tab-btn" id="tab-waypipe-btn">⚡ Persistent Waypipe Sessions</button>
+      </div>
+
+      <!-- TAB 1: VNC WEB DESKTOPS -->
+      <div id="vnc-tab-content">
+        <div class="section-label">Select Desktop Environment</div>
+        <div class="app-grid">
+          <div class="app-card selected" data-app="ghostty">
+            <div class="app-icon-title">
+              <div class="app-icon">🖥️</div>
+              <div>
+                <div class="app-name">Ghostty Terminal</div>
+                <div class="app-desc">Accelerated terminal workspace</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="app-card" data-app="firefox">
+            <div class="app-icon-title">
+              <div class="app-icon">🌐</div>
+              <div>
+                <div class="app-name">Firefox Web Browser</div>
+                <div class="app-desc">Isolated clientless browser session</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="app-card" data-app="desktop">
+            <div class="app-icon-title">
+              <div class="app-icon">🪟</div>
+              <div>
+                <div class="app-name">Openbox Desktop</div>
+                <div class="app-desc">Full window manager desktop UI</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="app-card" data-app="obsidian">
+            <div class="app-icon-title">
+              <div class="app-icon">📓</div>
+              <div>
+                <div class="app-name">Obsidian Workspace</div>
+                <div class="app-desc">PKM vault and markdown editor</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="app-card" data-app="custom">
+            <div class="app-icon-title">
+              <div class="app-icon">⚡</div>
+              <div>
+                <div class="app-name">Custom Binary</div>
+                <div class="app-desc">Execute custom binary or command</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <div class="form-group">
+            <label for="node-select">Target Mesh Node</label>
+            <select id="node-select" class="form-control">
+              <option value="local">local (Local Workstation)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="res-select">Screen Resolution</label>
+            <select id="res-select" class="form-control">
+              <option value="auto">Fit Window / Responsive (Recommended)</option>
+              <option value="1920x1080">1920 x 1080 (1080p Full HD)</option>
+              <option value="2560x1440">2560 x 1440 (1440p Quad HD)</option>
+              <option value="3840x2160">3840 x 2160 (4K Ultra HD)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" id="custom-cmd-group" style="display: none; margin-bottom: 16px;">
+          <label for="custom-cmd-input">Custom Executable / Command</label>
+          <input type="text" id="custom-cmd-input" class="form-control" placeholder="e.g. htop, chromium, thunar" value="ghostty" />
+        </div>
+
+        <button id="launch-portal-btn" class="launch-btn">🚀 Launch Web Desktop Session</button>
+
+        <div id="active-sessions-section" style="margin-top: 28px; display: none;">
+          <div class="section-label">Active Web Desktop Sessions</div>
+          <table class="sessions-table">
+            <thead>
+              <tr>
+                <th>Display</th>
+                <th>Application</th>
+                <th>Node</th>
+                <th>Port</th>
+                <th>Token</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-list-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: PERSISTENT WAYPIPE SESSIONS MANAGER -->
+      <div id="waypipe-tab-content" style="display: none;">
+        <div class="section-label">Start Persistent Waypipe Session</div>
+        <div class="controls-row">
+          <div class="form-group">
+            <label for="waypipe-node-select">Target Mesh Node</label>
+            <select id="waypipe-node-select" class="form-control">
+              <option value="local">local (Local Workstation)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="waypipe-cmd-input">Application Command</label>
+            <input type="text" id="waypipe-cmd-input" class="form-control" placeholder="e.g. ghostty, firefox, obsidian" value="ghostty" />
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <div class="form-group">
+            <label for="waypipe-compress-select">Compression Algorithm</label>
+            <select id="waypipe-compress-select" class="form-control">
+              <option value="lz4">lz4 (Fast, Low CPU)</option>
+              <option value="zstd">zstd (High Ratio)</option>
+              <option value="none">none (LAN / Raw)</option>
+            </select>
+          </div>
+          <div class="form-group" style="justify-content: flex-end;">
+            <button id="launch-waypipe-btn" class="launch-btn" style="background: linear-gradient(135deg, #10b981, #059669);">⚡ Launch Persistent Waypipe</button>
+          </div>
+        </div>
+
+        <div id="active-waypipe-section" style="margin-top: 24px;">
+          <div class="section-label">Active Persistent Waypipe Sessions</div>
+          <table class="sessions-table">
+            <thead>
+              <tr>
+                <th>Session ID</th>
+                <th>Target Node</th>
+                <th>Application</th>
+                <th>Compression</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="waypipe-list-body">
+              <tr>
+                <td colspan="5" style="color: var(--text-muted); text-align: center; padding: 16px;">No active Waypipe sessions running.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE = (window.__PIXOS_BASE__ || '').replace(/\/+$/, '');
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionKind = (urlParams.get('kind') || '').toLowerCase();
+    const initialViewOnly = urlParams.get('view_only') === '1' || urlParams.get('view_only') === 'true';
+    let currentProvenance = (urlParams.get('provenance') || '').toLowerCase();
+    let token = urlParams.get('token') || '';
+    let nodeId = urlParams.get('node') || 'local';
+    let headId = urlParams.get('head') || '';
+
+    const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const displayStorageKey = `unix_hub_display_mode_${sessionKind || 'default'}`;
+    const inputStorageKey = 'unix_hub_input_mode';
+    const pinMinibarKey = 'unix_hub_pin_minibar';
+    const pillPosKey = 'unix_hub_pill_pos';
+    const qualityStorageKey = 'unix_hub_stream_quality';
+    const rotateLockKey = 'unix_hub_rotate_lock';
+    const voiceRouteKey = 'unix_hub_voice_route';
+    const voicePreviewKey = 'unix_hub_voice_preview';
+
+    const QUALITY_PRESETS = {
+      fast: { qualityLevel: 3, compressionLevel: 8, label: '⚡ Fast' },
+      balanced: { qualityLevel: 6, compressionLevel: 5, label: '⚖ Balanced' },
+      crisp: { qualityLevel: 9, compressionLevel: 2, label: '💎 Crisp' }
+    };
+
+    function detectDefaultQuality() {
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn) {
+        const t = (conn.type || '').toLowerCase();
+        const eff = (conn.effectiveType || '').toLowerCase();
+        if (eff === 'slow-2g' || eff === '2g' || eff === '3g') return 'fast';
+        if (t === 'wifi' || t === 'ethernet') return 'crisp';
+        if (eff === '4g') return 'balanced';
+      }
+      return 'balanced';
+    }
+
+    let rfb = null;
+    let selectedApp = 'ghostty';
+    let windowPollTimer = null;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 20;
+    let intentionalDisconnect = false;
+    let isConnected = false;
+    let currentSessionCmd = '';
+    let currentSessionDisplay = 0;
+    let currentSessionIsDesktop = false;
+    let appClosedShown = false;
+    let warmCountdownTimer = null;
+    let warmSecondsLeft = 0;
+    let endedAppsLoaded = false;
+    let appliedAppGeometryForToken = '';
+
+    let displayMode = localStorage.getItem(displayStorageKey) || ((sessionKind === 'waypipe' && !initialViewOnly) ? 'smart' : 'fit');
+    let inputMode = (initialViewOnly || currentProvenance === 'agent')
+      ? 'peek'
+      : (localStorage.getItem(inputStorageKey) || (isCoarsePointer ? 'trackpad' : 'touch'));
+    let prePeekInputMode = isCoarsePointer ? 'trackpad' : 'touch';
+    if (inputMode !== 'peek') prePeekInputMode = inputMode;
+
+    let pinMiniBar = localStorage.getItem(pinMinibarKey) === '1';
+    let rotateLock = localStorage.getItem(rotateLockKey) === '1';
+    let streamQuality = localStorage.getItem(qualityStorageKey) || detectDefaultQuality();
+    if (!QUALITY_PRESETS[streamQuality]) streamQuality = 'balanced';
+    let voiceRouteMode = localStorage.getItem(voiceRouteKey) || 'type';
+    let voicePreviewBeforeSend = localStorage.getItem(voicePreviewKey) === '1';
+    let headsList = [];
+    let lastRttMs = null;
+    let currentFps = 0;
+    let fpsRafId = null;
+    let audioMuted = false;
+    let lastRemoteClipboard = '';
+    let activePreset = '';
+
+    // Pan & Zoom state
+    const transformState = { z: 1.0, tx: 0, ty: 0 };
+
+    // Virtual Trackpad cursor state (in remote framebuffer coordinates)
+    const virtualCursor = { x: 400, y: 300, fbW: 1280, fbH: 720 };
+
+    // Keyboard & visualViewport state
+    let vvBaselineW = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    let vvBaselineH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    let isKeyboardOpen = false;
+    let manualStripVisible = false;
+    let smartResizeTimer = null;
+    let toastTimer = null;
+    let pillDimTimer = null;
+
+    const latchedMods = { Control_L: false, Alt_L: false, Super_L: false };
+    const KEYSYMS = {
+      Escape: 0xFF1B, Tab: 0xFF09, Backspace: 0xFF08, Enter: 0xFF0D,
+      Control_L: 0xFFE3, Alt_L: 0xFFE9, Super_L: 0xFFEB,
+      Up: 0xFF52, Down: 0xFF54, Left: 0xFF51, Right: 0xFF53,
+      bar: 0x007c, asciitilde: 0x007e, grave: 0x0060
+    };
+
+    function haptic(ms = 10) {
+      try {
+        if (navigator.vibrate) navigator.vibrate(ms);
+      } catch (e) {}
+    }
+
+    function showToast(msg, duration = 2600) {
+      const el = document.getElementById('vnc-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('visible');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('visible'), duration);
+    }
+
+    function getAppGeometryKey(cmd) {
+      const name = String(cmd || '').trim().split(/\s+/)[0].split('/').pop().toLowerCase();
+      return name ? `unix_hub_geom_${name}` : '';
+    }
+
+    function saveAppGeometry() {
+      const key = getAppGeometryKey(currentSessionCmd);
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({ displayMode, activePreset }));
+      } catch (e) {}
+    }
+
+    function applySavedAppGeometry(cmd) {
+      const key = getAppGeometryKey(cmd);
+      if (!key || appliedAppGeometryForToken === token) return;
+      appliedAppGeometryForToken = token;
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || 'null');
+        if (!saved) return;
+        if (saved.displayMode === 'presets' && saved.activePreset) {
+          if (inputMode !== 'peek') applyPresetResolution(saved.activePreset, true);
+        } else if (saved.displayMode) {
+          setDisplayMode(saved.displayMode, true);
+        }
+      } catch (e) {}
+    }
+
+    function apiUrl(path) {
+      return `${BASE}${path}`;
+    }
+
+    function getCanvas() {
+      return document.querySelector('#gui-display canvas');
+    }
+
+    function syncFbDimensions() {
+      const canvas = getCanvas();
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
+        virtualCursor.fbW = canvas.width;
+        virtualCursor.fbH = canvas.height;
+        virtualCursor.x = Math.max(0, Math.min(virtualCursor.fbW - 1, virtualCursor.x));
+        virtualCursor.y = Math.max(0, Math.min(virtualCursor.fbH - 1, virtualCursor.y));
+      }
+    }
+
+    // ---------- Viewport Transform, Pan & Zoom ----------
+    function clampTransform(tx, ty, z) {
+      const vp = document.getElementById('viewer-viewport');
+      const canvas = getCanvas();
+      const vpW = vp.clientWidth || window.innerWidth;
+      const vpH = vp.clientHeight || window.innerHeight;
+      z = Math.max(1.0, Math.min(4.0, z));
+
+      if (!canvas) return { tx: 0, ty: 0, z };
+
+      const cW = canvas.offsetWidth || vpW;
+      const cH = canvas.offsetHeight || vpH;
+      const cLeft = canvas.offsetLeft || 0;
+      const cTop = canvas.offsetTop || 0;
+
+      const scaledW = cW * z;
+      const scaledH = cH * z;
+
+      if (scaledW <= vpW) {
+        tx = (vpW - scaledW) / 2 - cLeft * z;
+      } else {
+        const maxTx = -cLeft * z;
+        const minTx = vpW - (cLeft + cW) * z;
+        tx = Math.max(minTx, Math.min(maxTx, tx));
+      }
+
+      if (scaledH <= vpH) {
+        ty = (vpH - scaledH) / 2 - cTop * z;
+      } else {
+        const maxTy = -cTop * z;
+        const minTy = vpH - (cTop + cH) * z;
+        ty = Math.max(minTy, Math.min(maxTy, ty));
+      }
+
+      return { tx, ty, z };
+    }
+
+    function applyTransform() {
+      const display = document.getElementById('gui-display');
+      const clamped = clampTransform(transformState.tx, transformState.ty, transformState.z);
+      transformState.tx = clamped.tx;
+      transformState.ty = clamped.ty;
+      transformState.z = clamped.z;
+
+      if (transformState.z === 1.0 && transformState.tx === 0 && transformState.ty === 0) {
+        display.style.transform = '';
+      } else {
+        display.style.transform = `translate(${transformState.tx}px, ${transformState.ty}px) scale(${transformState.z})`;
+      }
+
+      const zoomTag = document.getElementById('hud-zoom-tag');
+      if (zoomTag) {
+        if (transformState.z > 1.02) {
+          zoomTag.style.display = 'inline-block';
+          zoomTag.textContent = `${transformState.z.toFixed(1)}x`;
+        } else {
+          zoomTag.style.display = 'none';
+        }
+      }
+      updateVirtualCursorOverlay();
+    }
+
+    function resetTransform() {
+      transformState.z = 1.0;
+      transformState.tx = 0;
+      transformState.ty = 0;
+      applyTransform();
+    }
+
+    function zoomAroundPoint(newZ, mx, my, panDx = 0, panDy = 0) {
+      const oldZ = transformState.z;
+      const clampedZ = Math.max(1.0, Math.min(4.0, newZ));
+      const ratio = clampedZ / oldZ;
+      transformState.tx = mx - (mx - transformState.tx) * ratio + panDx;
+      transformState.ty = my - (my - transformState.ty) * ratio + panDy;
+      transformState.z = clampedZ;
+      applyTransform();
+    }
+
+    // ---------- Virtual Cursor & Remote Pointer ----------
+    function remoteToClient(rx, ry) {
+      const canvas = getCanvas();
+      if (!canvas) return { clientX: 0, clientY: 0 };
+      const rect = canvas.getBoundingClientRect();
+      return {
+        clientX: rect.left + (rx / Math.max(1, virtualCursor.fbW)) * rect.width,
+        clientY: rect.top + (ry / Math.max(1, virtualCursor.fbH)) * rect.height
+      };
+    }
+
+    function clientToRemote(clientX, clientY) {
+      const canvas = getCanvas();
+      if (!canvas) return { rx: 0, ry: 0 };
+      const rect = canvas.getBoundingClientRect();
+      const rx = Math.max(0, Math.min(virtualCursor.fbW - 1, Math.round(((clientX - rect.left) / Math.max(1, rect.width)) * virtualCursor.fbW)));
+      const ry = Math.max(0, Math.min(virtualCursor.fbH - 1, Math.round(((clientY - rect.top) / Math.max(1, rect.height)) * virtualCursor.fbH)));
+      return { rx, ry };
+    }
+
+    function updateVirtualCursorOverlay() {
+      const el = document.getElementById('virtual-cursor');
+      if (!el) return;
+      if (inputMode !== 'trackpad' || !isConnected || !getCanvas()) {
+        el.style.display = 'none';
+        return;
+      }
+      const { clientX, clientY } = remoteToClient(virtualCursor.x, virtualCursor.y);
+      el.style.display = 'block';
+      el.style.left = `${clientX}px`;
+      el.style.top = `${clientY}px`;
+    }
+
+    function sendRemotePointer(rx, ry, mask) {
+      if (!rfb || inputMode === 'peek' || rfb.viewOnly) return;
+      syncFbDimensions();
+      rx = Math.max(0, Math.min(virtualCursor.fbW - 1, Math.round(rx)));
+      ry = Math.max(0, Math.min(virtualCursor.fbH - 1, Math.round(ry)));
+
+      if (typeof rfb.sendPointerEvent === 'function') {
+        rfb.sendPointerEvent(rx, ry, mask);
+        return;
+      }
+
+      const canvas = getCanvas();
+      if (!canvas) return;
+      const { clientX, clientY } = remoteToClient(rx, ry);
+      const prevMask = sendRemotePointer._lastMask || 0;
+      sendRemotePointer._lastMask = mask;
+
+      const moveEv = new MouseEvent('mousemove', {
+        clientX, clientY, buttons: mask, bubbles: true, cancelable: true
+      });
+      canvas.dispatchEvent(moveEv);
+
+      const btnDefs = [
+        { bit: 1, button: 0 },
+        { bit: 2, button: 1 },
+        { bit: 4, button: 2 }
+      ];
+      btnDefs.forEach(({ bit, button }) => {
+        const wasDown = (prevMask & bit) !== 0;
+        const isDown = (mask & bit) !== 0;
+        if (!wasDown && isDown) {
+          canvas.dispatchEvent(new MouseEvent('mousedown', {
+            clientX, clientY, button, buttons: mask, bubbles: true, cancelable: true
+          }));
+        } else if (wasDown && !isDown) {
+          canvas.dispatchEvent(new MouseEvent('mouseup', {
+            clientX, clientY, button, buttons: mask, bubbles: true, cancelable: true
+          }));
+        }
+      });
+    }
+
+    function sendRemoteClick(rx, ry, buttonMask = 1, count = 1) {
+      if (inputMode === 'peek' || (rfb && rfb.viewOnly)) return;
+      let delay = 0;
+      for (let i = 0; i < count; i++) {
+        setTimeout(() => sendRemotePointer(rx, ry, buttonMask), delay);
+        setTimeout(() => sendRemotePointer(rx, ry, 0), delay + 35);
+        delay += 85;
+      }
+    }
+
+    function sendRemoteWheel(clientX, clientY, deltaX, deltaY) {
+      if (!rfb || inputMode === 'peek' || rfb.viewOnly) return;
+      if (typeof rfb.sendWheelEvent === 'function') {
+        rfb.sendWheelEvent(deltaX, deltaY);
+        return;
+      }
+      const canvas = getCanvas();
+      if (!canvas) return;
+      canvas.dispatchEvent(new WheelEvent('wheel', {
+        clientX, clientY, deltaX, deltaY, deltaMode: 0, bubbles: true, cancelable: true
+      }));
+    }
+
+    // ---------- Display Modes & Smart Resize ----------
+    async function resizeDisplay(w, h) {
+      if (!token || inputMode === 'peek' || isKeyboardOpen) return;
+      w = Math.max(320, Math.round(w));
+      h = Math.max(320, Math.round(h));
+      try {
+        await fetch(apiUrl('/api/gui/resize'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, node_id: nodeId, width: w, height: h })
+        });
+      } catch (e) {}
+    }
+
+    function computeSmartDimensions() {
+      const vp = document.getElementById('viewer-viewport');
+      const vpW = vp.clientWidth || window.innerWidth;
+      const vpH = vp.clientHeight || window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      let w = Math.round(vpW * dpr);
+      let h = Math.round(vpH * dpr);
+      const isPortrait = vpH > vpW;
+      const floorW = isPortrait ? 720 : 1024;
+      if (w < floorW) {
+        w = floorW;
+        h = Math.round(floorW * (vpH / Math.max(1, vpW)));
+      }
+      return { w, h };
+    }
+
+    function scheduleSmartResize(fromOrientation = false) {
+      if (rotateLock) return;
+      if (displayMode !== 'smart' || inputMode === 'peek' || isKeyboardOpen || !isConnected) return;
+      if (smartResizeTimer) clearTimeout(smartResizeTimer);
+      smartResizeTimer = setTimeout(() => {
+        if (!rotateLock && displayMode === 'smart' && inputMode !== 'peek' && !isKeyboardOpen && isConnected) {
+          const { w, h } = computeSmartDimensions();
+          resizeDisplay(w, h);
+        }
+      }, fromOrientation ? 400 : 350);
+    }
+
+    function setDisplayMode(mode, silent = false) {
+      displayMode = mode;
+      localStorage.setItem(displayStorageKey, mode);
+      if (mode !== 'presets') activePreset = '';
+      saveAppGeometry();
+      const display = document.getElementById('gui-display');
+
+      if (mode === 'crisp') {
+        display.classList.add('crisp-mode');
+        if (rfb) {
+          rfb.scaleViewport = false;
+          rfb.resizeSession = false;
+        }
+        resetTransform();
+        if (!silent) { haptic(10); showToast('1:1 Crisp (Pan & Zoom)'); }
+      } else if (mode === 'smart') {
+        display.classList.remove('crisp-mode');
+        if (rfb) {
+          rfb.scaleViewport = true;
+          rfb.resizeSession = false;
+        }
+        resetTransform();
+        if (inputMode === 'peek') {
+          if (!silent) { haptic(10); showToast('Smart Fit (Resize locked in Peek)'); }
+        } else {
+          if (!rotateLock) scheduleSmartResize();
+          if (!silent) { haptic(10); showToast('✨ Smart Aspect-Matched Display'); }
+        }
+      } else {
+        // 'fit' or 'presets'
+        display.classList.remove('crisp-mode');
+        if (rfb) {
+          rfb.scaleViewport = true;
+          rfb.resizeSession = false;
+        }
+        resetTransform();
+        if (!silent && mode === 'fit') { haptic(10); showToast('⊡ Fit Viewport'); }
+      }
+      updateHudUI();
+    }
+
+    function applyPresetResolution(presetStr, silent = false) {
+      if (inputMode === 'peek') {
+        if (!silent) showToast('Unlock Peek mode before resizing remote display');
+        return;
+      }
+      const parts = presetStr.split('x');
+      const w = parseInt(parts[0], 10);
+      const h = parseInt(parts[1], 10);
+      if (!w || !h) return;
+      activePreset = presetStr;
+      setDisplayMode('presets', true);
+      saveAppGeometry();
+      resizeDisplay(w, h);
+      if (!silent) { haptic(10); showToast(`📐 Preset ${w}×${h} applied`); }
+      updateHudUI();
+    }
+
+    function setStreamQuality(q, silent = false) {
+      if (!QUALITY_PRESETS[q]) return;
+      streamQuality = q;
+      localStorage.setItem(qualityStorageKey, q);
+      if (rfb) {
+        rfb.qualityLevel = QUALITY_PRESETS[q].qualityLevel;
+        rfb.compressionLevel = QUALITY_PRESETS[q].compressionLevel;
+      }
+      if (!silent) {
+        haptic(10);
+        showToast(`Stream: ${QUALITY_PRESETS[q].label}`);
+      }
+      updateHudUI();
+    }
+
+    // ---------- 4-Mode Input Engine ----------
+    function updatePeekBannerUI() {
+      const peekBanner = document.getElementById('peek-banner');
+      const labelEl = document.getElementById('peek-banner-label');
+      if (!peekBanner) return;
+      const isAgent = currentProvenance === 'agent';
+      peekBanner.classList.toggle('agent-driving', isAgent);
+      if (labelEl) {
+        labelEl.textContent = isAgent ? '🤖 Agent Driving' : '👁 Peek (View-Only)';
+      }
+      peekBanner.style.display = (inputMode === 'peek' && isConnected) ? 'flex' : 'none';
+    }
+
+    function setInputMode(mode, silent = false) {
+      if (mode !== 'peek') prePeekInputMode = mode;
+      inputMode = mode;
+      if (mode !== 'peek') localStorage.setItem(inputStorageKey, mode);
+
+      if (rfb) {
+        rfb.viewOnly = (mode === 'peek');
+      }
+
+      updatePeekBannerUI();
+
+      if (mode === 'trackpad') {
+        syncFbDimensions();
+        updateVirtualCursorOverlay();
+        if (!silent) { haptic(10); showToast('🖱️ Trackpad Mode'); }
+      } else {
+        updateVirtualCursorOverlay();
+        if (!silent) {
+          haptic(10);
+          if (mode === 'touch') showToast('👆 Direct Touch Mode');
+          else if (mode === 'pan') showToast('✋ Pan & Zoom Mode');
+          else if (mode === 'peek') showToast('👁 Peek (View-Only) Mode');
+        }
+      }
+      updateHudUI();
+    }
+
+    function updateTelemetryBadge() {
+      const badge = document.getElementById('sheet-telemetry-badge');
+      if (!badge) return;
+      const rttTxt = lastRttMs !== null ? `${lastRttMs}ms` : '--ms';
+      const fpsTxt = isConnected ? `${currentFps}fps` : '--fps';
+      badge.textContent = `${rttTxt} · ${fpsTxt}`;
+    }
+
+    function updateHudUI() {
+      const modeIcons = { trackpad: '🖱️', touch: '👆', pan: '✋', peek: '👁' };
+      const modeLabels = { trackpad: 'Trackpad', touch: 'Touch', pan: 'Pan', peek: 'Peek' };
+
+      const pillIcon = document.getElementById('hud-mode-icon');
+      const pillNode = document.getElementById('hud-node');
+      const pillDot = document.getElementById('hud-dot');
+      if (pillIcon) pillIcon.textContent = modeIcons[inputMode] || '🖱️';
+      if (pillNode) pillNode.textContent = nodeId + (headId ? `:${headId}` : '');
+      if (pillDot) {
+        pillDot.classList.toggle('connected', isConnected);
+        pillDot.classList.toggle('offline', !isConnected);
+      }
+
+      const sheetMeta = document.getElementById('sheet-meta');
+      if (sheetMeta) {
+        const badge = document.getElementById('sheet-telemetry-badge');
+        const prefix = `${isConnected ? 'Connected' : 'Disconnected'} · ${nodeId}${sessionKind ? ' · ' + sessionKind : ''}`;
+        if (sheetMeta.firstChild && sheetMeta.firstChild.nodeType === Node.TEXT_NODE) {
+          sheetMeta.firstChild.textContent = prefix + ' ';
+        } else if (!badge) {
+          sheetMeta.textContent = prefix;
+        }
+      }
+      updateTelemetryBadge();
+
+      document.querySelectorAll('#sheet-input-modes [data-input-mode]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-input-mode') === inputMode);
+      });
+      document.querySelectorAll('#sheet-display-modes [data-display-mode]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-display-mode') === displayMode);
+      });
+      document.querySelectorAll('#sheet-presets [data-preset]').forEach(btn => {
+        btn.classList.toggle('active', displayMode === 'presets' && btn.getAttribute('data-preset') === activePreset);
+      });
+      document.querySelectorAll('#sheet-quality-modes [data-quality]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-quality') === streamQuality);
+      });
+      document.querySelectorAll('#sheet-voice-routes [data-voice-route]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-voice-route') === voiceRouteMode);
+      });
+
+      const rotBtn = document.getElementById('btn-sheet-rotate-lock');
+      if (rotBtn) {
+        rotBtn.classList.toggle('active', rotateLock);
+        rotBtn.textContent = rotateLock ? '🔒 Rotate Locked' : '🔒 Rotate Lock';
+      }
+
+      const prevBtn = document.getElementById('btn-voice-preview-toggle');
+      if (prevBtn) prevBtn.classList.toggle('active', voicePreviewBeforeSend);
+
+      const pinBtn = document.getElementById('btn-sheet-pin-minibar');
+      if (pinBtn) pinBtn.classList.toggle('active', pinMiniBar);
+
+      const minibar = document.getElementById('pinned-minibar');
+      const minibarModeBtn = document.getElementById('minibar-mode-btn');
+      if (minibar) minibar.style.display = (pinMiniBar && isConnected) ? 'flex' : 'none';
+      if (minibarModeBtn) minibarModeBtn.textContent = `${modeIcons[inputMode]} ${modeLabels[inputMode]}`;
+    }
+
+    // ---------- Touch Gesture Engine ----------
+    function showLongPressRing(cx, cy) {
+      const ring = document.getElementById('longpress-ring');
+      if (!ring) return;
+      ring.classList.remove('active');
+      void ring.offsetWidth;
+      ring.style.left = `${cx}px`;
+      ring.style.top = `${cy}px`;
+      ring.classList.add('active');
+    }
+
+    function hideLongPressRing() {
+      const ring = document.getElementById('longpress-ring');
+      if (ring) ring.classList.remove('active');
+    }
+
+    function updateTouchLoupe(clientX, clientY, rx, ry) {
+      const loupe = document.getElementById('touch-loupe');
+      const loupeCanvas = document.getElementById('touch-loupe-canvas');
+      const srcCanvas = getCanvas();
+      if (!loupe || !loupeCanvas || !srcCanvas || !srcCanvas.width || !srcCanvas.height) return;
+
+      const size = 120;
+      const lx = Math.max(8, Math.min(window.innerWidth - size - 8, clientX - size / 2));
+      const ly = Math.max(12, clientY - size - 26);
+      loupe.style.left = `${lx}px`;
+      loupe.style.top = `${ly}px`;
+      loupe.style.display = 'block';
+
+      const ctx = loupeCanvas.getContext('2d');
+      if (!ctx) return;
+      const srcW = Math.max(40, Math.round(size / 2));
+      const srcH = Math.max(40, Math.round(size / 2));
+      const sx = Math.max(0, Math.min(srcCanvas.width - srcW, Math.round(rx - srcW / 2)));
+      const sy = Math.max(0, Math.min(srcCanvas.height - srcH, Math.round(ry - srcH / 2)));
+      ctx.clearRect(0, 0, size, size);
+      try {
+        ctx.drawImage(srcCanvas, sx, sy, srcW, srcH, 0, 0, size, size);
+      } catch (e) {}
+    }
+
+    function hideTouchLoupe() {
+      const loupe = document.getElementById('touch-loupe');
+      if (loupe) loupe.style.display = 'none';
+    }
+
+    function setupTouchEngine() {
+      const vp = document.getElementById('viewer-viewport');
+      if (!vp) return;
+
+      const g = {
+        active: false,
+        count: 0,
+        startTime: 0,
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        lastY: 0,
+        lastTime: 0,
+        moved: false,
+        longPressTimer: null,
+        longPressed: false,
+        loupeActive: false,
+        lastTapTime: 0,
+        lastTapX: 0,
+        lastTapY: 0,
+        dragLock: false,
+        pinchDist: 0,
+        pinchMidX: 0,
+        pinchMidY: 0,
+        pinchScrollLastY: 0,
+        twoFingerMoved: false,
+        threeStartX: 0,
+        threeSwiped: false
+      };
+
+      function clearLongPress() {
+        if (g.longPressTimer) {
+          clearTimeout(g.longPressTimer);
+          g.longPressTimer = null;
+        }
+        hideLongPressRing();
+      }
+
+      vp.addEventListener('touchstart', (e) => {
+        if (!isConnected) return;
+        e.preventDefault();
+        resetPillDimTimer();
+        syncFbDimensions();
+
+        const now = Date.now();
+        g.active = true;
+        g.count = e.touches.length;
+
+        if (e.touches.length === 1) {
+          const t = e.touches[0];
+          g.startTime = now;
+          g.startX = t.clientX;
+          g.startY = t.clientY;
+          g.lastX = t.clientX;
+          g.lastY = t.clientY;
+          g.lastTime = now;
+          g.moved = false;
+          g.longPressed = false;
+          g.loupeActive = false;
+          g.twoFingerMoved = false;
+
+          if (inputMode === 'trackpad') {
+            if ((now - g.lastTapTime) < 300 && Math.hypot(t.clientX - g.lastTapX, t.clientY - g.lastTapY) < 36) {
+              g.dragLock = true;
+              g.loupeActive = true;
+              sendRemotePointer(virtualCursor.x, virtualCursor.y, 1);
+              updateTouchLoupe(t.clientX, t.clientY, virtualCursor.x, virtualCursor.y);
+            }
+          } else if (inputMode === 'touch') {
+            clearLongPress();
+            showLongPressRing(t.clientX, t.clientY);
+            g.longPressTimer = setTimeout(() => {
+              if (g.active && g.count === 1 && !g.moved && inputMode === 'touch') {
+                g.longPressed = true;
+                hideLongPressRing();
+                haptic(10);
+                const { rx, ry } = clientToRemote(g.startX, g.startY);
+                sendRemoteClick(rx, ry, 4, 1);
+                showToast('Right Click', 900);
+              }
+            }, 400);
+          }
+        } else if (e.touches.length === 2) {
+          clearLongPress();
+          hideTouchLoupe();
+          if (g.dragLock) {
+            g.dragLock = false;
+            sendRemotePointer(virtualCursor.x, virtualCursor.y, 0);
+          }
+          const t0 = e.touches[0];
+          const t1 = e.touches[1];
+          g.startTime = now;
+          g.pinchDist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+          g.pinchMidX = (t0.clientX + t1.clientX) / 2;
+          g.pinchMidY = (t0.clientY + t1.clientY) / 2;
+          g.pinchScrollLastY = g.pinchMidY;
+          g.twoFingerMoved = false;
+        } else if (e.touches.length === 3) {
+          clearLongPress();
+          hideTouchLoupe();
+          const avgX = (e.touches[0].clientX + e.touches[1].clientX + e.touches[2].clientX) / 3;
+          g.threeStartX = avgX;
+          g.threeSwiped = false;
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchmove', (e) => {
+        if (!isConnected || !g.active) return;
+        e.preventDefault();
+
+        const now = Date.now();
+        if (e.touches.length === 1 && g.count === 1) {
+          const t = e.touches[0];
+          const dx = t.clientX - g.lastX;
+          const dy = t.clientY - g.lastY;
+          const totalDist = Math.hypot(t.clientX - g.startX, t.clientY - g.startY);
+          if (totalDist > 8) {
+            if (!g.moved && inputMode === 'touch' && (now - g.startTime) >= 180) {
+              g.loupeActive = true;
+            }
+            g.moved = true;
+            clearLongPress();
+          }
+
+          if (inputMode === 'trackpad') {
+            const dt = Math.max(8, now - g.lastTime);
+            const speed = Math.hypot(dx, dy) / dt;
+            const accel = 1.0 + Math.min(2.2, speed * 1.4);
+            const scaleFactor = Math.max(1, virtualCursor.fbW / Math.max(320, vp.clientWidth)) / transformState.z;
+            virtualCursor.x = Math.max(0, Math.min(virtualCursor.fbW - 1, virtualCursor.x + dx * accel * scaleFactor));
+            virtualCursor.y = Math.max(0, Math.min(virtualCursor.fbH - 1, virtualCursor.y + dy * accel * scaleFactor));
+            updateVirtualCursorOverlay();
+            sendRemotePointer(virtualCursor.x, virtualCursor.y, g.dragLock ? 1 : 0);
+            if (g.dragLock && g.loupeActive) {
+              updateTouchLoupe(t.clientX, t.clientY, virtualCursor.x, virtualCursor.y);
+            }
+          } else if (inputMode === 'pan' || inputMode === 'peek') {
+            transformState.tx += dx;
+            transformState.ty += dy;
+            applyTransform();
+          } else if (inputMode === 'touch') {
+            if (totalDist > 12) {
+              const { rx, ry } = clientToRemote(t.clientX, t.clientY);
+              sendRemotePointer(rx, ry, 1);
+              if (g.loupeActive) {
+                updateTouchLoupe(t.clientX, t.clientY, rx, ry);
+              }
+            }
+          }
+
+          g.lastX = t.clientX;
+          g.lastY = t.clientY;
+          g.lastTime = now;
+        } else if (e.touches.length === 2) {
+          const t0 = e.touches[0];
+          const t1 = e.touches[1];
+          const dist = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+          const midX = (t0.clientX + t1.clientX) / 2;
+          const midY = (t0.clientY + t1.clientY) / 2;
+          const distDelta = Math.abs(dist - g.pinchDist);
+          const panDx = midX - g.pinchMidX;
+          const panDy = midY - g.pinchMidY;
+
+          if (distDelta > 12 || Math.hypot(panDx, panDy) > 10) {
+            g.twoFingerMoved = true;
+          }
+
+          if (inputMode === 'pan' || inputMode === 'peek' || (distDelta > 18 && inputMode === 'touch') || (distDelta > 28 && inputMode === 'trackpad')) {
+            const rect = vp.getBoundingClientRect();
+            const ratio = dist / Math.max(10, g.pinchDist);
+            zoomAroundPoint(transformState.z * ratio, midX - rect.left, midY - rect.top, panDx, panDy);
+            g.pinchDist = dist;
+          } else if (inputMode === 'trackpad' || inputMode === 'touch') {
+            const scrollDy = g.pinchScrollLastY - midY;
+            if (Math.abs(scrollDy) >= 4) {
+              const target = inputMode === 'trackpad' ? remoteToClient(virtualCursor.x, virtualCursor.y) : { clientX: midX, clientY: midY };
+              sendRemoteWheel(target.clientX, target.clientY, 0, scrollDy * 1.6);
+              g.pinchScrollLastY = midY;
+            }
+          }
+          g.pinchMidX = midX;
+          g.pinchMidY = midY;
+        } else if (e.touches.length === 3 && !g.threeSwiped) {
+          const avgX = (e.touches[0].clientX + e.touches[1].clientX + e.touches[2].clientX) / 3;
+          const dx = avgX - g.threeStartX;
+          if (Math.abs(dx) > 65) {
+            g.threeSwiped = true;
+            haptic(10);
+            cycleHead(dx < 0 ? 1 : -1);
+          }
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchend', (e) => {
+        if (!isConnected) return;
+        e.preventDefault();
+        clearLongPress();
+        hideTouchLoupe();
+        const now = Date.now();
+
+        if (g.count === 2 && e.touches.length === 0) {
+          if (!g.twoFingerMoved && (now - g.startTime) < 280 && inputMode === 'trackpad') {
+            haptic(10);
+            sendRemoteClick(virtualCursor.x, virtualCursor.y, 4, 1);
+          }
+          g.active = false;
+          g.count = 0;
+          return;
+        }
+
+        if (g.count === 1 && e.touches.length === 0) {
+          if (g.dragLock) {
+            g.dragLock = false;
+            g.loupeActive = false;
+            sendRemotePointer(virtualCursor.x, virtualCursor.y, 0);
+            g.active = false;
+            g.count = 0;
+            return;
+          }
+          g.loupeActive = false;
+
+          const duration = now - g.startTime;
+          if (!g.moved && !g.longPressed && duration < 260) {
+            if (inputMode === 'trackpad') {
+              sendRemoteClick(virtualCursor.x, virtualCursor.y, 1, 1);
+              g.lastTapTime = now;
+              g.lastTapX = g.startX;
+              g.lastTapY = g.startY;
+            } else if (inputMode === 'touch') {
+              const { rx, ry } = clientToRemote(g.startX, g.startY);
+              const isDouble = (now - g.lastTapTime) < 300 && Math.hypot(g.startX - g.lastTapX, g.startY - g.lastTapY) < 28;
+              if (isDouble) {
+                sendRemoteClick(rx, ry, 1, 2);
+                g.lastTapTime = 0;
+              } else {
+                sendRemoteClick(rx, ry, 1, 1);
+                g.lastTapTime = now;
+                g.lastTapX = g.startX;
+                g.lastTapY = g.startY;
+              }
+            } else if (inputMode === 'pan' || inputMode === 'peek') {
+              const isDouble = (now - g.lastTapTime) < 300 && Math.hypot(g.startX - g.lastTapX, g.startY - g.lastTapY) < 32;
+              if (isDouble) {
+                resetTransform();
+                showToast('Reset to Fit', 1000);
+                g.lastTapTime = 0;
+              } else {
+                g.lastTapTime = now;
+                g.lastTapX = g.startX;
+                g.lastTapY = g.startY;
+              }
+            }
+          } else if (inputMode === 'touch' && g.moved) {
+            const { rx, ry } = clientToRemote(g.lastX, g.lastY);
+            sendRemotePointer(rx, ry, 0);
+          }
+          g.active = false;
+          g.count = 0;
+        } else if (e.touches.length === 0) {
+          g.active = false;
+          g.count = 0;
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchcancel', () => {
+        clearLongPress();
+        hideTouchLoupe();
+        g.active = false;
+        g.count = 0;
+        g.dragLock = false;
+        g.loupeActive = false;
+      });
+
+      // Desktop Pan support when explicitly in Pan or Peek mode
+      let mousePanning = false;
+      let mLastX = 0;
+      let mLastY = 0;
+      vp.addEventListener('mousedown', (e) => {
+        if ((inputMode === 'pan' || inputMode === 'peek') && e.button === 0) {
+          mousePanning = true;
+          mLastX = e.clientX;
+          mLastY = e.clientY;
+        }
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!mousePanning) return;
+        transformState.tx += (e.clientX - mLastX);
+        transformState.ty += (e.clientY - mLastY);
+        mLastX = e.clientX;
+        mLastY = e.clientY;
+        applyTransform();
+      });
+      window.addEventListener('mouseup', () => { mousePanning = false; });
+    }
+
+    // ---------- Keyboard, Sticky Modifiers & visualViewport ----------
+    function sendKeyWithMods(keysym, code) {
+      if (!rfb || !rfb.sendKey || inputMode === 'peek' || rfb.viewOnly) return;
+      const activeMods = Object.keys(latchedMods).filter(m => latchedMods[m]);
+      activeMods.forEach(m => rfb.sendKey(KEYSYMS[m], m, true));
+      rfb.sendKey(keysym, code, true);
+      setTimeout(() => {
+        rfb.sendKey(keysym, code, false);
+        activeMods.forEach(m => {
+          rfb.sendKey(KEYSYMS[m], m, false);
+          latchedMods[m] = false;
+        });
+        updateModifierStripUI();
+      }, 35);
+    }
+
+    window.sendVncKey = function(keyName) {
+      const sym = KEYSYMS[keyName] || keyName;
+      sendKeyWithMods(sym, keyName);
+    };
+
+    function updateModifierStripUI() {
+      document.querySelectorAll('#modifier-strip [data-mod]').forEach(btn => {
+        const mod = btn.getAttribute('data-mod');
+        btn.classList.toggle('latched', !!latchedMods[mod]);
+      });
+    }
+
+    window.triggerMobileKeyboard = function() {
+      manualStripVisible = true;
+      updateViewportAndKeyboardLayout();
+      const helper = document.getElementById('gui-keyboard-helper');
+      if (helper) {
+        helper.focus();
+        helper.click();
+      }
+    };
+
+    function sendUnicodeChar(ch) {
+      if (!rfb || !rfb.sendKey || inputMode === 'peek' || rfb.viewOnly) return;
+      const code = ch.charCodeAt(0);
+      const keysym = code >= 0x20 && code <= 0x7e ? code : (0x01000000 | code);
+      sendKeyWithMods(keysym, ch);
+    }
+
+    function setupKeyboardHelper() {
+      const helper = document.getElementById('gui-keyboard-helper');
+      if (!helper) return;
+
+      helper.addEventListener('keydown', (e) => {
+        if (!rfb || inputMode === 'peek' || rfb.viewOnly) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          sendKeyWithMods(KEYSYMS.Enter, 'Enter');
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          sendKeyWithMods(KEYSYMS.Backspace, 'Backspace');
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          sendKeyWithMods(KEYSYMS.Tab, 'Tab');
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          sendKeyWithMods(KEYSYMS.Escape, 'Escape');
+        } else if (e.key.startsWith('Arrow')) {
+          e.preventDefault();
+          const dir = e.key.replace('Arrow', '');
+          if (KEYSYMS[dir]) sendKeyWithMods(KEYSYMS[dir], dir);
+        }
+      });
+
+      helper.addEventListener('input', (e) => {
+        if (!rfb || inputMode === 'peek' || rfb.viewOnly) {
+          helper.value = '';
+          return;
+        }
+        if (e.inputType === 'deleteContentBackward') {
+          sendKeyWithMods(KEYSYMS.Backspace, 'Backspace');
+        } else if (e.data) {
+          for (const ch of e.data) sendUnicodeChar(ch);
+        }
+        helper.value = '';
+      });
+    }
+
+    function autoPanCursorAboveKeyboard(vvHeight, stripHeight) {
+      if (inputMode !== 'trackpad' || !getCanvas()) return;
+      const { clientY } = remoteToClient(virtualCursor.x, virtualCursor.y);
+      const safeBottom = vvHeight - stripHeight - 20;
+      if (clientY > safeBottom) {
+        transformState.ty -= (clientY - safeBottom);
+        applyTransform();
+      }
+    }
+
+    function updateViewportAndKeyboardLayout() {
+      const vv = window.visualViewport;
+      const vp = document.getElementById('viewer-viewport');
+      const strip = document.getElementById('modifier-strip');
+      if (!vp || !strip) return;
+
+      const curW = vv ? vv.width : window.innerWidth;
+      const curH = vv ? vv.height : window.innerHeight;
+      const offsetTop = vv ? vv.offsetTop : 0;
+
+      if (Math.abs(curW - vvBaselineW) > 20 || curH > vvBaselineH) {
+        vvBaselineW = curW;
+        vvBaselineH = curH;
+      }
+
+      const heightDrop = vvBaselineH - curH;
+      const widthDelta = Math.abs(curW - vvBaselineW);
+      isKeyboardOpen = (heightDrop > 120 && widthDelta <= 20);
+
+      const showStrip = isConnected && (isKeyboardOpen || manualStripVisible);
+      const stripHeight = showStrip ? 42 : 0;
+
+      vp.style.top = `${offsetTop}px`;
+      vp.style.height = `${Math.max(120, curH - stripHeight)}px`;
+
+      if (showStrip) {
+        strip.style.display = 'flex';
+        const bottomGap = Math.max(0, window.innerHeight - (offsetTop + curH));
+        strip.style.bottom = `${bottomGap}px`;
+      } else {
+        strip.style.display = 'none';
+      }
+
+      applyTransform();
+      if (isKeyboardOpen) {
+        autoPanCursorAboveKeyboard(curH, stripHeight);
+      } else if (displayMode === 'smart') {
+        scheduleSmartResize();
+      }
+    }
+
+    // ---------- Clipboard Sync ----------
+    async function pasteToRemote() {
+      if (!rfb || inputMode === 'peek' || rfb.viewOnly) {
+        showToast('Clipboard paste disabled in Peek mode');
+        return;
+      }
+      let text = '';
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          text = await navigator.clipboard.readText();
+        }
+      } catch (e) {}
+      if (!text) {
+        text = window.prompt('Paste text to send to remote clipboard:', '') || '';
+      }
+      if (text) {
+        if (typeof rfb.clipboardPasteFrom === 'function') {
+          rfb.clipboardPasteFrom(text);
+          showToast(`📋 Sent ${text.length} chars to remote`);
+        } else {
+          for (const ch of text) sendUnicodeChar(ch);
+          showToast(`📋 Typed ${text.length} chars to remote`);
+        }
+      }
+    }
+
+    async function copyFromRemote() {
+      if (!lastRemoteClipboard) {
+        showToast('Remote clipboard is empty');
+        return;
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(lastRemoteClipboard);
+          showToast(`📄 Copied ${lastRemoteClipboard.length} chars from remote`);
+          return;
+        }
+      } catch (e) {}
+      window.prompt('Copy remote clipboard text:', lastRemoteClipboard);
+    }
+
+    // ---------- Floating Pill HUD & Bottom Sheet ----------
+    function resetPillDimTimer() {
+      const pill = document.getElementById('hud-pill');
+      if (!pill) return;
+      pill.classList.remove('dimmed');
+      if (pillDimTimer) clearTimeout(pillDimTimer);
+      pillDimTimer = setTimeout(() => {
+        const sheet = document.getElementById('hud-sheet');
+        if (!sheet || !sheet.classList.contains('open')) {
+          pill.classList.add('dimmed');
+        }
+      }, 4000);
+    }
+
+    function openSheet() {
+      const backdrop = document.getElementById('hud-sheet-backdrop');
+      const sheet = document.getElementById('hud-sheet');
+      if (!backdrop || !sheet) return;
+      backdrop.style.display = 'block';
+      sheet.style.display = 'block';
+      requestAnimationFrame(() => sheet.classList.add('open'));
+      resetPillDimTimer();
+      loadOpenWindows();
+      loadHeadsList();
+      loadSuperwhisperStatus();
+    }
+
+    function closeSheet() {
+      const backdrop = document.getElementById('hud-sheet-backdrop');
+      const sheet = document.getElementById('hud-sheet');
+      if (!backdrop || !sheet) return;
+      sheet.classList.remove('open');
+      setTimeout(() => {
+        if (!sheet.classList.contains('open')) {
+          sheet.style.display = 'none';
+          backdrop.style.display = 'none';
+        }
+      }, 220);
+      resetPillDimTimer();
+    }
+
+    function setupDraggablePill() {
+      const pill = document.getElementById('hud-pill');
+      if (!pill) return;
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(pillPosKey) || 'null');
+        if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+          pill.style.right = 'auto';
+          pill.style.left = `${Math.max(8, Math.min(window.innerWidth - 110, saved.x))}px`;
+          pill.style.top = `${Math.max(8, Math.min(window.innerHeight - 44, saved.y))}px`;
+        }
+      } catch (e) {}
+
+      let dragging = false;
+      let moved = false;
+      let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      function onStart(clientX, clientY) {
+        const rect = pill.getBoundingClientRect();
+        dragging = true;
+        moved = false;
+        startX = clientX;
+        startY = clientY;
+        origLeft = rect.left;
+        origTop = rect.top;
+        resetPillDimTimer();
+      }
+
+      function onMove(clientX, clientY) {
+        if (!dragging) return;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+        if (Math.hypot(dx, dy) > 8) moved = true;
+        if (!moved) return;
+        const nx = Math.max(8, Math.min(window.innerWidth - pill.offsetWidth - 8, origLeft + dx));
+        const ny = Math.max(8, Math.min(window.innerHeight - pill.offsetHeight - 8, origTop + dy));
+        pill.style.right = 'auto';
+        pill.style.left = `${nx}px`;
+        pill.style.top = `${ny}px`;
+      }
+
+      function onEnd() {
+        if (!dragging) return;
+        dragging = false;
+        if (moved) {
+          const rect = pill.getBoundingClientRect();
+          localStorage.setItem(pillPosKey, JSON.stringify({ x: rect.left, y: rect.top }));
+        } else {
+          openSheet();
+        }
+      }
+
+      pill.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      pill.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) {
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+          if (moved) e.preventDefault();
+        }
+      }, { passive: false });
+      pill.addEventListener('touchend', onEnd);
+
+      pill.addEventListener('mousedown', (e) => {
+        if (e.button === 0) onStart(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onEnd);
+    }
+
+    // ---------- Portal & Session APIs ----------
+    const tabVncBtn = document.getElementById('tab-vnc-btn');
+    const tabWaypipeBtn = document.getElementById('tab-waypipe-btn');
+    const vncTabContent = document.getElementById('vnc-tab-content');
+    const waypipeTabContent = document.getElementById('waypipe-tab-content');
+
+    tabVncBtn.addEventListener('click', () => {
+      tabVncBtn.classList.add('active');
+      tabWaypipeBtn.classList.remove('active');
+      vncTabContent.style.display = 'block';
+      waypipeTabContent.style.display = 'none';
+      loadActiveSessions();
+    });
+
+    tabWaypipeBtn.addEventListener('click', () => {
+      tabWaypipeBtn.classList.add('active');
+      tabVncBtn.classList.remove('active');
+      vncTabContent.style.display = 'none';
+      waypipeTabContent.style.display = 'block';
+      loadWaypipeSessions();
+    });
+
+    document.querySelectorAll('.app-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.app-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedApp = card.getAttribute('data-app');
+        const customGroup = document.getElementById('custom-cmd-group');
+        if (selectedApp === 'custom') {
+          customGroup.style.display = 'flex';
+          document.getElementById('custom-cmd-input').focus();
+        } else {
+          customGroup.style.display = 'none';
+        }
+      });
+    });
+
+    async function loadMeshNodes() {
+      try {
+        const resp = await fetch(apiUrl('/api/tmux/nodes'));
+        if (resp.ok) {
+          const data = await resp.json();
+          const selects = [document.getElementById('node-select'), document.getElementById('waypipe-node-select')];
+          selects.forEach(select => {
+            select.innerHTML = '';
+            (data.nodes || []).forEach(n => {
+              const opt = document.createElement('option');
+              opt.value = n.node_id;
+              opt.innerText = n.ip ? `${n.name} (${n.ip})` : `${n.name}`;
+              select.appendChild(opt);
+            });
+          });
+        }
+      } catch (e) {}
+    }
+
+    async function loadActiveSessions() {
+      try {
+        const resp = await fetch(apiUrl('/api/gui/sessions'));
+        if (resp.ok) {
+          const data = await resp.json();
+          const sessions = data.sessions || [];
+          const section = document.getElementById('active-sessions-section');
+          const tbody = document.getElementById('sessions-list-body');
+          tbody.innerHTML = '';
+          if (sessions.length > 0) {
+            section.style.display = 'block';
+            sessions.forEach(s => {
+              const tr = document.createElement('tr');
+              const appName = s.app || 'desktop';
+              const nodeName = s.node || 'local';
+              const shortToken = s.token ? (s.token.length > 12 ? s.token.substring(0, 10) + '...' : s.token) : 'Active';
+              tr.innerHTML = `
+                <td><b>:${s.display}</b></td>
+                <td><b style="color:#f9e2af;">${appName}</b></td>
+                <td><span class="status-badge">${nodeName}</span></td>
+                <td>${s.port}</td>
+                <td><code style="font-size:0.8rem;color:#60a5fa;" title="${s.token}">${shortToken}</code></td>
+                <td style="text-align: right;">
+                  <button class="btn-icon" onclick="joinSession('${s.token}', '${nodeName}')">Connect</button>
+                  <button class="btn-icon danger" onclick="stopSession(${s.display}, '${nodeName}')">Stop</button>
+                </td>
+              `;
+              tbody.appendChild(tr);
+            });
+          } else {
+            section.style.display = 'none';
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function loadWaypipeSessions() {
+      try {
+        const resp = await fetch(apiUrl('/api/waypipe/sessions'));
+        if (resp.ok) {
+          const data = await resp.json();
+          const sessions = data.sessions || [];
+          const tbody = document.getElementById('waypipe-list-body');
+          tbody.innerHTML = '';
+          if (sessions.length > 0) {
+            sessions.forEach(s => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td><code style="font-size:0.8rem;color:#10b981;">${s.session_id}</code></td>
+                <td><b>${s.node}</b></td>
+                <td><code>${s.command}</code></td>
+                <td><span class="status-badge">${s.compress}</span></td>
+                <td style="text-align: right;">
+                  <button class="btn-icon danger" onclick="stopWaypipeSession('${s.session_id}')">Stop</button>
+                </td>
+              `;
+              tbody.appendChild(tr);
+            });
+          } else {
+            tbody.innerHTML = '<tr><td colspan="5" style="color: var(--text-muted); text-align: center; padding: 16px;">No active Waypipe sessions running.</td></tr>';
+          }
+        }
+      } catch (e) {}
+    }
+
+    function resolvePortalBackUrl() {
+      try {
+        if (document.referrer) {
+          const ref = new URL(document.referrer);
+          if (ref.origin === window.location.origin &&
+              (ref.pathname.includes('/lock-qr') || ref.pathname.includes('/hub') || ref.pathname.includes('/decentralized'))) {
+            return ref.href;
+          }
+        }
+      } catch (e) {}
+      return apiUrl('/lock-qr');
+    }
+
+    function shortAppLabel(cmd) {
+      if (!cmd) return 'App';
+      const first = String(cmd).trim().split(/\s+/)[0] || 'App';
+      return first.split('/').pop() || first;
+    }
+
+    function stopWarmCountdown() {
+      if (warmCountdownTimer) {
+        clearInterval(warmCountdownTimer);
+        warmCountdownTimer = null;
+      }
+    }
+
+    function updateWarmHintText() {
+      const hint = document.getElementById('ended-warm-hint');
+      if (!hint) return;
+      if (warmSecondsLeft > 0) {
+        hint.style.display = 'block';
+        hint.textContent = `⚡ Warm display ready for instant relaunch (${warmSecondsLeft}s)`;
+      } else {
+        hint.style.display = 'block';
+        hint.textContent = 'Warm display expired — Relaunch will start a fresh session.';
+      }
+    }
+
+    function hideSessionEndedOverlay() {
+      appClosedShown = false;
+      stopWarmCountdown();
+      const overlay = document.getElementById('session-ended-overlay');
+      if (overlay) overlay.style.display = 'none';
+      const panel = document.getElementById('ended-launcher-panel');
+      if (panel) panel.style.display = 'none';
+    }
+
+    function showSessionEndedOverlay({ reason = 'exited', command = '', exitCode = null, warmRemaining = 0, logTail = '' } = {}) {
+      appClosedShown = true;
+      closeSheet();
+      const overlay = document.getElementById('session-ended-overlay');
+      const iconEl = document.getElementById('ended-icon');
+      const titleEl = document.getElementById('ended-title');
+      const subEl = document.getElementById('ended-subtitle');
+      const badgeEl = document.getElementById('ended-badge');
+      const hintEl = document.getElementById('ended-warm-hint');
+      const logDetails = document.getElementById('ended-log-details');
+      const logSummary = document.getElementById('ended-log-summary');
+      const logPre = document.getElementById('ended-log-pre');
+      const relaunchBtn = document.getElementById('btn-ended-relaunch');
+
+      const cmd = command || currentSessionCmd || '';
+      const label = shortAppLabel(cmd);
+      const isCrash = (reason === 'exited' && exitCode !== null && exitCode !== undefined && exitCode !== 0);
+
+      if (reason === 'ended') {
+        iconEl.textContent = '⏹️';
+        titleEl.textContent = 'Session Ended';
+        subEl.textContent = cmd ? `${label} is no longer running on ${nodeId}.` : `This display session has ended on ${nodeId}.`;
+        badgeEl.style.display = 'none';
+        hintEl.style.display = 'none';
+        logDetails.style.display = 'none';
+        warmSecondsLeft = 0;
+        stopWarmCountdown();
+        relaunchBtn.textContent = cmd ? `↻ Start New ${label}` : '↻ Start New Session';
+      } else {
+        iconEl.textContent = isCrash ? '⚠️' : '✅';
+        titleEl.textContent = isCrash ? `${label} Crashed` : `${label} Closed`;
+        subEl.textContent = isCrash
+          ? `${label} exited unexpectedly on ${nodeId}.`
+          : `${label} exited cleanly on ${nodeId}.`;
+        badgeEl.style.display = 'inline-flex';
+        badgeEl.className = `ended-badge ${isCrash ? 'crash' : 'clean'}`;
+        badgeEl.textContent = `Exit code ${exitCode ?? 0}`;
+        relaunchBtn.textContent = `↻ Relaunch ${label}`;
+
+        if (isCrash && logTail) {
+          logDetails.style.display = 'block';
+          logDetails.open = false;
+          logSummary.textContent = `View Crash Log (Exit code ${exitCode})`;
+          logPre.textContent = logTail;
+        } else {
+          logDetails.style.display = 'none';
+        }
+
+        warmSecondsLeft = Math.max(0, Number(warmRemaining || 0));
+        updateWarmHintText();
+        stopWarmCountdown();
+        if (warmSecondsLeft > 0) {
+          warmCountdownTimer = setInterval(() => {
+            warmSecondsLeft = Math.max(0, warmSecondsLeft - 1);
+            updateWarmHintText();
+            if (warmSecondsLeft <= 0) stopWarmCountdown();
+          }, 1000);
+        }
+      }
+
+      relaunchBtn.disabled = false;
+      overlay.style.display = 'flex';
+    }
+
+    async function loadEndedQuickApps() {
+      if (endedAppsLoaded) return;
+      const chipsWrap = document.getElementById('ended-app-chips');
+      const fallbackApps = [
+        { name: 'Ghostty', command: 'ghostty' },
+        { name: 'Chromium', command: 'chromium' },
+        { name: 'Alacritty', command: 'alacritty' },
+        { name: 'Firefox', command: 'firefox' },
+        { name: 'VS Code', command: 'code' },
+        { name: 'Files', command: 'thunar' }
+      ];
+      let apps = fallbackApps;
+      try {
+        const resp = await fetch(apiUrl('/api/waypipe/apps'));
+        if (resp.ok) {
+          const data = await resp.json();
+          const list = Array.isArray(data) ? data : (data.apps || []);
+          if (list.length > 0) {
+            apps = list.slice(0, 12).map(a => ({
+              name: a.name || a.label || shortAppLabel(a.command || a.exec || a),
+              command: a.command || a.exec || a.cmd || String(a)
+            })).filter(a => a.command);
+          }
+        }
+      } catch (e) {}
+
+      chipsWrap.innerHTML = '';
+      apps.forEach(app => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ended-app-chip';
+        btn.textContent = app.name;
+        btn.addEventListener('click', () => relaunchOrStartApp(app.command));
+        chipsWrap.appendChild(btn);
+      });
+      endedAppsLoaded = true;
+    }
+
+    async function relaunchOrStartApp(cmdOverride = '') {
+      const cmd = (cmdOverride || currentSessionCmd || 'ghostty').trim();
+      const relaunchBtn = document.getElementById('btn-ended-relaunch');
+      if (relaunchBtn) {
+        relaunchBtn.disabled = true;
+        relaunchBtn.textContent = `⏳ Launching ${shortAppLabel(cmd)}...`;
+      }
+
+      // Try instant in-place relaunch if warm display is still active
+      if (token && warmSecondsLeft > 0) {
+        try {
+          const resp = await fetch(apiUrl('/api/gui/relaunch'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, command: cmd })
+          });
+          if (resp.ok) {
+            currentSessionCmd = cmd;
+            hideSessionEndedOverlay();
+            showToast(`↻ Relaunched ${shortAppLabel(cmd)}`);
+            if (!isConnected) connect(token);
+            return;
+          }
+        } catch (e) {}
+      }
+
+      // Fallback: start a fresh GUI session
+      try {
+        const w = Math.max(720, Math.round((window.innerWidth || 1024) * Math.min(window.devicePixelRatio || 1, 1.5)));
+        const h = Math.max(600, Math.round((window.innerHeight || 768) * Math.min(window.devicePixelRatio || 1, 1.5)));
+        const startResp = await fetch(apiUrl('/api/gui/start'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command: cmd, width: w, height: h, node_id: nodeId || 'local' })
+        });
+        if (startResp.ok) {
+          const startData = await startResp.json();
+          if (startData.token) {
+            currentSessionCmd = cmd;
+            hideSessionEndedOverlay();
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set('token', startData.token);
+            window.history.replaceState(null, '', nextUrl.toString());
+            connect(startData.token);
+            return;
+          }
+        }
+        showToast('❌ Failed to launch session');
+      } catch (e) {
+        showToast('❌ Launch error');
+      }
+      if (relaunchBtn) {
+        relaunchBtn.disabled = false;
+        relaunchBtn.textContent = `↻ Relaunch ${shortAppLabel(cmd)}`;
+      }
+    }
+
+    async function loadOpenWindows() {
+      if (!token) return;
+      try {
+        const t0 = performance.now();
+        const resp = await fetch(apiUrl(`/api/gui/windows?token=${encodeURIComponent(token)}`));
+        lastRttMs = Math.max(1, Math.round(performance.now() - t0));
+        updateTelemetryBadge();
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.command) {
+            currentSessionCmd = data.command;
+            applySavedAppGeometry(currentSessionCmd);
+          }
+          if (data.display) currentSessionDisplay = data.display;
+          if (typeof data.is_desktop === 'boolean') currentSessionIsDesktop = data.is_desktop;
+
+          if (data.exists === false) {
+            if (!intentionalDisconnect && !appClosedShown) {
+              showSessionEndedOverlay({ reason: 'ended', command: currentSessionCmd });
+            }
+            return;
+          }
+
+          if (data.app_exited && !data.is_desktop && !appClosedShown) {
+            showSessionEndedOverlay({
+              reason: 'exited',
+              command: data.command || currentSessionCmd,
+              exitCode: data.exit_code,
+              warmRemaining: data.warm_remaining,
+              logTail: data.log_tail || ''
+            });
+          } else if (!data.app_exited && appClosedShown) {
+            hideSessionEndedOverlay();
+          }
+
+          const windows = data.windows || [];
+          const winSelect = document.getElementById('bar-window-select');
+          const currentVal = winSelect.value;
+          winSelect.innerHTML = `<option value="">🪟 Windows (${windows.length})</option>`;
+          windows.forEach(w => {
+            const opt = document.createElement('option');
+            opt.value = w.id;
+            opt.innerText = w.title.length > 30 ? w.title.substring(0, 30) + '...' : w.title;
+            if (w.id === currentVal) opt.selected = true;
+            winSelect.appendChild(opt);
+          });
+        }
+      } catch (e) {}
+    }
+
+    window.joinSession = function(sessionToken, sessionNode = 'local') {
+      if (sessionToken) {
+        window.location.href = apiUrl(`/vnc?token=${encodeURIComponent(sessionToken)}&node=${encodeURIComponent(sessionNode)}`);
+      }
+    };
+
+    window.stopSession = async function(display, targetNode = 'local') {
+      try {
+        await fetch(apiUrl('/api/gui/stop'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ display, node_id: targetNode })
+        });
+        loadActiveSessions();
+      } catch (e) {}
+    };
+
+    window.stopWaypipeSession = async function(sessionId) {
+      try {
+        await fetch(apiUrl('/api/waypipe/stop'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId })
+        });
+        loadWaypipeSessions();
+      } catch (e) {}
+    };
+
+    // ---------- noVNC Connection & Reconnect Loop ----------
+    function connect(activeToken) {
+      if (!activeToken) return;
+      token = activeToken;
+      intentionalDisconnect = false;
+      document.getElementById('portal-modal').style.display = 'none';
+      document.getElementById('hud-pill').style.display = 'flex';
+      resetPillDimTimer();
+
+      if (!window.RFB) {
+        setTimeout(() => connect(activeToken), 100);
+        return;
+      }
+
+      const targetElem = document.getElementById('gui-display');
+      targetElem.innerHTML = '';
+      const wsProto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      const wsUrl = `${wsProto}://${window.location.host}${BASE}/ws/guac?token=${encodeURIComponent(activeToken)}&node=${encodeURIComponent(nodeId)}`;
+
+      try {
+        rfb = new window.RFB(targetElem, wsUrl, { wsProtocols: ['binary'] });
+        rfb.scaleViewport = (displayMode !== 'crisp');
+        rfb.clipViewport = false;
+        rfb.resizeSession = false;
+        rfb.showDotCursor = (inputMode !== 'trackpad');
+        rfb.viewOnly = (inputMode === 'peek');
+        const qp = QUALITY_PRESETS[streamQuality] || QUALITY_PRESETS.balanced;
+        rfb.qualityLevel = qp.qualityLevel;
+        rfb.compressionLevel = qp.compressionLevel;
+
+        rfb.addEventListener('clipboard', (e) => {
+          if (e && e.detail && typeof e.detail.text === 'string') {
+            lastRemoteClipboard = e.detail.text;
+          }
+        });
+
+        rfb.addEventListener('connect', () => {
+          isConnected = true;
+          reconnectAttempts = 0;
+          syncFbDimensions();
+          virtualCursor.x = Math.round(virtualCursor.fbW / 2);
+          virtualCursor.y = Math.round(virtualCursor.fbH / 2);
+
+          setDisplayMode(displayMode, true);
+          setInputMode(inputMode, true);
+          updateViewportAndKeyboardLayout();
+          updateHudUI();
+          startFpsTelemetry();
+          loadHeadsList(true);
+
+          const canvas = getCanvas();
+          if (canvas) {
+            canvas.setAttribute('tabindex', '0');
+            canvas.addEventListener('click', () => {
+              if (rfb && rfb.focus) rfb.focus();
+              canvas.focus();
+            });
+          }
+
+          loadOpenWindows();
+          if (windowPollTimer) clearInterval(windowPollTimer);
+          windowPollTimer = setInterval(loadOpenWindows, 3000);
+        });
+
+        rfb.addEventListener('disconnect', async () => {
+          isConnected = false;
+          stopFpsTelemetry();
+          updateVirtualCursorOverlay();
+          updateHudUI();
+          if (windowPollTimer) clearInterval(windowPollTimer);
+
+          if (intentionalDisconnect || appClosedShown) return;
+
+          // Smart liveness check before looping reconnect attempts
+          if (token) {
+            try {
+              const livenessResp = await fetch(apiUrl(`/api/gui/windows?token=${encodeURIComponent(token)}`));
+              if (livenessResp.ok) {
+                const liveness = await livenessResp.json();
+                if (liveness.command) currentSessionCmd = liveness.command;
+                if (liveness.exists === false) {
+                  reconnectAttempts = 0;
+                  showSessionEndedOverlay({ reason: 'ended', command: currentSessionCmd });
+                  return;
+                }
+                if (liveness.app_exited && !liveness.is_desktop) {
+                  reconnectAttempts = 0;
+                  showSessionEndedOverlay({
+                    reason: 'exited',
+                    command: liveness.command || currentSessionCmd,
+                    exitCode: liveness.exit_code,
+                    warmRemaining: liveness.warm_remaining,
+                    logTail: liveness.log_tail || ''
+                  });
+                  return;
+                }
+              }
+            } catch (e) {}
+          }
+
+          if (token && reconnectAttempts < maxReconnectAttempts) {
+            reconnectAttempts++;
+            showToast(`⚡ Reconnecting to ${nodeId}... (${reconnectAttempts}/${maxReconnectAttempts})`);
+            setTimeout(() => {
+              if (!intentionalDisconnect && !appClosedShown) connect(token);
+            }, 3000);
+          } else {
+            reconnectAttempts = 0;
+            showSessionEndedOverlay({ reason: 'ended', command: currentSessionCmd });
+          }
+        });
+      } catch (err) {
+        console.error('noVNC connection error:', err);
+      }
+    }
+
+    // ---------- UX Wins: Telemetry, Heads Switcher, Steer, Voice & Superwhisper ----------
+    function startFpsTelemetry() {
+      stopFpsTelemetry();
+      let frames = 0;
+      let lastTs = performance.now();
+      function tick(now) {
+        if (!isConnected) return;
+        frames++;
+        const dt = now - lastTs;
+        if (dt >= 1000) {
+          currentFps = Math.round((frames * 1000) / dt);
+          frames = 0;
+          lastTs = now;
+          updateTelemetryBadge();
+        }
+        fpsRafId = requestAnimationFrame(tick);
+      }
+      fpsRafId = requestAnimationFrame(tick);
+    }
+
+    function stopFpsTelemetry() {
+      if (fpsRafId) {
+        cancelAnimationFrame(fpsRafId);
+        fpsRafId = null;
+      }
+      currentFps = 0;
+    }
+
+    async function steerHead(action) {
+      const targetHead = headId || token;
+      if (!targetHead) return;
+      haptic(10);
+      try {
+        const resp = await fetch(apiUrl('/api/gui/steer'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ head: targetHead, action })
+        });
+        if (resp.ok) {
+          showToast(`Steer: ${action} sent`);
+        } else {
+          showToast(`Steer failed (${resp.status})`);
+        }
+      } catch (e) {
+        showToast('Steer error');
+      }
+    }
+
+    async function loadHeadsList(checkProvenance = false) {
+      let items = [];
+      try {
+        const resp = await fetch(apiUrl('/api/gui/heads'));
+        if (resp.ok) {
+          const data = await resp.json();
+          if (Array.isArray(data.heads)) items = data.heads;
+        }
+      } catch (e) {}
+
+      if (items.length === 0) {
+        try {
+          const resp = await fetch(apiUrl('/api/gui/sessions'));
+          if (resp.ok) {
+            const data = await resp.json();
+            items = (data.sessions || []).map(s => ({
+              id: s.token || String(s.display || ''),
+              label: s.app || `:${s.display}`,
+              slot: s.display ? `:${s.display}` : '',
+              kind: 'vnc',
+              token: s.token,
+              display: s.display,
+              node_id: s.node || 'local',
+              provenance: ''
+            }));
+          }
+        } catch (e) {}
+      }
+
+      headsList = items.filter(h => h && h.token);
+      if (checkProvenance && !urlParams.get('provenance')) {
+        const cur = headsList.find(h => h.token === token || (headId && h.id === headId));
+        if (cur) {
+          if (cur.id && !headId) headId = cur.id;
+          const prov = (cur.provenance || '').toLowerCase();
+          if (prov && prov !== currentProvenance) {
+            currentProvenance = prov;
+            if (prov === 'agent' && inputMode !== 'peek') {
+              setInputMode('peek', true);
+            } else {
+              updatePeekBannerUI();
+            }
+          }
+        }
+      }
+      renderHeadsStrip();
+    }
+
+    function renderHeadsStrip() {
+      const strip = document.getElementById('sheet-heads-strip');
+      if (!strip) return;
+      strip.innerHTML = '';
+      if (!headsList.length) {
+        strip.innerHTML = '<span style="font-size:0.75rem;color:var(--text-muted);">No active heads</span>';
+        return;
+      }
+      headsList.forEach(h => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = (h.token === token) || (headId && h.id === headId);
+        btn.className = 'sheet-chip' + (isActive ? ' active' : '');
+        const prov = (h.provenance || '').toLowerCase();
+        const icon = prov === 'agent' ? '🤖' : (prov === 'human' ? '👤' : '🖥️');
+        const slotTxt = h.slot ? `${h.slot} · ` : '';
+        btn.textContent = `${icon} ${slotTxt}${shortAppLabel(h.label || h.id)}`;
+        btn.addEventListener('click', () => switchHeadInPlace(h));
+        strip.appendChild(btn);
+      });
+    }
+
+    function switchHeadInPlace(head) {
+      if (!head || !head.token || head.token === token) return;
+      haptic(10);
+      if (rfb) {
+        intentionalDisconnect = true;
+        try { rfb.disconnect(); } catch (e) {}
+      }
+      token = head.token;
+      nodeId = head.node_id || nodeId || 'local';
+      headId = head.id || '';
+      currentProvenance = (head.provenance || '').toLowerCase();
+      appliedAppGeometryForToken = '';
+      localStorage.setItem('unix_hub_vnc_token', token);
+      localStorage.setItem('unix_hub_vnc_node', nodeId);
+
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('token', token);
+      nextUrl.searchParams.set('node', nodeId);
+      if (headId) nextUrl.searchParams.set('head', headId);
+      else nextUrl.searchParams.delete('head');
+      if (currentProvenance) nextUrl.searchParams.set('provenance', currentProvenance);
+      else nextUrl.searchParams.delete('provenance');
+      window.history.replaceState(null, '', nextUrl.toString());
+
+      updatePeekBannerUI();
+      renderHeadsStrip();
+      updateHudUI();
+      showToast(`Switched to ${shortAppLabel(head.label || head.id)}`);
+      connect(token);
+    }
+
+    function cycleHead(dir) {
+      if (!headsList || headsList.length <= 1) {
+        loadHeadsList().then(() => {
+          if (headsList.length <= 1) showToast('No other heads to switch');
+        });
+        return;
+      }
+      const idx = headsList.findIndex(h => h.token === token || (headId && h.id === headId));
+      const nextIdx = (idx < 0) ? 0 : (idx + dir + headsList.length) % headsList.length;
+      switchHeadInPlace(headsList[nextIdx]);
+    }
+
+    // Voice Recording & Superwhisper
+    const voiceState = {
+      recording: false,
+      locked: false,
+      mediaRecorder: null,
+      audioCtx: null,
+      analyser: null,
+      rmsRaf: null,
+      chunks: [],
+      stream: null,
+      speechRec: null,
+      lastDictation: ''
+    };
+
+    function setMicRecordingUI(active, rms = 0) {
+      document.querySelectorAll('.mic-btn').forEach(btn => {
+        btn.classList.toggle('mic-recording', active);
+        btn.style.setProperty('--mic-rms', active ? String(Math.min(1, rms)) : '0');
+      });
+    }
+
+    function showVoicePreview(text) {
+      const bar = document.getElementById('voice-preview-bar');
+      const input = document.getElementById('voice-preview-input');
+      if (!bar || !input) return;
+      input.value = text || '';
+      bar.style.display = 'flex';
+      input.focus();
+    }
+
+    function hideVoicePreview() {
+      const bar = document.getElementById('voice-preview-bar');
+      if (bar) bar.style.display = 'none';
+    }
+
+    async function injectVoiceText(text, modeOverride = '') {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      const mode = modeOverride || voiceRouteMode || 'type';
+      try {
+        const resp = await fetch(apiUrl('/api/gui/voice/inject'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: clean,
+            mode,
+            token,
+            display: currentSessionDisplay,
+            node_id: nodeId
+          })
+        });
+        if (resp.ok) {
+          showToast(`🎤 Sent (${mode}): ${clean.slice(0, 28)}${clean.length > 28 ? '…' : ''}`);
+          return true;
+        }
+      } catch (e) {}
+      if (mode === 'type' && rfb && inputMode !== 'peek') {
+        for (const ch of clean) sendUnicodeChar(ch);
+        showToast(`🎤 Typed locally (${clean.length} chars)`);
+        return true;
+      }
+      showToast('❌ Voice inject failed');
+      return false;
+    }
+
+    function startWebSpeechFallback() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('🎤 Voice unavailable on this browser/host');
+        return;
+      }
+      try {
+        const rec = new SR();
+        rec.lang = 'en-US';
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        voiceState.speechRec = rec;
+        voiceState.recording = true;
+        setMicRecordingUI(true, 0.35);
+        showToast('🎤 Listening (Web Speech)...', 1500);
+        rec.onresult = (ev) => {
+          const transcript = ev.results?.[0]?.[0]?.transcript || '';
+          if (transcript) {
+            if (voicePreviewBeforeSend) showVoicePreview(transcript);
+            else injectVoiceText(transcript);
+          }
+        };
+        rec.onerror = () => showToast('🎤 Speech recognition error');
+        rec.onend = () => {
+          voiceState.recording = false;
+          voiceState.locked = false;
+          voiceState.speechRec = null;
+          setMicRecordingUI(false, 0);
+        };
+        rec.start();
+      } catch (e) {
+        voiceState.recording = false;
+        setMicRecordingUI(false, 0);
+      }
+    }
+
+    async function startVoiceRecording() {
+      if (voiceState.recording) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        startWebSpeechFallback();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        voiceState.stream = stream;
+        voiceState.chunks = [];
+        const mr = new MediaRecorder(stream);
+        voiceState.mediaRecorder = mr;
+        voiceState.recording = true;
+        haptic(10);
+
+        // RMS meter
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          voiceState.audioCtx = ctx;
+          voiceState.analyser = analyser;
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          const loop = () => {
+            if (!voiceState.recording) return;
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.min(1, Math.sqrt(sum / data.length) * 3.5);
+            setMicRecordingUI(true, rms);
+            voiceState.rmsRaf = requestAnimationFrame(loop);
+          };
+          voiceState.rmsRaf = requestAnimationFrame(loop);
+        } catch (e) {
+          setMicRecordingUI(true, 0.3);
+        }
+
+        mr.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) voiceState.chunks.push(e.data);
+        };
+        mr.onstop = async () => {
+          const mimeType = mr.mimeType || 'audio/webm';
+          const blob = new Blob(voiceState.chunks, { type: mimeType });
+          if (voiceState.stream) {
+            voiceState.stream.getTracks().forEach(t => t.stop());
+            voiceState.stream = null;
+          }
+          if (voiceState.audioCtx) {
+            voiceState.audioCtx.close().catch(() => {});
+            voiceState.audioCtx = null;
+          }
+          if (voiceState.rmsRaf) {
+            cancelAnimationFrame(voiceState.rmsRaf);
+            voiceState.rmsRaf = null;
+          }
+          setMicRecordingUI(false, 0);
+          if (blob.size < 200) return;
+
+          const reader = new FileReader();
+          reader.onloadend = async () => {
+            const b64 = String(reader.result || '').split(',')[1] || '';
+            if (!b64) return;
+            showToast('⏳ Transcribing...', 1600);
+            try {
+              const resp = await fetch(apiUrl('/api/gui/voice/dictate'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  audio_base64: b64,
+                  mime_type: mimeType,
+                  mode: voicePreviewBeforeSend ? 'preview' : voiceRouteMode,
+                  token,
+                  display: currentSessionDisplay,
+                  node_id: nodeId
+                })
+              });
+              if (resp.ok) {
+                const res = await resp.json();
+                const tr = res.transcript || '';
+                if (!tr) {
+                  showToast('🎤 No speech detected');
+                  return;
+                }
+                if (voicePreviewBeforeSend) {
+                  showVoicePreview(tr);
+                } else {
+                  showToast(`🎤 ${voiceRouteMode}: ${tr.slice(0, 28)}${tr.length > 28 ? '…' : ''}`);
+                }
+                return;
+              }
+            } catch (e) {}
+            showToast('🎤 Host dictation unavailable');
+          };
+          reader.readAsDataURL(blob);
+        };
+        mr.start();
+      } catch (e) {
+        startWebSpeechFallback();
+      }
+    }
+
+    function stopVoiceRecording() {
+      if (!voiceState.recording) return;
+      voiceState.recording = false;
+      voiceState.locked = false;
+      if (voiceState.speechRec) {
+        try { voiceState.speechRec.stop(); } catch (e) {}
+        return;
+      }
+      if (voiceState.mediaRecorder && voiceState.mediaRecorder.state !== 'inactive') {
+        try { voiceState.mediaRecorder.stop(); } catch (e) {}
+      }
+    }
+
+    function wireMicButton(btn) {
+      if (!btn) return;
+      let downAt = 0;
+      const onDown = (e) => {
+        e.preventDefault();
+        downAt = Date.now();
+        if (voiceState.recording && voiceState.locked) {
+          stopVoiceRecording();
+          return;
+        }
+        startVoiceRecording();
+      };
+      const onUp = (e) => {
+        if (!downAt) return;
+        const held = Date.now() - downAt;
+        downAt = 0;
+        if (!voiceState.recording) return;
+        if (held < 250) {
+          voiceState.locked = true;
+          showToast('🎤 Mic Locked (tap again to stop)', 1400);
+        } else {
+          stopVoiceRecording();
+        }
+      };
+      btn.addEventListener('pointerdown', onDown);
+      btn.addEventListener('pointerup', onUp);
+      btn.addEventListener('pointercancel', onUp);
+    }
+
+    async function loadSuperwhisperStatus() {
+      const line = document.getElementById('sw-status-text');
+      try {
+        const resp = await fetch(apiUrl('/api/gui/voice/superwhisper/status'));
+        if (resp.ok) {
+          const d = await resp.json();
+          voiceState.lastDictation = d.last_dictation || '';
+          if (line) {
+            if (d.available === false) {
+              line.textContent = 'Superwhisper: unavailable';
+            } else {
+              line.textContent = `${d.phase || 'idle'} · ${d.mode || '--'} · ${d.tone || 'default'}`;
+            }
+          }
+          document.querySelectorAll('#sheet-sw-controls [data-sw-mode]').forEach(b => {
+            b.classList.toggle('active', b.getAttribute('data-sw-mode') === d.mode);
+          });
+          return d;
+        }
+      } catch (e) {}
+      if (line) line.textContent = 'Superwhisper: offline';
+      return null;
+    }
+
+    async function controlSuperwhisper(action, value = '') {
+      haptic(10);
+      try {
+        const resp = await fetch(apiUrl('/api/gui/voice/superwhisper/control'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, value })
+        });
+        if (resp.ok) {
+          showToast(`Superwhisper: ${value || action}`);
+          await loadSuperwhisperStatus();
+        } else {
+          showToast('Superwhisper control failed');
+        }
+      } catch (e) {
+        showToast('Superwhisper unreachable');
+      }
+    }
+
+    // ---------- Wire UI Events ----------
+    function wireUiControls() {
+      const portalLink = document.getElementById('btn-sheet-portal-link');
+      if (portalLink) portalLink.href = resolvePortalBackUrl();
+
+      // App Closed / Session Ended overlay actions
+      document.getElementById('btn-ended-relaunch').addEventListener('click', () => {
+        relaunchOrStartApp('');
+      });
+
+      document.getElementById('btn-ended-launch-another').addEventListener('click', () => {
+        const panel = document.getElementById('ended-launcher-panel');
+        const showing = panel.style.display === 'flex';
+        panel.style.display = showing ? 'none' : 'flex';
+        if (!showing) loadEndedQuickApps();
+      });
+
+      document.getElementById('btn-ended-custom-go').addEventListener('click', () => {
+        const val = document.getElementById('ended-custom-cmd').value.trim();
+        if (val) relaunchOrStartApp(val);
+      });
+
+      document.getElementById('ended-custom-cmd').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const val = e.target.value.trim();
+          if (val) relaunchOrStartApp(val);
+        }
+      });
+
+      document.getElementById('btn-ended-back-portal').addEventListener('click', () => {
+        intentionalDisconnect = true;
+        stopWarmCountdown();
+        if (token || currentSessionDisplay) {
+          fetch(apiUrl('/api/gui/stop'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, display: currentSessionDisplay || 0, node_id: nodeId || 'local' }),
+            keepalive: true
+          }).catch(() => {});
+        }
+        if (rfb) rfb.disconnect();
+        window.location.href = resolvePortalBackUrl();
+      });
+
+      document.getElementById('hud-sheet-backdrop').addEventListener('click', closeSheet);
+      document.getElementById('btn-close-sheet').addEventListener('click', closeSheet);
+
+      document.querySelectorAll('#sheet-input-modes [data-input-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setInputMode(btn.getAttribute('data-input-mode'));
+          closeSheet();
+        });
+      });
+
+      document.querySelectorAll('#sheet-display-modes [data-display-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setDisplayMode(btn.getAttribute('data-display-mode'));
+          closeSheet();
+        });
+      });
+
+      document.querySelectorAll('#sheet-presets [data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyPresetResolution(btn.getAttribute('data-preset'));
+          closeSheet();
+        });
+      });
+
+      document.querySelectorAll('#sheet-quality-modes [data-quality]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setStreamQuality(btn.getAttribute('data-quality'));
+        });
+      });
+
+      document.getElementById('btn-sheet-rotate-lock').addEventListener('click', () => {
+        rotateLock = !rotateLock;
+        localStorage.setItem(rotateLockKey, rotateLock ? '1' : '0');
+        haptic(10);
+        updateHudUI();
+        showToast(rotateLock ? '🔒 Rotate Lock Enabled' : '🔓 Rotate Lock Disabled');
+      });
+
+      // Voice & Superwhisper controls
+      wireMicButton(document.getElementById('minibar-mic-btn'));
+      wireMicButton(document.getElementById('mod-mic-btn'));
+      wireMicButton(document.getElementById('btn-sheet-voice'));
+
+      document.querySelectorAll('#sheet-voice-routes [data-voice-route]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          voiceRouteMode = btn.getAttribute('data-voice-route');
+          localStorage.setItem(voiceRouteKey, voiceRouteMode);
+          haptic(10);
+          updateHudUI();
+          showToast(`Voice route: ${voiceRouteMode}`);
+        });
+      });
+
+      document.getElementById('btn-voice-preview-toggle').addEventListener('click', () => {
+        voicePreviewBeforeSend = !voicePreviewBeforeSend;
+        localStorage.setItem(voicePreviewKey, voicePreviewBeforeSend ? '1' : '0');
+        haptic(10);
+        updateHudUI();
+        showToast(voicePreviewBeforeSend ? '👁 Voice Preview Enabled' : 'Voice Preview Disabled');
+      });
+
+      document.getElementById('voice-preview-send').addEventListener('click', () => {
+        const val = document.getElementById('voice-preview-input').value.trim();
+        hideVoicePreview();
+        if (val) injectVoiceText(val);
+      });
+      document.getElementById('voice-preview-cancel').addEventListener('click', hideVoicePreview);
+
+      document.querySelectorAll('#sheet-sw-controls [data-sw-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          controlSuperwhisper('select_mode', btn.getAttribute('data-sw-mode'));
+        });
+      });
+
+      document.getElementById('btn-sw-paste-last').addEventListener('click', async () => {
+        const st = await loadSuperwhisperStatus();
+        const txt = (st && st.last_dictation) || voiceState.lastDictation;
+        if (!txt) {
+          showToast('No recent dictation found');
+          return;
+        }
+        closeSheet();
+        injectVoiceText(txt);
+      });
+
+      document.getElementById('btn-sheet-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+        closeSheet();
+      });
+
+      document.getElementById('btn-sheet-keyboard').addEventListener('click', () => {
+        closeSheet();
+        triggerMobileKeyboard();
+      });
+
+      document.getElementById('btn-sheet-pin-minibar').addEventListener('click', () => {
+        pinMiniBar = !pinMiniBar;
+        localStorage.setItem(pinMinibarKey, pinMiniBar ? '1' : '0');
+        updateHudUI();
+        showToast(pinMiniBar ? '📌 Mini-Bar Pinned' : 'Mini-Bar Unpinned');
+      });
+
+      document.getElementById('btn-sheet-paste').addEventListener('click', () => {
+        closeSheet();
+        pasteToRemote();
+      });
+
+      document.getElementById('btn-sheet-copy').addEventListener('click', () => {
+        closeSheet();
+        copyFromRemote();
+      });
+
+      document.getElementById('btn-sheet-audio').addEventListener('click', (e) => {
+        audioMuted = !audioMuted;
+        e.currentTarget.textContent = audioMuted ? '🔇 Muted' : '🔊 Audio';
+        e.currentTarget.classList.toggle('active', !audioMuted);
+        showToast(audioMuted ? '🔇 Audio Muted' : '🔊 Audio Enabled');
+      });
+
+      document.getElementById('btn-sheet-windows').addEventListener('click', () => {
+        const panel = document.getElementById('sheet-windows-panel');
+        panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+        if (panel.style.display === 'flex') loadOpenWindows();
+      });
+
+      document.getElementById('minibar-kbd-btn').addEventListener('click', triggerMobileKeyboard);
+      document.getElementById('minibar-mode-btn').addEventListener('click', () => {
+        const order = ['trackpad', 'touch', 'pan', 'peek'];
+        const next = order[(order.indexOf(inputMode) + 1) % order.length];
+        setInputMode(next);
+      });
+
+      // Peek Take Control 1-tap confirmation & Agent Steer buttons
+      document.querySelectorAll('#peek-steer-group [data-steer]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          steerHead(btn.getAttribute('data-steer'));
+        });
+      });
+      document.getElementById('peek-banner').addEventListener('click', () => {
+        document.getElementById('take-control-modal').style.display = 'flex';
+      });
+      document.getElementById('btn-cancel-take-control').addEventListener('click', () => {
+        document.getElementById('take-control-modal').style.display = 'none';
+      });
+      document.getElementById('btn-confirm-take-control').addEventListener('click', () => {
+        document.getElementById('take-control-modal').style.display = 'none';
+        setInputMode(prePeekInputMode || (isCoarsePointer ? 'trackpad' : 'touch'));
+        if (displayMode === 'smart') scheduleSmartResize();
+      });
+
+      // Sticky Modifier Strip
+      document.querySelectorAll('#modifier-strip [data-key]').forEach(btn => {
+        btn.addEventListener('click', () => sendVncKey(btn.getAttribute('data-key')));
+      });
+      document.querySelectorAll('#modifier-strip [data-mod]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mod = btn.getAttribute('data-mod');
+          latchedMods[mod] = !latchedMods[mod];
+          haptic(10);
+          updateModifierStripUI();
+        });
+      });
+      document.getElementById('mod-copy-btn').addEventListener('click', copyFromRemote);
+      document.getElementById('mod-paste-btn').addEventListener('click', pasteToRemote);
+      document.getElementById('mod-hide-btn').addEventListener('click', () => {
+        manualStripVisible = false;
+        const helper = document.getElementById('gui-keyboard-helper');
+        if (helper) helper.blur();
+        updateViewportAndKeyboardLayout();
+      });
+
+      // Navigation & Session controls
+      document.getElementById('btn-sheet-launcher').addEventListener('click', () => {
+        closeSheet();
+        document.getElementById('portal-modal').style.display = 'flex';
+        loadActiveSessions();
+      });
+
+      document.getElementById('btn-sheet-reconnect').addEventListener('click', () => {
+        closeSheet();
+        if (rfb) {
+          intentionalDisconnect = true;
+          rfb.disconnect();
+        }
+        if (token) setTimeout(() => connect(token), 200);
+      });
+
+      document.getElementById('btn-disconnect').addEventListener('click', async () => {
+        closeSheet();
+        intentionalDisconnect = true;
+        stopWarmCountdown();
+        if (token || currentSessionDisplay) {
+          try {
+            await fetch(apiUrl('/api/gui/stop'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token, display: currentSessionDisplay || 0, node_id: nodeId || 'local' })
+            });
+          } catch (e) {}
+        }
+        if (rfb) rfb.disconnect();
+        localStorage.removeItem('unix_hub_vnc_token');
+        window.history.replaceState(null, '', apiUrl('/vnc'));
+        document.getElementById('hud-pill').style.display = 'none';
+        document.getElementById('peek-banner').style.display = 'none';
+        hideSessionEndedOverlay();
+        document.getElementById('portal-modal').style.display = 'flex';
+        loadActiveSessions();
+      });
+
+      // Window management actions
+      document.getElementById('bar-window-select').addEventListener('focus', loadOpenWindows);
+      document.getElementById('bar-window-select').addEventListener('change', async (e) => {
+        const winId = e.target.value;
+        if (winId) {
+          try {
+            await fetch(apiUrl('/api/gui/focus-window'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ window_id: winId, token })
+            });
+          } catch (err) {}
+        }
+      });
+
+      document.getElementById('btn-win-maximize').addEventListener('click', async () => {
+        const winId = document.getElementById('bar-window-select').value;
+        if (winId) {
+          try {
+            await fetch(apiUrl('/api/gui/window-action'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ window_id: winId, action: 'maximize', token })
+            });
+          } catch (err) {}
+        }
+      });
+
+      document.getElementById('btn-win-close').addEventListener('click', async () => {
+        const winId = document.getElementById('bar-window-select').value;
+        if (winId) {
+          try {
+            await fetch(apiUrl('/api/gui/window-action'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ window_id: winId, action: 'close', token })
+            });
+            setTimeout(loadOpenWindows, 300);
+          } catch (err) {}
+        }
+      });
+
+      document.getElementById('btn-alt-tab').addEventListener('click', () => {
+        if (rfb && inputMode !== 'peek') {
+          rfb.sendKey(0xFFE9, 'Alt_L', true);
+          rfb.sendKey(0xFF09, 'Tab', true);
+          rfb.sendKey(0xFF09, 'Tab', false);
+          rfb.sendKey(0xFFE9, 'Alt_L', false);
+        }
+        setTimeout(loadOpenWindows, 500);
+      });
+
+      // Launch VNC Session Handler
+      document.getElementById('launch-portal-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('launch-portal-btn');
+        btn.disabled = true;
+        btn.innerText = 'Launching Desktop Session...';
+
+        let cmd = selectedApp;
+        if (selectedApp === 'custom') {
+          cmd = document.getElementById('custom-cmd-input').value.trim() || 'ghostty';
+        }
+        const selectedNode = document.getElementById('node-select').value || 'local';
+        const resVal = document.getElementById('res-select').value;
+        let w = window.innerWidth || 1920;
+        let h = window.innerHeight || 1080;
+        if (resVal !== 'auto') {
+          const parts = resVal.split('x');
+          w = parseInt(parts[0], 10);
+          h = parseInt(parts[1], 10);
+        }
+
+        try {
+          const startResp = await fetch(apiUrl('/api/gui/start'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ command: cmd, width: w, height: h, node_id: selectedNode })
+          });
+          if (startResp.ok) {
+            const startData = await startResp.json();
+            if (startData.token) {
+              window.location.href = apiUrl(`/vnc?token=${encodeURIComponent(startData.token)}&node=${encodeURIComponent(selectedNode)}`);
+              return;
+            }
+          }
+          alert('Failed to launch session: ' + (await startResp.text()));
+        } catch (err) {
+          alert('Launch error: ' + err);
+        }
+        btn.disabled = false;
+        btn.innerText = '🚀 Launch Web Desktop Session';
+      });
+
+      // Launch Persistent Waypipe Session Handler
+      document.getElementById('launch-waypipe-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('launch-waypipe-btn');
+        btn.disabled = true;
+        btn.innerText = 'Spawning Waypipe Session...';
+
+        const node = document.getElementById('waypipe-node-select').value || 'local';
+        const cmd = document.getElementById('waypipe-cmd-input').value.trim() || 'ghostty';
+        const compress = document.getElementById('waypipe-compress-select').value || 'lz4';
+
+        try {
+          const resp = await fetch(apiUrl('/api/waypipe/start'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ node, command: cmd, compress })
+          });
+          if (resp.ok) {
+            loadWaypipeSessions();
+          } else {
+            alert('Failed to start Waypipe session: ' + (await resp.text()));
+          }
+        } catch (err) {
+          alert('Waypipe launch error: ' + err);
+        }
+        btn.disabled = false;
+        btn.innerText = '⚡ Launch Persistent Waypipe';
+      });
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updateViewportAndKeyboardLayout);
+        window.visualViewport.addEventListener('scroll', updateViewportAndKeyboardLayout);
+      }
+      window.addEventListener('resize', updateViewportAndKeyboardLayout);
+      window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+          updateViewportAndKeyboardLayout();
+          if (!rotateLock && displayMode === 'smart') {
+            scheduleSmartResize(true);
+          }
+        }, 250);
+      });
+    }
+
+    // ---------- Initialization & Session Fallback ----------
+    async function initSessionState() {
+      setupDraggablePill();
+      setupTouchEngine();
+      setupKeyboardHelper();
+      wireUiControls();
+      updateHudUI();
+
+      await loadMeshNodes();
+      await loadActiveSessions();
+
+      let activeToken = token;
+      let activeNode = nodeId;
+
+      if (activeToken) {
+        localStorage.setItem('unix_hub_vnc_token', activeToken);
+        localStorage.setItem('unix_hub_vnc_node', activeNode);
+      } else {
+        const savedToken = localStorage.getItem('unix_hub_vnc_token');
+        try {
+          const resp = await fetch(apiUrl('/api/gui/sessions'));
+          if (resp.ok) {
+            const data = await resp.json();
+            const sessions = data.sessions || [];
+            if (sessions.length > 0) {
+              const matched = sessions.find(s => s.token === savedToken);
+              activeToken = matched ? matched.token : sessions[0].token;
+              activeNode = matched ? (matched.node || 'local') : (sessions[0].node || 'local');
+              if (activeToken) {
+                nodeId = activeNode;
+                localStorage.setItem('unix_hub_vnc_token', activeToken);
+                localStorage.setItem('unix_hub_vnc_node', activeNode);
+                window.history.replaceState(null, '', apiUrl(`/vnc?token=${encodeURIComponent(activeToken)}&node=${encodeURIComponent(activeNode)}`));
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (activeToken) {
+        connect(activeToken);
+      } else {
+        document.getElementById('portal-modal').style.display = 'flex';
+      }
+    }
+
+    initSessionState();
+  </script>
+</body>
+</html>

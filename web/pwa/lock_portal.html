@@ -1,0 +1,4168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f14" />
+  <title>PiX OS · Lock Portal</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #121923;
+      --surface-2: #192330;
+      --border: #253447;
+      --text: #e6edf5;
+      --muted: #8b9bb0;
+      --accent: #22d3ee;
+      --accent-dim: rgba(34, 211, 238, 0.14);
+      --ok: #10b981;
+      --ok-dim: rgba(16, 185, 129, 0.16);
+      --warn: #f59e0b;
+      --warn-dim: rgba(245, 158, 11, 0.14);
+      --err: #ef4444;
+      --err-dim: rgba(239, 68, 68, 0.16);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top, #111b27 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 2px;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      padding: 0;
+      transition: border-color 0.15s, color 0.15s, transform 0.1s;
+    }
+    .icon-btn:hover { border-color: var(--accent); color: var(--text); }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn.spinning svg { animation: spin 0.75s linear infinite; color: var(--accent); }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      flex-shrink: 0;
+      transition: background 0.25s, box-shadow 0.25s;
+    }
+    .dot.ok {
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+      animation: dotPulse 2.4s ease-in-out infinite;
+    }
+    .dot.warn {
+      background: var(--warn);
+      box-shadow: 0 0 10px var(--warn);
+      animation: dotPulse 1.6s ease-in-out infinite;
+    }
+    .dot.muted {
+      background: var(--muted);
+      box-shadow: none;
+    }
+    @keyframes dotPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.18); opacity: 0.75; }
+    }
+    .pill {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .trust-pill {
+      cursor: pointer;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: inherit;
+      transition: border-color 0.15s, background 0.15s, transform 0.08s;
+    }
+    .trust-pill:hover {
+      border-color: var(--accent);
+      background: rgba(34, 211, 238, 0.08);
+    }
+    .trust-pill:active {
+      transform: scale(0.96);
+    }
+    .pill-btn {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      min-height: 44px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .pill-btn.compact {
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+    }
+    .pill-btn:active { transform: scale(0.97); }
+    .pill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pill-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .banner {
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.9rem;
+      line-height: 1.35;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .banner.ok { border-color: rgba(16, 185, 129, 0.45); background: var(--ok-dim); color: #a7f3d0; }
+    .banner.warn { border-color: rgba(245, 158, 11, 0.42); background: var(--warn-dim); color: #fde68a; }
+    .banner.err { border-color: rgba(239, 68, 68, 0.45); background: var(--err-dim); color: #fecaca; }
+
+    /* Glassmorphic Status Hero + Quick-Action Dock */
+    .status-hero {
+      background: linear-gradient(145deg, rgba(25, 35, 48, 0.82), rgba(18, 25, 35, 0.88));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(37, 52, 71, 0.9);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hero-device-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .hero-device {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text);
+      letter-spacing: 0.01em;
+    }
+    .hero-counts {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .hero-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      font-size: 0.72rem;
+      font-weight: 650;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(11, 15, 20, 0.55);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .chip.ok { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; background: rgba(16, 185, 129, 0.12); }
+    .chip.warn { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; background: rgba(245, 158, 11, 0.12); }
+    .chip.err { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
+    .chip.accent { border-color: rgba(34, 211, 238, 0.45); color: #67e8f9; background: rgba(34, 211, 238, 0.12); }
+    .hero-telemetry {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .hero-telemetry:empty { display: none; }
+    .quick-dock {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .dock-btn {
+      min-height: 40px;
+      padding: 6px 4px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(11, 15, 20, 0.55);
+      color: var(--text);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: border-color 0.15s, background 0.15s, transform 0.08s;
+      white-space: nowrap;
+    }
+    .dock-btn:hover { border-color: var(--accent); background: rgba(34, 211, 238, 0.08); }
+    .dock-btn:active { transform: scale(0.96); }
+
+    /* Calm Recovery Card */
+    .recovery-card {
+      background: linear-gradient(160deg, rgba(25, 35, 48, 0.94), rgba(18, 25, 35, 0.98));
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .recovery-card.visible { display: flex; }
+    .recovery-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .recovery-desc {
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .recovery-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .recovery-actions .btn {
+      padding: 10px 10px;
+      font-size: 0.84rem;
+      border-radius: 12px;
+    }
+    .recovery-pair-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .recovery-pair-box.open { display: flex; }
+    .recovery-pair-row {
+      display: flex;
+      gap: 8px;
+    }
+    .recovery-escape {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(37, 52, 71, 0.6);
+    }
+    .recovery-escape .btn {
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      border-radius: 12px;
+    }
+    .recovery-advanced {
+      border-top: 1px solid rgba(37, 52, 71, 0.6);
+      padding-top: 8px;
+    }
+    .recovery-advanced summary {
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      user-select: none;
+      padding: 4px 0;
+    }
+    .recovery-advanced[open] summary {
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .unlock-stepup-hint {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      background: rgba(34, 211, 238, 0.09);
+      color: #a5f3fc;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      touch-action: manipulation;
+      font-family: inherit;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .unlock-stepup-hint:hover {
+      border-color: var(--accent);
+      background: rgba(34, 211, 238, 0.15);
+    }
+    .trust-kv-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .trust-kv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
+    }
+    .trust-kv-label {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .trust-kv-val {
+      color: var(--text);
+      font-weight: 600;
+      text-align: right;
+      word-break: break-word;
+    }
+    .qr-scanner-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 280px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #070a0f;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-scanner-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Shimmer Skeleton */
+    .skeleton-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .skeleton-line {
+      height: 54px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, var(--surface-2) 25%, #223042 50%, var(--surface-2) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite linear;
+      border: 1px solid var(--border);
+    }
+    .skeleton-line.sm { height: 18px; width: 60%; border-radius: 8px; }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      background: var(--surface);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      min-height: 44px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.15s, color 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+    .tab-btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .tab-btn.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+    .panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel.active { display: flex; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .btn {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-weight: 650;
+      cursor: pointer;
+      touch-action: manipulation;
+      background: var(--surface-2);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-decoration: none;
+      transition: transform 0.08s, border-color 0.15s, background 0.15s;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0891b2, #06b6d4);
+      border-color: #22d3ee;
+      color: #03131a;
+    }
+    .btn-bt {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #a7f3d0;
+    }
+    .btn-subtle {
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .btn-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(11, 15, 20, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-badge .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 6px var(--ok);
+      animation: dotPulse 1.8s ease-in-out infinite;
+    }
+    .btn-badge .pulse-dot.off {
+      background: var(--muted);
+      box-shadow: none;
+      animation: none;
+    }
+    .vol-bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .vol-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0891b2, var(--accent));
+      transition: width 0.25s ease, background 0.2s ease;
+    }
+    .vol-fill.muted {
+      background: var(--muted);
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .search-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+    .track-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+    .track-artist {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .media-btn {
+      padding: 16px 8px;
+      font-size: 0.95rem;
+      border-radius: 14px;
+    }
+    .session-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .session-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      min-height: 44px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .session-info {
+      min-width: 0;
+      flex: 1;
+    }
+    .session-name {
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .session-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .fleet-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .portal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .portal-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 14px;
+      min-height: 82px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      touch-action: manipulation;
+      transition: border-color 0.15s, transform 0.08s;
+    }
+    .portal-card:active { transform: scale(0.98); }
+    .portal-card:hover { border-color: var(--accent); }
+    .portal-title { font-weight: 700; font-size: 0.95rem; }
+    .portal-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.3; }
+    .empty { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 14px 0; }
+
+    /* Toast stack */
+    .toast-stack {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(440px, calc(100vw - 24px));
+      z-index: 95;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(18, 25, 35, 0.96);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 550;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+      animation: toastIn 0.18s ease-out;
+    }
+    .toast.ok { border-color: rgba(16, 185, 129, 0.6); color: #a7f3d0; }
+    .toast.err { border-color: rgba(239, 68, 68, 0.6); color: #fecaca; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Per-device QR modal / drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 13, 0.78);
+      backdrop-filter: blur(4px);
+      z-index: 80;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 460px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .modal-title { font-weight: 700; font-size: 1.05rem; }
+    .qr-switcher {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .segmented-toggle {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      min-height: 38px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.15s, color 0.15s;
+    }
+    .seg-btn.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+    .waypipe-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .waypipe-select {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .waypipe-select:focus {
+      border-color: var(--accent);
+    }
+    .waypipe-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .waypipe-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .waypipe-chip:hover, .waypipe-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+    .waypipe-handoff-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      font-size: 0.84rem;
+      color: #a7f3d0;
+    }
+    .waypipe-handoff-bar.visible {
+      display: flex;
+    }
+    .qr-svg-wrap {
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 200px;
+    }
+    .qr-svg-wrap svg {
+      width: 100%;
+      max-width: 220px;
+      height: auto;
+      display: block;
+    }
+    .qr-url-box {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      word-break: break-all;
+    }
+    .qr-fallback-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    @media (min-width: 521px) {
+      .modal-backdrop { align-items: center; }
+    }
+
+    @media (max-width: 520px) {
+      body {
+        padding: 12px 12px calc(86px + env(safe-area-inset-bottom));
+      }
+      .tabs {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        border-radius: 16px 16px 0 0;
+        border-left: 0;
+        border-right: 0;
+        border-bottom: 0;
+        padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+        background: rgba(18, 25, 35, 0.96);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+      }
+      .session-item {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .fleet-actions {
+        justify-content: flex-start;
+      }
+      .portal-grid {
+        grid-template-columns: 1fr;
+      }
+      .qr-switcher {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* UX Win #4: Unified Quick-Launch Dock */
+    .quick-launch-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-top: 2px;
+    }
+    .quick-launch-bar::-webkit-scrollbar { display: none; }
+    .ql-btn {
+      flex: 0 0 auto;
+      min-height: 34px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(25, 35, 48, 0.85);
+      color: var(--text);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s, transform 0.08s;
+    }
+    .ql-btn:hover { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+    .ql-btn:active { transform: scale(0.95); }
+    .ql-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .ql-btn.ql-resume { border-color: rgba(16, 185, 129, 0.45); color: #a7f3d0; }
+
+    /* UX Win #1 & #2: Live Head Thumbnail Strip + Steer/Provenance */
+    .head-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .head-card-top {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .head-thumb-wrap {
+      width: 88px;
+      height: 56px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b0f14;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .head-thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .head-thumb-fallback {
+      font-size: 1.35rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+    }
+    .head-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    .prov-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(11, 15, 20, 0.65);
+    }
+    .prov-badge.agent { color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); background: var(--warn-dim); }
+    .prov-badge.human { color: #34d399; border-color: rgba(16, 185, 129, 0.45); background: var(--ok-dim); }
+    .prov-badge.idle { color: var(--muted); }
+    .steer-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .steer-btn {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 9px;
+      min-height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(11, 15, 20, 0.65);
+      color: var(--text);
+      cursor: pointer;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .steer-btn:hover { border-color: var(--accent); background: var(--accent-dim); }
+    .steer-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* UX Win #8 & #10: Header Voice Mic Pill + Superwhisper Drawer */
+    .mic-btn {
+      --mic-rms: 0;
+      position: relative;
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.08s;
+    }
+    .mic-btn.recording {
+      border-color: var(--err);
+      background: var(--err-dim);
+      box-shadow: 0 0 0 calc(3px + var(--mic-rms) * 14px) rgba(239, 68, 68, 0.35);
+    }
+    .mic-btn.locked {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      box-shadow: 0 0 0 calc(3px + var(--mic-rms) * 14px) rgba(34, 211, 238, 0.38);
+    }
+    .voice-drawer {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .voice-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .voice-drawer-body {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+    .voice-drawer.open .voice-drawer-body {
+      display: flex;
+    }
+    .voice-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <main class="app">
+    <header>
+      <div class="brand"><span id="header-dot" class="dot muted"></span>PiX OS Lock Portal</div>
+      <div class="header-actions">
+        <button id="btn-header-renew" type="button" class="pill-btn compact" style="display:none; color: var(--accent);">Renew</button>
+        <button id="btn-header-mic" type="button" class="mic-btn" aria-label="Hold to dictate or tap to lock" title="Voice Mic (Hold or Tap)">🎤</button>
+        <button id="nonce-pill" type="button" class="pill trust-pill">Checking…</button>
+        <button id="btn-header-refresh" type="button" class="icon-btn" aria-label="Refresh portal state" title="Refresh">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <polyline points="21 3 21 9 15 9"></polyline>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="status-hero" class="status-hero" aria-label="Device status and quick actions">
+      <div class="hero-top">
+        <div class="hero-device-wrap">
+          <span id="hero-device" class="hero-device">@local</span>
+          <span id="hero-counts" class="hero-counts">Loading…</span>
+        </div>
+        <div class="hero-chips">
+          <span id="hero-power-chip" class="chip">Checking</span>
+          <span id="hero-lock-chip" class="chip">Lock: --</span>
+        </div>
+      </div>
+      <div id="hero-telemetry-strip" class="hero-telemetry"></div>
+      <div class="quick-dock">
+        <button id="dock-thaw" type="button" class="dock-btn">🔥 Un-Thaw</button>
+        <a id="dock-hub" class="dock-btn" href="/hub/">🌐 Hub</a>
+        <a id="dock-terminal" class="dock-btn" href="/">💻 Terminal</a>
+        <button id="dock-qr" type="button" class="dock-btn">📱 My QR</button>
+      </div>
+      <div id="quick-launch-bar" class="quick-launch-bar" aria-label="Pinned Quick-Launch Apps">
+        <button type="button" class="ql-btn" data-ql-app="ghostty">👻 Ghostty</button>
+        <button type="button" class="ql-btn" data-ql-app="chromium">🌐 Chromium</button>
+        <button type="button" class="ql-btn" data-ql-app="alacritty">⬛ Alacritty</button>
+        <button type="button" class="ql-btn" data-ql-app="new-head">🖥 New Head</button>
+        <button type="button" class="ql-btn ql-resume" data-ql-app="resume-last">⏯ Resume Last</button>
+      </div>
+    </section>
+
+    <section id="superwhisper-drawer" class="voice-drawer" aria-label="Voice & Superwhisper Controls">
+      <div id="superwhisper-toggle" class="voice-drawer-head" role="button" tabindex="0" aria-expanded="false">
+        <div style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:600;">
+          <span>🎙 Voice &amp; Superwhisper</span>
+          <span id="sw-phase-pill" class="pill">idle</span>
+        </div>
+        <span id="sw-chevron" class="pill" style="font-size:0.72rem;">▾</span>
+      </div>
+      <div class="voice-drawer-body">
+        <div class="voice-chip-row" aria-label="Voice routing mode">
+          <span class="session-meta" style="margin-right:2px;">Route:</span>
+          <button type="button" class="waypipe-chip active" data-voice-mode="type">⌨ Copy/Type</button>
+          <button type="button" class="waypipe-chip" data-voice-mode="command">⚡ Command</button>
+          <button type="button" class="waypipe-chip" data-voice-mode="agent">🤖 Agent</button>
+        </div>
+        <div class="voice-chip-row" aria-label="Superwhisper model">
+          <span class="session-meta" style="margin-right:2px;">Model:</span>
+          <button type="button" class="waypipe-chip" data-sw-model="offline">Offline</button>
+          <button type="button" class="waypipe-chip" data-sw-model="offline_lite">Offline Lite</button>
+          <button type="button" class="waypipe-chip" data-sw-model="cloud">Cloud</button>
+        </div>
+        <div class="waypipe-row">
+          <select id="sw-tone-select" class="waypipe-select" aria-label="Superwhisper tone" style="min-height:36px; font-size:0.82rem;">
+            <option value="default">Tone: Default</option>
+            <option value="casual">Tone: Casual</option>
+            <option value="professional">Tone: Professional</option>
+            <option value="concise">Tone: Concise</option>
+          </select>
+          <button id="btn-sw-copy-last" type="button" class="pill-btn compact" style="color: var(--accent);">📋 Copy Last Dictation</button>
+        </div>
+        <div id="sw-last-preview" class="session-meta" style="word-break:break-word;">No recent dictation</div>
+      </div>
+    </section>
+
+    <div id="status-banner" class="banner">Connecting to lock portal…</div>
+
+    <section id="qr-recovery-card" class="recovery-card" aria-live="polite">
+      <div class="recovery-title" id="recovery-title">Sign in to resume control</div>
+      <div class="recovery-desc" id="recovery-desc">Continue via Tailnet, re-instate with your Passkey, or scan the lockscreen QR code.</div>
+      <div class="recovery-actions" style="grid-template-columns: 1fr;">
+        <button id="btn-recovery-tailnet" type="button" class="btn btn-primary">⚡ Continue via Tailnet</button>
+        <button id="btn-recovery-passkey" type="button" class="btn">🔐 Re-instate with Passkey</button>
+        <button id="btn-recovery-scan" type="button" class="btn">📷 Scan Lockscreen QR</button>
+      </div>
+      <details class="recovery-advanced">
+        <summary>Advanced: Manual Hub Token</summary>
+        <div id="recovery-pair-box" class="recovery-pair-box open">
+          <div class="recovery-pair-row">
+            <input id="recovery-hub-token" class="search-input" type="password" placeholder="Enter Hub token…" autocomplete="current-password" />
+            <button id="btn-recovery-pair-submit" type="button" class="pill-btn active" style="min-height: 44px; padding: 0 16px;">Pair</button>
+          </div>
+        </div>
+      </details>
+      <div class="recovery-escape">
+        <a id="btn-recovery-hub" class="btn btn-subtle" href="/hub/">🌐 Open Hub</a>
+        <a id="btn-recovery-terminal" class="btn btn-subtle" href="/">💻 Terminal</a>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="unlock" role="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+        </svg>
+        <span>Unlock</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="media" role="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <span>Media</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="tmux" role="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
+        <span>tmux</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="fleet" role="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="7" rx="2"></rect>
+          <rect x="2" y="14" width="20" height="7" rx="2"></rect>
+          <line x1="6" y1="6.5" x2="6.01" y2="6.5"></line>
+          <line x1="6" y1="17.5" x2="6.01" y2="17.5"></line>
+        </svg>
+        <span>Fleet</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="portals" role="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="2" y1="12" x2="22" y2="12"></line>
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+        </svg>
+        <span>Portals</span>
+      </button>
+    </nav>
+
+    <section id="tab-unlock" class="panel active">
+      <div class="card">
+        <button id="unlock-stepup-hint" type="button" class="unlock-stepup-hint" style="display:none;">⚡ Ready to unlock — tap Passkey or BT to mint challenge</button>
+        <button id="btn-passkey-unlock" type="button" class="btn btn-primary">
+          <span id="pk-btn-label">Unlock with Passkey (Face ID / Biometric)</span>
+          <span id="pk-ready-pill" class="btn-badge">0 keys</span>
+        </button>
+        <button id="btn-bt-unlock" type="button" class="btn btn-bt">
+          <span id="bt-btn-label">Bluetooth Keyring Confirm Unlock</span>
+          <span id="bt-ready-pill" class="btn-badge"><span class="pulse-dot off"></span><span>Checking</span></span>
+        </button>
+        <div class="meta-row">
+          <span id="bt-status">BT Keyring: checking…</span>
+          <span id="pk-status">Passkeys: 0</span>
+        </div>
+        <div id="unlock-feedback" class="banner" style="display:none"></div>
+      </div>
+
+      <div class="card">
+        <button id="btn-passkey-register" type="button" class="btn btn-subtle">
+          Register This Phone's Passkey
+        </button>
+      </div>
+    </section>
+
+    <section id="tab-media" class="panel">
+      <div class="card">
+        <div class="meta-row">
+          <span id="media-state">Stopped</span>
+          <span id="media-vol">Vol: --</span>
+        </div>
+        <div id="media-vol-bar" class="vol-bar" aria-label="Volume level">
+          <div id="media-vol-fill" class="vol-fill"></div>
+        </div>
+        <div id="media-title" class="track-title">Nothing playing</div>
+        <div id="media-artist" class="track-artist">—</div>
+        <div class="media-grid">
+          <button type="button" class="btn media-btn" data-media="previous">Prev</button>
+          <button type="button" class="btn media-btn btn-primary" data-media="play-pause">Play / Pause</button>
+          <button type="button" class="btn media-btn" data-media="next">Next</button>
+          <button type="button" class="btn media-btn" data-media="vol-down">Vol -</button>
+          <button type="button" class="btn media-btn" data-media="mute">Mute</button>
+          <button type="button" class="btn media-btn" data-media="vol-up">Vol +</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-tmux" class="panel">
+      <div class="card">
+        <div class="meta-row">
+          <span>Active tmux Sessions</span>
+          <a href="#" id="refresh-tmux" class="pill-btn" style="color: var(--accent);">Refresh</a>
+        </div>
+        <div id="tmux-list" class="session-list">
+          <div class="skeleton-stack">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </div>
+        <a id="syscontrol-link" class="btn btn-primary" href="/">
+          Open in SysControl PWA
+        </a>
+      </div>
+    </section>
+
+    <section id="tab-fleet" class="panel">
+      <div class="card">
+        <div class="meta-row">
+          <span>Local System &amp; Cgroups</span>
+          <span id="power-state-pill" class="pill">Checking…</span>
+        </div>
+        <button id="btn-local-thaw" type="button" class="btn btn-primary">
+          Un-Thaw Runtimes &amp; tmux
+        </button>
+        <button id="btn-local-soft-suspend" type="button" class="btn btn-subtle">
+          Software Suspend (Keep Portal)
+        </button>
+        <button id="btn-freeze-idle" type="button" class="btn btn-subtle">
+          ❄️ Freeze Idle Agents (Keep Screen)
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="meta-row">
+          <span>Tailnet Fleet (WoL + Thaw)</span>
+          <a href="#" id="refresh-fleet" class="pill-btn" style="color: var(--accent);">Refresh</a>
+        </div>
+        <button id="btn-wake-all-fleet" type="button" class="btn btn-bt">
+          Wake All Fleet Devices
+        </button>
+        <button id="btn-discover-fleet" type="button" class="btn btn-subtle">
+          Discover MACs
+        </button>
+        <input id="fleet-search" class="search-input" type="search" placeholder="Search fleet devices, IP, subnet…" autocomplete="off" />
+        <div id="fleet-list" class="session-list">
+          <div class="skeleton-stack">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-portals" class="panel">
+      <div id="waypipe-launcher-card" class="card">
+        <div class="meta-row">
+          <span>Waypipe App Launcher</span>
+          <a href="#" id="refresh-waypipe" class="pill-btn" style="color: var(--accent);">Refresh</a>
+        </div>
+        <div class="segmented-toggle" role="group" aria-label="Waypipe target">
+          <button type="button" class="seg-btn active" data-waypipe-target="phone">📱 Stream to Phone</button>
+          <button type="button" class="seg-btn" data-waypipe-target="desktop">🖥 Desktop Display</button>
+        </div>
+        <div id="waypipe-target-hint" class="session-meta" style="margin-top: -4px;">
+          Keeps desktop soft-suspended while streaming to phone.
+        </div>
+        <select id="waypipe-host-select" class="waypipe-select" aria-label="Waypipe host">
+          <option value="local">local</option>
+        </select>
+        <div id="waypipe-app-chips" class="waypipe-chips"></div>
+        <div class="waypipe-row">
+          <input id="waypipe-cmd-input" class="search-input" type="text" placeholder="Command (e.g. firefox, alacritty)…" autocomplete="off" />
+          <button id="btn-waypipe-launch" type="button" class="btn btn-primary" style="width: auto; min-width: 96px; padding: 10px 16px;">Launch</button>
+        </div>
+        <div id="waypipe-handoff-bar" class="waypipe-handoff-bar">
+          <span id="waypipe-handoff-text">Phone stream ready</span>
+          <a id="waypipe-handoff-link" href="#" class="pill-btn" style="color: var(--accent);">Open Stream ↗</a>
+        </div>
+        <div class="meta-row">
+          <span>Active Waypipe Sessions</span>
+          <span id="waypipe-sessions-count" class="pill">0 active</span>
+        </div>
+        <div id="waypipe-sessions-list" class="session-list">
+          <div class="empty">Open Portals tab to load sessions</div>
+        </div>
+      </div>
+
+      <div id="heads-vnc-card" class="card">
+        <div class="meta-row">
+          <span>Heads, VNC &amp; Agent-Claimed Slots</span>
+          <a href="#" id="refresh-heads" class="pill-btn" style="color: var(--accent);">Refresh</a>
+        </div>
+        <div id="heads-vnc-list" class="session-list">
+          <div class="empty">Loading heads…</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="meta-row">
+          <span>Core /pixos Portals</span>
+          <span id="portals-device-pill" class="pill">Local</span>
+        </div>
+        <div id="core-portals-grid" class="portal-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="meta-row">
+          <span>Tailnet Services</span>
+          <a href="#" id="refresh-portals" class="pill-btn" style="color: var(--accent);">Refresh</a>
+        </div>
+        <input id="portal-search" class="search-input" type="search" placeholder="Filter services or nodes…" autocomplete="off" />
+        <div id="portals-services-list" class="session-list">
+          <div class="skeleton-stack">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="qr-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div id="qr-modal-title" class="modal-title">Device QR</div>
+        <button id="qr-modal-close" type="button" class="pill-btn">Close</button>
+      </div>
+      <div class="qr-switcher">
+        <button type="button" class="pill-btn qr-portal-btn active" data-qr-portal="lock-qr">Lock QR</button>
+        <button type="button" class="pill-btn qr-portal-btn" data-qr-portal="hub">Hub</button>
+        <button type="button" class="pill-btn qr-portal-btn" data-qr-portal="pwa">Direct PWA</button>
+        <button type="button" class="pill-btn qr-portal-btn" data-qr-portal="node">Node Bridge</button>
+        <button type="button" class="pill-btn qr-portal-btn" data-qr-portal="waypipe">Waypipe</button>
+      </div>
+      <div id="qr-svg-wrap" class="qr-svg-wrap">
+        <span style="color: #334155; font-size: 0.9rem;">Loading QR…</span>
+      </div>
+      <div id="qr-url-box" class="qr-url-box">—</div>
+      <button id="btn-copy-qr-url" type="button" class="btn btn-primary">Copy URL</button>
+      <div id="qr-fallback-links" class="qr-fallback-links"></div>
+    </div>
+  </div>
+
+  <div id="trust-drawer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="trust-drawer-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div id="trust-drawer-title" class="modal-title">Session &amp; Trust</div>
+        <button id="trust-drawer-close" type="button" class="pill-btn">Close</button>
+      </div>
+      <div class="trust-kv-grid">
+        <div class="trust-kv-row">
+          <span class="trust-kv-label">Trust Source</span>
+          <span id="trust-drawer-source" class="trust-kv-val">—</span>
+        </div>
+        <div class="trust-kv-row">
+          <span class="trust-kv-label">Peer Name &amp; IP</span>
+          <span id="trust-drawer-peer" class="trust-kv-val">—</span>
+        </div>
+        <div class="trust-kv-row">
+          <span class="trust-kv-label">Portal Control</span>
+          <span id="trust-drawer-control" class="trust-kv-val">—</span>
+        </div>
+        <div class="trust-kv-row">
+          <span class="trust-kv-label">Unlock Step-Up</span>
+          <span id="trust-drawer-unlock" class="trust-kv-val">—</span>
+        </div>
+        <div class="trust-kv-row">
+          <span class="trust-kv-label">Credentials</span>
+          <span id="trust-drawer-creds" class="trust-kv-val">—</span>
+        </div>
+      </div>
+      <button id="btn-trust-refresh" type="button" class="btn btn-primary">⚡ Refresh Control Session</button>
+      <button id="btn-trust-logout" type="button" class="btn btn-subtle" style="color: var(--err); border-color: rgba(239, 68, 68, 0.35);">🚪 Sign Out / Clear Device Session</button>
+    </div>
+  </div>
+
+  <div id="qr-scan-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qr-scan-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div id="qr-scan-title" class="modal-title">Scan Lockscreen QR</div>
+        <button id="qr-scan-close" type="button" class="pill-btn">Close</button>
+      </div>
+      <div id="qr-scan-camera-wrap" class="qr-scanner-box">
+        <video id="qr-scan-video" class="qr-scanner-video" autoplay playsinline muted></video>
+      </div>
+      <div id="qr-scan-status" class="recovery-desc">Point your camera at the lockscreen QR code.</div>
+      <div id="qr-scan-fallback" class="recovery-pair-box open" style="display:none;">
+        <div class="recovery-desc" style="font-size:0.8rem;">Paste the Lockscreen QR URL or token below:</div>
+        <div class="recovery-pair-row">
+          <input id="qr-scan-fallback-input" class="search-input" type="text" placeholder="https://…/lock-qr?t=… or token" autocomplete="off" />
+          <button id="btn-qr-scan-apply" type="button" class="pill-btn active" style="min-height: 44px; padding: 0 16px;">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const hasExplicitMode = params.has("mode");
+    const rawMode = params.get("mode") || "";
+    const VALID_TABS = ["unlock", "media", "tmux", "fleet", "portals"];
+    const SESSION_STORAGE_KEY = "pixos_lock_qr_session";
+    const TAB_STORAGE_KEY = "pixos_lock_qr_tab";
+
+    let token = params.get("t") || params.get("nonce") || "";
+
+    function storageGet(key) {
+      try {
+        return window.localStorage ? window.localStorage.getItem(key) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function storageSet(key, value) {
+      try {
+        if (window.localStorage) window.localStorage.setItem(key, value);
+      } catch (_) {}
+    }
+
+    function storageRemove(key) {
+      try {
+        if (window.localStorage) window.localStorage.removeItem(key);
+      } catch (_) {}
+    }
+
+    function parseExpiryMs(val) {
+      if (val == null) return null;
+      if (typeof val === "number" && Number.isFinite(val)) {
+        return val < 1e12 ? val * 1000 : val;
+      }
+      const parsed = Date.parse(String(val));
+      return Number.isNaN(parsed) ? null : parsed;
+    }
+
+    function stripUrlToken() {
+      try {
+        const u = new URL(window.location.href);
+        let changed = false;
+        ["t", "nonce", "reason"].forEach((k) => {
+          if (u.searchParams.has(k)) {
+            u.searchParams.delete(k);
+            changed = true;
+          }
+        });
+        if (changed) {
+          window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+        }
+      } catch (_) {}
+    }
+
+    function isControlReady(state) {
+      return Boolean(
+        state &&
+          (state.control_authorized ||
+            state.session_trusted ||
+            state.nonce_valid ||
+            (state.tailnet_peer && state.tailnet_peer.trusted))
+      );
+    }
+
+    function saveSessionToStorage(nonce, expiresMs, tab) {
+      if (!nonce) return;
+      storageSet(SESSION_STORAGE_KEY, JSON.stringify({
+        nonce,
+        expires_at: expiresMs || null,
+        tab: tab || currentTab,
+      }));
+    }
+
+    let currentTab = "unlock";
+    if (hasExplicitMode) {
+      const mapped = rawMode === "hub" ? "portals" : rawMode;
+      if (VALID_TABS.includes(mapped)) currentTab = mapped;
+    } else {
+      const savedTab = storageGet(TAB_STORAGE_KEY);
+      if (savedTab && VALID_TABS.includes(savedTab)) currentTab = savedTab;
+    }
+
+    if (!token) {
+      const rawSession = storageGet(SESSION_STORAGE_KEY);
+      if (rawSession) {
+        try {
+          const saved = JSON.parse(rawSession);
+          const expMs = parseExpiryMs(saved && saved.expires_at);
+          if (saved && typeof saved.nonce === "string" && saved.nonce && expMs && expMs > Date.now() + 2000) {
+            token = saved.nonce;
+            if (!hasExplicitMode && saved.tab && VALID_TABS.includes(saved.tab)) {
+              currentTab = saved.tab;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    const bannerEl = document.getElementById("status-banner");
+    const unlockFeedbackEl = document.getElementById("unlock-feedback");
+    const noncePill = document.getElementById("nonce-pill");
+    const headerDotEl = document.getElementById("header-dot");
+    const headerRefreshBtn = document.getElementById("btn-header-refresh");
+    const headerRenewBtn = document.getElementById("btn-header-renew");
+    const recoveryCardEl = document.getElementById("qr-recovery-card");
+    const recoveryTitleEl = document.getElementById("recovery-title");
+    const recoveryDescEl = document.getElementById("recovery-desc");
+    const recoveryTailnetBtn = document.getElementById("btn-recovery-tailnet");
+    const recoveryPasskeyBtn = document.getElementById("btn-recovery-passkey");
+    const recoveryScanBtn = document.getElementById("btn-recovery-scan");
+    const recoveryHubTokenEl = document.getElementById("recovery-hub-token");
+    const unlockStepupHintEl = document.getElementById("unlock-stepup-hint");
+    const btStatusEl = document.getElementById("bt-status");
+    const pkStatusEl = document.getElementById("pk-status");
+    const toastStackEl = document.getElementById("toast-stack");
+    const fleetSearchEl = document.getElementById("fleet-search");
+    const portalSearchEl = document.getElementById("portal-search");
+
+    let portalState = { nonce_valid: false, passkey_count: 0, bt_keyring: {} };
+    let statePromise = null;
+    let renewInFlight = null;
+    let autoRenewedThisLoad = false;
+    let silentRenewAttemptedForToken = "";
+    let lastHiddenAt = 0;
+    let lastHydrateAt = 0;
+    let prefetchedAuthOpts = null;
+    let prefetchedRegOpts = null;
+    let nonceExpiresMs = null;
+    let countdownTimer = null;
+    let lastFleetData = [];
+    let lastPortalsData = null;
+
+    let qrModalDevice = "";
+    let qrModalPortal = "lock-qr";
+    let qrCurrentUrl = "";
+
+    function showToast(msg, kind = "", durationMs = 3200) {
+      if (!toastStackEl || !msg) return;
+      const el = document.createElement("div");
+      el.className = "toast" + (kind ? " " + kind : "");
+      el.textContent = msg;
+      toastStackEl.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.2s";
+        setTimeout(() => el.remove(), 220);
+      }, durationMs);
+    }
+
+    function setBanner(msg, kind = "") {
+      bannerEl.textContent = msg;
+      bannerEl.className = "banner" + (kind ? " " + kind : "");
+      if (unlockFeedbackEl) {
+        unlockFeedbackEl.style.display = "flex";
+        unlockFeedbackEl.textContent = msg;
+        unlockFeedbackEl.className = "banner" + (kind ? " " + kind : "");
+      }
+    }
+
+    function handoffUrl(nextPath) {
+      let target = nextPath || "/";
+      try {
+        if (/^https?:\/\//i.test(target)) {
+          const u = new URL(target);
+          if (u.origin === window.location.origin) {
+            target = u.pathname + u.search + u.hash;
+          } else {
+            return target;
+          }
+        }
+      } catch (_) {}
+      if (token && portalState.nonce_valid && target.startsWith("/") && !target.startsWith("//")) {
+        return `/lock-qr/open?t=${encodeURIComponent(token)}&next=${encodeURIComponent(target)}`;
+      }
+      return target;
+    }
+
+    function selectTab(name) {
+      if (!VALID_TABS.includes(name)) return;
+      currentTab = name;
+      storageSet(TAB_STORAGE_KEY, name);
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === name);
+      });
+      document.querySelectorAll(".panel").forEach((p) => {
+        p.classList.toggle("active", p.id === "tab-" + name);
+      });
+      if (name === "portals" && isControlReady(portalState)) {
+        if (!waypipeLoaded) loadWaypipeStatus();
+        if (!headsLoaded) loadHeads();
+      }
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.addEventListener("click", () => selectTab(b.dataset.tab));
+    });
+    selectTab(currentTab);
+
+    function formatRemaining(sec) {
+      const rem = Math.max(0, Math.floor(sec));
+      const h = Math.floor(rem / 3600);
+      const m = Math.floor((rem % 3600) / 60);
+      const s = rem % 60;
+      if (h > 0) {
+        return `${h}h ${m}m ${String(s).padStart(2, "0")}s`;
+      }
+      return `${m}m ${String(s).padStart(2, "0")}s`;
+    }
+
+    function formatMmSs(sec) {
+      const rem = Math.max(0, Math.floor(sec));
+      const h = Math.floor(rem / 3600);
+      const m = Math.floor((rem % 3600) / 60);
+      const s = rem % 60;
+      if (h > 0) {
+        return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function updateHeaderIndicators(remSec) {
+      if (headerDotEl) {
+        const isSuspended = Boolean(portalState.power && portalState.power.soft_suspended);
+        const isExpiring = remSec != null && remSec < 60 && portalState.nonce_valid;
+        let dotClass = "dot muted";
+        if (isControlReady(portalState)) {
+          dotClass = (isSuspended || isExpiring) ? "dot warn" : "dot ok";
+        }
+        headerDotEl.className = dotClass;
+      }
+      if (headerRenewBtn) {
+        const showRenew = Boolean(
+          portalState.nonce_valid && remSec != null && remSec < 60 && portalState.can_renew
+        );
+        headerRenewBtn.style.display = showRenew ? "inline-flex" : "none";
+      }
+    }
+
+    function updateNoncePill() {
+      const peer = portalState.tailnet_peer;
+      const authSource = portalState.auth_source || "";
+
+      if (peer && peer.trusted && peer.source === "tailnet") {
+        const peerName = peer.peer_name || "Peer";
+        noncePill.textContent = `🟢 Tailnet · ${peerName}`;
+        noncePill.style.color = "var(--ok)";
+        updateHeaderIndicators(null);
+        return;
+      }
+      if (authSource === "loopback") {
+        noncePill.textContent = "🟢 Localhost";
+        noncePill.style.color = "var(--ok)";
+        updateHeaderIndicators(null);
+        return;
+      }
+      if (authSource === "hub_cookie") {
+        noncePill.textContent = "🟢 Paired · Cookie";
+        noncePill.style.color = "var(--ok)";
+        updateHeaderIndicators(null);
+        return;
+      }
+      if (portalState.nonce_valid) {
+        if (nonceExpiresMs != null && Number.isFinite(nonceExpiresMs)) {
+          const remSec = Math.max(0, Math.floor((nonceExpiresMs - Date.now()) / 1000));
+          if (remSec <= 0) {
+            noncePill.textContent = "🟡 Sign In";
+            noncePill.style.color = "var(--warn)";
+            updateHeaderIndicators(0);
+            return;
+          }
+          noncePill.textContent = `🟢 QR · ${formatMmSs(remSec)}`;
+          noncePill.style.color = remSec < 60 ? "var(--warn)" : "var(--ok)";
+          updateHeaderIndicators(remSec);
+          if (remSec < 60 && portalState.can_renew && token && silentRenewAttemptedForToken !== token) {
+            silentRenewAttemptedForToken = token;
+            renewSession({ silent: true }).catch(() => {});
+          }
+        } else {
+          noncePill.textContent = "🟢 QR Valid";
+          noncePill.style.color = "var(--ok)";
+          updateHeaderIndicators(null);
+        }
+        return;
+      }
+      if (isControlReady(portalState)) {
+        noncePill.textContent = "🟢 Trusted";
+        noncePill.style.color = "var(--ok)";
+        updateHeaderIndicators(null);
+        return;
+      }
+      noncePill.textContent = "🟡 Sign In";
+      noncePill.style.color = "var(--warn)";
+      updateHeaderIndicators(null);
+    }
+
+    function syncCountdownFromState(data) {
+      nonceExpiresMs = null;
+      if (data && data.nonce_valid) {
+        if (typeof data.ttl_remaining === "number" && Number.isFinite(data.ttl_remaining)) {
+          nonceExpiresMs = Date.now() + Math.max(0, data.ttl_remaining) * 1000;
+        } else if (data.expires_at != null) {
+          nonceExpiresMs = parseExpiryMs(data.expires_at);
+        }
+      }
+      updateNoncePill();
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+      if (data && data.nonce_valid && nonceExpiresMs != null) {
+        countdownTimer = setInterval(updateNoncePill, 1000);
+      }
+    }
+
+    function b64uToBuf(b64u) {
+      const pad = "=".repeat((4 - (b64u.length % 4)) % 4);
+      const b64 = (b64u + pad).replace(/-/g, "+").replace(/_/g, "/");
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    function bufToB64u(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    async function parseJsonSafe(res) {
+      const text = await res.text();
+      if (!text) return {};
+      try {
+        return JSON.parse(text);
+      } catch (_) {
+        return { error: text };
+      }
+    }
+
+    const UNLOCK_PATHS = new Set([
+      "/api/lock-qr/confirm-unlock",
+      "/api/lock-qr/passkey/verify",
+    ]);
+
+    function adoptNewNonce(nextNonce, nextExpiresAt, nextTtl) {
+      if (!nextNonce || typeof nextNonce !== "string") return false;
+      token = nextNonce;
+      stripUrlToken();
+      portalState.nonce_valid = true;
+      if (nextTtl != null) portalState.ttl_remaining = nextTtl;
+      if (nextExpiresAt != null) portalState.expires_at = nextExpiresAt;
+      const expMs = typeof nextTtl === "number" && Number.isFinite(nextTtl)
+        ? Date.now() + Math.max(0, nextTtl) * 1000
+        : parseExpiryMs(nextExpiresAt);
+      saveSessionToStorage(token, expMs, currentTab);
+      syncCountdownFromState({
+        nonce_valid: true,
+        ttl_remaining: nextTtl,
+        expires_at: nextExpiresAt,
+      });
+      if (recoveryCardEl) recoveryCardEl.classList.remove("visible");
+      return true;
+    }
+
+    async function tryAutoRenewSession() {
+      try {
+        const data = await renewSession({ silent: true });
+        if (data && data.nonce) {
+          adoptNewNonce(data.nonce, data.expires_at, data.ttl_remaining);
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    async function apiPost(path, payload, { _retried = false } = {}) {
+      const res = await fetch(path, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ t: token, ...payload }),
+      });
+      const data = await parseJsonSafe(res);
+      if (res.status === 403 && !_retried && !UNLOCK_PATHS.has(path)) {
+        const renewed = await tryAutoRenewSession();
+        if (renewed) {
+          return apiPost(path, payload, { _retried: true });
+        }
+      }
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+      return data;
+    }
+
+    async function renewSession({ hubToken = "", silent = false } = {}) {
+      if (renewInFlight) return renewInFlight;
+      renewInFlight = (async () => {
+        try {
+          const payload = { t: token, mode: currentTab };
+          if (hubToken) payload.hub_token = hubToken;
+          const res = await fetch("/api/lock-qr/session/renew", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await parseJsonSafe(res);
+          if (!res.ok || !data.ok || !data.nonce) {
+            throw new Error(data.error || ("HTTP " + res.status));
+          }
+          token = data.nonce;
+          stripUrlToken();
+          const expMs = typeof data.ttl_remaining === "number" && Number.isFinite(data.ttl_remaining)
+            ? Date.now() + Math.max(0, data.ttl_remaining) * 1000
+            : parseExpiryMs(data.expires_at);
+          saveSessionToStorage(token, expMs, currentTab);
+          if (!silent) {
+            const via = data.renewed_via ? ` (${data.renewed_via})` : "";
+            showToast(`Session renewed${via}`, "ok");
+          }
+          return data;
+        } finally {
+          renewInFlight = null;
+        }
+      })();
+      return renewInFlight;
+    }
+
+    function renderHero(data) {
+      const devEl = document.getElementById("hero-device");
+      const countsEl = document.getElementById("hero-counts");
+      const powerChip = document.getElementById("hero-power-chip");
+      const lockChip = document.getElementById("hero-lock-chip");
+      const dockHub = document.getElementById("dock-hub");
+      const dockTerm = document.getElementById("dock-terminal");
+
+      if (devEl) devEl.textContent = "@" + (data.device || "local");
+
+      const allSockets = Array.isArray(data.tmux_all_sockets) ? data.tmux_all_sockets : [];
+      const fallbackSocks = (data.power && Array.isArray(data.power.tmux_sockets))
+        ? data.power.tmux_sockets.reduce((acc, s) => acc + (s.sessions ? s.sessions.length : 0), 0)
+        : 0;
+      const tmuxCount = allSockets.length || fallbackSocks || (Array.isArray(data.tmux_sessions) ? data.tmux_sessions.length : 0);
+      const fleet = Array.isArray(data.fleet) ? data.fleet : [];
+      const onlineCount = fleet.filter((n) => n && n.online).length;
+      if (countsEl) {
+        countsEl.textContent = `${tmuxCount} tmux · ${onlineCount}/${fleet.length} fleet`;
+      }
+
+      if (powerChip) {
+        const suspended = Boolean(data.power && data.power.soft_suspended);
+        powerChip.textContent = suspended ? "Soft-Suspended" : "Awake";
+        powerChip.className = "chip " + (suspended ? "warn" : "ok");
+      }
+
+      if (lockChip) {
+        if (typeof data.locked === "boolean") {
+          lockChip.textContent = data.locked ? "Locked" : "Unlocked";
+          lockChip.className = "chip " + (data.locked ? "accent" : "ok");
+        } else if (typeof data.desktop_locked === "boolean") {
+          lockChip.textContent = data.desktop_locked ? "Locked" : "Unlocked";
+          lockChip.className = "chip " + (data.desktop_locked ? "accent" : "ok");
+        } else {
+          const ready = isControlReady(data);
+          lockChip.textContent = ready ? "Portal Active" : "Unpaired";
+          lockChip.className = "chip " + (ready ? "ok" : "warn");
+        }
+      }
+
+      if (dockHub) dockHub.href = handoffUrl(data.hub_url || "/hub/");
+      if (dockTerm) dockTerm.href = handoffUrl(data.syscontrol_url || "/");
+      renderHeroTelemetry(data.telemetry);
+    }
+
+    function renderHeroTelemetry(telemetry) {
+      const strip = document.getElementById("hero-telemetry-strip");
+      if (!strip) return;
+      strip.innerHTML = "";
+      if (!telemetry || typeof telemetry !== "object") return;
+
+      const addChip = (text, cls = "") => {
+        const span = document.createElement("span");
+        span.className = "chip" + (cls ? " " + cls : "");
+        span.textContent = text;
+        strip.appendChild(span);
+      };
+
+      const warnings = Array.isArray(telemetry.warnings) ? telemetry.warnings : [];
+      if (typeof telemetry.cpu_pct === "number" && Number.isFinite(telemetry.cpu_pct)) {
+        const cls = warnings.includes("high_cpu") ? "warn" : "";
+        addChip(`CPU ${Math.round(telemetry.cpu_pct)}%`, cls);
+      }
+      if (typeof telemetry.mem_used_pct === "number" && Number.isFinite(telemetry.mem_used_pct)) {
+        const cls = warnings.includes("high_ram") ? "warn" : "";
+        addChip(`RAM ${Math.round(telemetry.mem_used_pct)}%`, cls);
+      }
+      if (typeof telemetry.battery_pct === "number" && Number.isFinite(telemetry.battery_pct)) {
+        const src = telemetry.on_ac ? "AC" : "Bat";
+        const cls = warnings.includes("low_battery") ? "err" : (telemetry.on_ac ? "ok" : "");
+        addChip(`BAT ${Math.round(telemetry.battery_pct)}% (${src})`, cls);
+      }
+      if (typeof telemetry.temp_c === "number" && Number.isFinite(telemetry.temp_c)) {
+        addChip(`${Math.round(telemetry.temp_c)}°C`);
+      }
+
+      const warnLabels = {
+        high_ram: ["High RAM", "warn"],
+        high_cpu: ["High CPU", "warn"],
+        low_battery: ["Low Battery", "err"],
+      };
+      warnings.forEach((w) => {
+        const key = String(w || "");
+        const [label, cls] = warnLabels[key] || [key.replace(/_/g, " "), "warn"];
+        addChip(label, cls);
+      });
+    }
+
+    function renderRecoveryCard(data) {
+      if (!recoveryCardEl) return;
+      if (isControlReady(data)) {
+        recoveryCardEl.classList.remove("visible");
+        return;
+      }
+      recoveryCardEl.classList.add("visible");
+      const reason = (data && data.auth_reason) || (token ? "expired" : "missing");
+      if (reason === "used") {
+        recoveryTitleEl.textContent = "Desktop unlocked — sign in to resume";
+        recoveryDescEl.textContent = "This one-time QR challenge was already used. Continue via Tailnet, Passkey, or scan a fresh lockscreen QR.";
+      } else if (reason === "expired") {
+        recoveryTitleEl.textContent = "Session timed out — sign in to resume";
+        recoveryDescEl.textContent = "Your QR session expired. Continue via Tailnet, Passkey, or scan a fresh lockscreen QR.";
+      } else {
+        recoveryTitleEl.textContent = "Sign in to resume control";
+        recoveryDescEl.textContent = "Continue via Tailnet, re-instate with your Passkey, or scan the lockscreen QR code.";
+      }
+      const peer = data && data.tailnet_peer;
+      if (recoveryTailnetBtn) {
+        if (peer && peer.trusted && peer.peer_name) {
+          recoveryTailnetBtn.textContent = `⚡ Continue via Tailnet (${peer.peer_name})`;
+        } else {
+          recoveryTailnetBtn.textContent = "⚡ Continue via Tailnet";
+        }
+      }
+      const recHub = document.getElementById("btn-recovery-hub");
+      const recTerm = document.getElementById("btn-recovery-terminal");
+      if (recHub) recHub.href = handoffUrl((data && data.hub_url) || "/hub/");
+      if (recTerm) recTerm.href = handoffUrl((data && data.syscontrol_url) || "/");
+    }
+
+    function renderMedia(media) {
+      if (!media) return;
+      document.getElementById("media-state").textContent = media.status || "Stopped";
+      const volText = media.volume_pct != null
+        ? `Vol: ${media.volume_pct}%${media.muted ? " (Muted)" : ""}`
+        : (media.muted ? "Muted" : "Vol: --");
+      document.getElementById("media-vol").textContent = volText;
+      const volFill = document.getElementById("media-vol-fill");
+      if (volFill) {
+        const pct = media.volume_pct != null ? Math.max(0, Math.min(100, Number(media.volume_pct))) : 0;
+        volFill.style.width = `${pct}%`;
+        volFill.classList.toggle("muted", Boolean(media.muted));
+      }
+      document.getElementById("media-title").textContent = media.title || "Nothing playing";
+      document.getElementById("media-artist").textContent = media.artist || "—";
+    }
+
+    function renderTmux(data) {
+      const list = document.getElementById("tmux-list");
+      const allSockets = Array.isArray(data.tmux_all_sockets) ? data.tmux_all_sockets : [];
+      const power = data.power;
+      const sessions = data.tmux_sessions;
+      const items = [];
+
+      if (allSockets.length) {
+        allSockets.forEach((s) => {
+          items.push({
+            socket: s.socket || "default",
+            name: s.name || "session",
+            windows: s.windows,
+            attached: Boolean(s.attached),
+          });
+        });
+      } else {
+        const sockets = (power && Array.isArray(power.tmux_sockets)) ? power.tmux_sockets : [];
+        sockets.forEach((sock) => {
+          (sock.sessions || []).forEach((name) => {
+            items.push({ socket: sock.socket || "default", name, windows: null, attached: null });
+          });
+        });
+        if (!items.length && Array.isArray(sessions)) {
+          sessions.forEach((s) => {
+            items.push({
+              socket: s.socket || "default",
+              name: s.name,
+              windows: s.windows,
+              attached: Boolean(s.attached),
+            });
+          });
+        }
+      }
+
+      if (!items.length) {
+        list.innerHTML = '<div class="empty">No active tmux sessions</div>';
+        return;
+      }
+      list.innerHTML = "";
+      items.forEach((s) => {
+        const row = document.createElement("a");
+        row.className = "session-item";
+        row.style.textDecoration = "none";
+        row.style.color = "inherit";
+        row.href = handoffUrl(`/?socket=${encodeURIComponent(s.socket)}&session=${encodeURIComponent(s.name)}`);
+
+        const left = document.createElement("div");
+        left.className = "session-info";
+        const title = document.createElement("div");
+        title.className = "session-name";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = s.name;
+        const sockBadge = document.createElement("span");
+        sockBadge.className = "pill";
+        sockBadge.textContent = s.socket;
+        title.appendChild(nameSpan);
+        title.appendChild(sockBadge);
+
+        const meta = document.createElement("div");
+        meta.className = "session-meta";
+        const parts = [];
+        if (s.windows != null) parts.push(`${s.windows} win`);
+        if (s.attached != null) parts.push(s.attached ? "attached" : "detached");
+        meta.textContent = parts.length ? parts.join(" · ") : `socket: ${s.socket}`;
+        left.appendChild(title);
+        left.appendChild(meta);
+
+        const right = document.createElement("span");
+        right.className = "pill-btn";
+        right.style.color = "var(--accent)";
+        right.textContent = "Open ↗";
+
+        row.appendChild(left);
+        row.appendChild(right);
+        list.appendChild(row);
+      });
+    }
+
+    function renderPortals(portalsData, hubUrl, deviceName) {
+      const pill = document.getElementById("portals-device-pill");
+      if (pill) pill.textContent = deviceName || "Local";
+
+      const coreGrid = document.getElementById("core-portals-grid");
+      const defaultCore = [
+        { name: "Tailnet Hub", path: hubUrl || "/hub/", description: "Fleet mesh, runtimes & nodes" },
+        { name: "SysControl PWA", path: "/", description: "Terminal, tmux & system control" },
+        { name: "Agent Bus & Swarms", path: "/?view=bus", description: "Live agent messages & swarms" },
+        { name: "Transcripts", path: "/?view=transcripts", description: "Session logs & agent history" },
+      ];
+
+      let coreItems = defaultCore;
+      let serviceItems = [];
+
+      if (Array.isArray(portalsData)) {
+        serviceItems = portalsData;
+      } else if (portalsData && typeof portalsData === "object") {
+        if (Array.isArray(portalsData.core) && portalsData.core.length) {
+          coreItems = portalsData.core.map((c) => ({
+            name: c.name || c.title || "Portal",
+            path: c.path || c.tailnet_path || c.url || "/",
+            description: c.description || "",
+          }));
+        }
+        if (Array.isArray(portalsData.services)) {
+          serviceItems = portalsData.services;
+        }
+      }
+
+      if (coreGrid) {
+        coreGrid.innerHTML = "";
+        coreItems.forEach((c) => {
+          const card = document.createElement("a");
+          card.className = "portal-card";
+          card.href = handoffUrl(c.path || "/");
+          const t = document.createElement("div");
+          t.className = "portal-title";
+          t.textContent = c.name;
+          const d = document.createElement("div");
+          d.className = "portal-desc";
+          d.textContent = c.description || c.path || "";
+          card.appendChild(t);
+          card.appendChild(d);
+          coreGrid.appendChild(card);
+        });
+      }
+
+      const svcList = document.getElementById("portals-services-list");
+      if (!svcList) return;
+      const q = (portalSearchEl ? portalSearchEl.value : "").trim().toLowerCase();
+      const filtered = serviceItems.filter((svc) => {
+        if (!q) return true;
+        const hay = `${svc.name || ""} ${svc.node || ""} ${svc.type || ""} ${svc.description || ""} ${svc.tailnet_path || ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (!filtered.length) {
+        svcList.innerHTML = `<div class="empty">${serviceItems.length ? "No matching services" : "No fleet services advertised"}</div>`;
+        return;
+      }
+
+      svcList.innerHTML = "";
+      filtered.forEach((svc) => {
+        const path = svc.tailnet_path || (svc.node && svc.name ? `/tailnet/${encodeURIComponent(svc.node)}/${encodeURIComponent(svc.name)}/` : "/hub/");
+        const row = document.createElement("a");
+        row.className = "session-item";
+        row.style.textDecoration = "none";
+        row.style.color = "inherit";
+        row.href = handoffUrl(path);
+
+        const left = document.createElement("div");
+        left.className = "session-info";
+        const title = document.createElement("div");
+        title.className = "session-name";
+        const nameEl = document.createElement("span");
+        nameEl.textContent = svc.name || "service";
+        title.appendChild(nameEl);
+        if (svc.node) {
+          const nodeBadge = document.createElement("span");
+          nodeBadge.className = "pill";
+          nodeBadge.textContent = svc.node;
+          title.appendChild(nodeBadge);
+        }
+        if (svc.online != null) {
+          const stBadge = document.createElement("span");
+          stBadge.className = "pill";
+          stBadge.style.color = svc.online ? "var(--ok)" : "var(--err)";
+          stBadge.textContent = svc.online ? "ONLINE" : "OFFLINE";
+          title.appendChild(stBadge);
+        }
+        const meta = document.createElement("div");
+        meta.className = "session-meta";
+        meta.textContent = svc.description || path;
+        left.appendChild(title);
+        left.appendChild(meta);
+
+        const openBadge = document.createElement("span");
+        openBadge.className = "pill-btn";
+        openBadge.style.color = "var(--accent)";
+        openBadge.textContent = "Open ↗";
+
+        row.appendChild(left);
+        row.appendChild(openBadge);
+        svcList.appendChild(row);
+      });
+    }
+
+    async function loadDeviceQr(device, portal, { _retried = false } = {}) {
+      qrModalDevice = device;
+      qrModalPortal = portal || "lock-qr";
+      const modal = document.getElementById("qr-modal");
+      const titleEl = document.getElementById("qr-modal-title");
+      const svgWrap = document.getElementById("qr-svg-wrap");
+      const urlBox = document.getElementById("qr-url-box");
+      const fallbackLinks = document.getElementById("qr-fallback-links");
+
+      titleEl.textContent = `${device} · QR`;
+      document.querySelectorAll(".qr-portal-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.qrPortal === qrModalPortal);
+      });
+      svgWrap.innerHTML = '<span style="color: #334155; font-size: 0.9rem;">Generating QR…</span>';
+      urlBox.textContent = "Loading…";
+      fallbackLinks.innerHTML = "";
+      qrCurrentUrl = "";
+      modal.classList.add("open");
+
+      try {
+        const qs = new URLSearchParams({
+          t: token,
+          device,
+          portal: qrModalPortal,
+          mode: currentTab,
+        });
+        const res = await fetch(`/api/lock-qr/device-qr?${qs.toString()}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const data = await parseJsonSafe(res);
+        if (res.status === 403 && !_retried) {
+          const renewed = await tryAutoRenewSession();
+          if (renewed) {
+            return loadDeviceQr(device, portal, { _retried: true });
+          }
+        }
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+
+        qrCurrentUrl = data.preferred_url || "";
+        urlBox.textContent = qrCurrentUrl || "No URL returned";
+        if (data.svg) {
+          svgWrap.innerHTML = data.svg;
+        } else {
+          svgWrap.innerHTML = '<span style="color: #334155; font-size: 0.9rem;">SVG unavailable (copy URL below)</span>';
+        }
+
+        const urls = data.urls;
+        if (urls && typeof urls === "object") {
+          const entries = Array.isArray(urls)
+            ? urls.map((u, idx) => [`Link ${idx + 1}`, u])
+            : Object.entries(urls);
+          entries.forEach(([label, href]) => {
+            if (!href) return;
+            const a = document.createElement("a");
+            a.className = "pill-btn";
+            a.href = handoffUrl(String(href));
+            a.textContent = `${label} ↗`;
+            fallbackLinks.appendChild(a);
+          });
+        }
+      } catch (err) {
+        svgWrap.innerHTML = `<span style="color: #b91c1c; font-size: 0.9rem;">QR error: ${err.message}</span>`;
+        urlBox.textContent = "Failed to load QR";
+        showToast("Device QR failed: " + err.message, "err");
+      }
+    }
+
+    document.getElementById("qr-modal-close").addEventListener("click", () => {
+      document.getElementById("qr-modal").classList.remove("open");
+    });
+    document.getElementById("qr-modal").addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) {
+        e.currentTarget.classList.remove("open");
+      }
+    });
+    document.querySelectorAll(".qr-portal-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (qrModalDevice) loadDeviceQr(qrModalDevice, btn.dataset.qrPortal);
+      });
+    });
+    document.getElementById("btn-copy-qr-url").addEventListener("click", async () => {
+      if (!qrCurrentUrl) {
+        showToast("No URL to copy", "err");
+        return;
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(qrCurrentUrl);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = qrCurrentUrl;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        showToast("URL copied to clipboard", "ok");
+      } catch (err) {
+        showToast("Copy failed: " + err.message, "err");
+      }
+    });
+
+    async function prefetchPasskeyOptions() {
+      if (!window.PublicKeyCredential || !navigator.credentials || !isControlReady(portalState)) {
+        prefetchedAuthOpts = null;
+        prefetchedRegOpts = null;
+        return;
+      }
+      const rpId = window.location.hostname;
+      if ((portalState.passkey_count || 0) > 0) {
+        const beginPayload = portalState.nonce_valid ? { rp_id: rpId } : { rp_id: rpId, purpose: "reauth" };
+        apiPost("/api/lock-qr/passkey/begin", beginPayload)
+          .then((res) => { prefetchedAuthOpts = res.options || res; })
+          .catch(() => { prefetchedAuthOpts = null; });
+      } else {
+        prefetchedAuthOpts = null;
+      }
+      if (portalState.nonce_valid) {
+        apiPost("/api/lock-qr/passkey/register/begin", { rp_id: rpId })
+          .then((res) => { prefetchedRegOpts = res.options || res; })
+          .catch(() => { prefetchedRegOpts = null; });
+      } else {
+        prefetchedRegOpts = null;
+      }
+    }
+
+    async function refreshState() {
+      if (headerRefreshBtn) headerRefreshBtn.classList.add("spinning");
+      statePromise = (async () => {
+        try {
+          const fetchState = async () => {
+            const res = await fetch(
+              `/api/lock-qr/state?t=${encodeURIComponent(token)}&mode=${encodeURIComponent(currentTab)}`,
+              { credentials: "same-origin", cache: "no-store" }
+            );
+            const json = await parseJsonSafe(res);
+            if (!res.ok) throw new Error(json.error || ("HTTP " + res.status));
+            return json;
+          };
+
+          let data = await fetchState();
+          const canAutoHeal = Boolean(
+            !data.nonce_valid &&
+            (data.session_trusted || data.can_renew || (data.tailnet_peer && data.tailnet_peer.trusted))
+          );
+          if (canAutoHeal && !autoRenewedThisLoad) {
+            autoRenewedThisLoad = true;
+            if (recoveryCardEl) recoveryCardEl.classList.remove("visible");
+            try {
+              await renewSession({ silent: true });
+              stripUrlToken();
+              data = await fetchState();
+              const peer = data.tailnet_peer;
+              const resumeMsg = (peer && peer.trusted && peer.source === "tailnet" && peer.peer_name)
+                ? `Resumed via Tailnet (${peer.peer_name})`
+                : "Session resumed";
+              showToast(resumeMsg, "ok", 2000);
+            } catch (_) {
+              // Fall back to calm recovery card if auto-renew fails
+            }
+          }
+
+          portalState = data;
+          if (data.nonce_valid || data.session_trusted || data.control_authorized || (data.tailnet_peer && data.tailnet_peer.trusted)) {
+            stripUrlToken();
+          }
+          syncCountdownFromState(data);
+          renderRecoveryCard(data);
+          renderHero(data);
+          if (document.getElementById("trust-drawer-modal")?.classList.contains("open")) {
+            renderTrustDrawer(data);
+          }
+
+          const controlReady = isControlReady(data);
+          if (unlockStepupHintEl) {
+            unlockStepupHintEl.style.display = (controlReady && !data.nonce_valid) ? "block" : "none";
+          }
+
+          if (data.nonce_valid) {
+            setBanner("Ready to unlock or control desktop.", "ok");
+            saveSessionToStorage(token, nonceExpiresMs, currentTab);
+          } else if (controlReady) {
+            setBanner("Control ready — tap Passkey or BT on Unlock tab to mint challenge.", "ok");
+          } else {
+            setBanner("Session inactive — sign in below to resume.", "warn");
+          }
+
+          const bt = data.bt_keyring || {};
+          btStatusEl.textContent = bt.connected
+            ? `BT: ${bt.device || bt.mac} connected`
+            : (bt.present ? `BT: ${bt.device || bt.mac} paired` : (bt.trusted_count ? "BT: not connected" : "BT: none enrolled"));
+
+          const btReadyPill = document.getElementById("bt-ready-pill");
+          if (btReadyPill) {
+            const pulseClass = bt.connected ? "pulse-dot" : "pulse-dot off";
+            const btLabel = bt.connected ? "Connected" : (bt.present ? "Paired" : (bt.trusted_count ? "Offline" : "None"));
+            btReadyPill.innerHTML = `<span class="${pulseClass}"></span><span>${btLabel}</span>`;
+          }
+
+          const pkCount = data.passkey_count || 0;
+          pkStatusEl.textContent = `Passkeys: ${pkCount}`;
+          const pkLabelEl = document.getElementById("pk-btn-label");
+          const pkReadyPill = document.getElementById("pk-ready-pill");
+          const pkRegBtn = document.getElementById("btn-passkey-register");
+          if (pkReadyPill) {
+            pkReadyPill.textContent = `${pkCount} key${pkCount === 1 ? "" : "s"}`;
+          }
+          if (pkCount === 0) {
+            if (pkLabelEl) pkLabelEl.textContent = "Unlock with Passkey (Register First Below)";
+            pkRegBtn.classList.remove("btn-subtle");
+            pkRegBtn.classList.add("btn-primary");
+          } else {
+            if (pkLabelEl) pkLabelEl.textContent = "Unlock with Passkey (Face ID / Biometric)";
+            pkRegBtn.classList.add("btn-subtle");
+            pkRegBtn.classList.remove("btn-primary");
+          }
+
+          renderMedia(data.media);
+          renderTmux(data);
+          lastFleetData = Array.isArray(data.fleet) ? data.fleet : [];
+          renderPowerAndFleet(data.power, lastFleetData);
+          syncWaypipeHostOptions();
+          lastPortalsData = data.portals || null;
+          renderPortals(lastPortalsData, data.hub_url, data.device);
+          if (Array.isArray(data.heads)) {
+            headsLoaded = true;
+            renderHeads(data.heads);
+          }
+          if (currentTab === "portals" && isControlReady(data)) {
+            loadWaypipeStatus({ force: true });
+            if (!Array.isArray(data.heads)) loadHeads({ force: true });
+          }
+          document.getElementById("syscontrol-link").href = handoffUrl(data.syscontrol_url || "/");
+          prefetchPasskeyOptions();
+        } catch (err) {
+          setBanner("Failed to reach lock portal: " + err.message, "err");
+        } finally {
+          if (headerRefreshBtn) headerRefreshBtn.classList.remove("spinning");
+        }
+      })();
+      return statePromise;
+    }
+
+    const loadState = refreshState;
+
+    document.getElementById("btn-bt-unlock").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-bt-unlock");
+      if (statePromise) await statePromise;
+      const bt = portalState.bt_keyring || {};
+      if (!portalState.nonce_valid && !isControlReady(portalState)) {
+        setBanner("Sign in or scan the lockscreen QR code first.", "err");
+        return;
+      }
+      if (!bt.trusted_count) {
+        setBanner("No Bluetooth phone enrolled yet. Run: lock bt-keyring add <MAC>", "err");
+        return;
+      }
+      btn.disabled = true;
+      try {
+        if (!portalState.nonce_valid && isControlReady(portalState)) {
+          setBanner("Minting unlock challenge…");
+          const renewed = await tryAutoRenewSession();
+          if (!renewed) {
+            throw new Error("Could not mint unlock challenge — try refreshing session");
+          }
+        }
+        setBanner("Verifying Bluetooth keyring…");
+        const data = await apiPost("/api/lock-qr/confirm-unlock", {});
+        if (data.next_nonce) {
+          adoptNewNonce(data.next_nonce, data.next_expires_at, data.next_ttl_remaining);
+        }
+        const msg = data.unlocked ? "Desktop unlocked!" : "Unlock sent.";
+        setBanner(msg, data.unlocked ? "ok" : "");
+        showToast(msg, data.unlocked ? "ok" : "");
+      } catch (err) {
+        setBanner("BT unlock failed: " + err.message, "err");
+        showToast("BT unlock failed: " + err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("btn-passkey-unlock").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-passkey-unlock");
+      if (!window.PublicKeyCredential || !navigator.credentials) {
+        setBanner("WebAuthn Passkeys require HTTPS or localhost.", "err");
+        return;
+      }
+      const controlReady = isControlReady(portalState);
+      if (!portalState.nonce_valid && !controlReady) {
+        setBanner("Sign in or scan the lockscreen QR code first.", "err");
+        return;
+      }
+      if ((portalState.passkey_count || 0) === 0) {
+        setBanner("No passkey enrolled yet — tap 'Register This Phone's Passkey' below first.", "err");
+        return;
+      }
+      // Consume prefetched options synchronously so iOS Safari keeps user activation for credentials.get()
+      let opts = prefetchedAuthOpts;
+      prefetchedAuthOpts = null;
+      const useReauth = !portalState.nonce_valid && controlReady;
+      btn.disabled = true;
+      try {
+        setBanner("Requesting Passkey…");
+        if (!opts) {
+          const beginPayload = useReauth
+            ? { rp_id: window.location.hostname, purpose: "reauth" }
+            : { rp_id: window.location.hostname };
+          const begin = await apiPost("/api/lock-qr/passkey/begin", beginPayload);
+          opts = begin.options || begin;
+        }
+        const pubKey = {
+          ...opts,
+          challenge: b64uToBuf(opts.challenge),
+          allowCredentials: (opts.allowCredentials || []).map((c) => ({
+            ...c,
+            id: b64uToBuf(c.id),
+          })),
+        };
+        const cred = await navigator.credentials.get({ publicKey: pubKey });
+        const verifyPayload = {
+          rp_id: window.location.hostname,
+          cred_id: cred.id || bufToB64u(cred.rawId),
+          client_data_b64: bufToB64u(cred.response.clientDataJSON),
+          authenticator_data_b64: bufToB64u(cred.response.authenticatorData),
+          signature_b64: bufToB64u(cred.response.signature),
+          expected_challenge: opts.challenge,
+        };
+        if (useReauth) {
+          verifyPayload.purpose = "reauth";
+          verifyPayload.unlock = true;
+        }
+        const verify = await apiPost("/api/lock-qr/passkey/verify", verifyPayload);
+        const nextNonce = verify.next_nonce || verify.nonce;
+        if (nextNonce) {
+          adoptNewNonce(nextNonce, verify.next_expires_at || verify.expires_at, verify.next_ttl_remaining ?? verify.ttl_remaining);
+        }
+        const msg = verify.unlocked ? "Unlocked with Passkey!" : "Passkey verified.";
+        setBanner(msg, verify.unlocked ? "ok" : "");
+        showToast(msg, verify.unlocked ? "ok" : "");
+        if (useReauth) refreshState();
+      } catch (err) {
+        setBanner("Passkey unlock failed: " + err.message, "err");
+        showToast("Passkey unlock failed: " + err.message, "err");
+        prefetchPasskeyOptions();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("btn-passkey-register").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-passkey-register");
+      if (!window.PublicKeyCredential || !navigator.credentials) {
+        setBanner("WebAuthn registration requires HTTPS or localhost.", "err");
+        return;
+      }
+      if (!portalState.nonce_valid && !isControlReady(portalState)) {
+        setBanner("Sign in or scan the lockscreen QR code first.", "err");
+        return;
+      }
+      // Consume prefetched options synchronously so iOS Safari keeps user activation for credentials.create()
+      let opts = prefetchedRegOpts;
+      prefetchedRegOpts = null;
+      btn.disabled = true;
+      try {
+        if (!portalState.nonce_valid && isControlReady(portalState)) {
+          await tryAutoRenewSession();
+        }
+        setBanner("Creating Passkey on this device…");
+        if (!opts) {
+          const begin = await apiPost("/api/lock-qr/passkey/register/begin", { rp_id: window.location.hostname });
+          opts = begin.options || begin;
+        }
+        const pubKey = {
+          ...opts,
+          challenge: b64uToBuf(opts.challenge),
+          user: {
+            ...opts.user,
+            id: typeof opts.user.id === "string" ? b64uToBuf(opts.user.id) : opts.user.id,
+          },
+        };
+        const cred = await navigator.credentials.create({ publicKey: pubKey });
+        const spki = typeof cred.response.getPublicKey === "function" ? cred.response.getPublicKey() : null;
+        if (!spki) {
+          throw new Error("Browser did not expose SPKI public key (iOS 15+ Safari required)");
+        }
+        await apiPost("/api/lock-qr/passkey/register/finish", {
+          cred_id: cred.id || bufToB64u(cred.rawId),
+          public_key: bufToB64u(spki),
+          label: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "Phone Passkey",
+        });
+        setBanner("Passkey registered! You can now unlock with Face ID / Biometric.", "ok");
+        showToast("Passkey registered!", "ok");
+        refreshState();
+      } catch (err) {
+        setBanner("Passkey registration failed: " + err.message, "err");
+        showToast("Passkey registration failed: " + err.message, "err");
+        prefetchPasskeyOptions();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelectorAll("[data-media]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          const data = await apiPost("/api/lock-qr/media", { action: btn.dataset.media });
+          renderMedia(data.media);
+          showToast(`Media: ${btn.textContent.trim()}`, "ok");
+        } catch (err) {
+          setBanner("Media control failed: " + err.message, "err");
+          showToast("Media control failed: " + err.message, "err");
+        }
+      });
+    });
+
+    function renderPowerAndFleet(power, fleet) {
+      const pill = document.getElementById("power-state-pill");
+      if (pill && power) {
+        const frozen = power.frozen_count || 0;
+        const socks = (power.tmux_sockets || []).length;
+        pill.textContent = power.soft_suspended
+          ? `Soft-Suspended (${frozen} frozen · ${socks} tmux)`
+          : `Awake (${socks} tmux)`;
+        pill.style.color = power.soft_suspended ? "var(--warn)" : "var(--ok)";
+      }
+      const list = document.getElementById("fleet-list");
+      if (!list) return;
+      const allNodes = Array.isArray(fleet) ? fleet : [];
+      const q = (fleetSearchEl ? fleetSearchEl.value : "").trim().toLowerCase();
+      const filtered = allNodes.filter((n) => {
+        if (!q) return true;
+        const hay = `${n.hostname || ""} ${n.ip || ""} ${n.lan_subnet || ""} ${n.mac || ""} ${n.online ? "online" : "offline"}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="empty">${allNodes.length ? "No matching fleet devices" : "No Tailnet peers discovered"}</div>`;
+        return;
+      }
+      list.innerHTML = "";
+      filtered.forEach((n) => {
+        const row = document.createElement("div");
+        row.className = "session-item";
+        const left = document.createElement("div");
+        left.className = "session-info";
+        const title = document.createElement("div");
+        title.className = "session-name";
+        title.textContent = n.hostname + (n.is_self ? " (this)" : "");
+        const meta = document.createElement("div");
+        meta.className = "session-meta";
+        meta.textContent = `${n.online ? "ONLINE" : "OFFLINE"} · ${n.ip || "no-ip"}${n.wol_capable ? " · WoL" : ""}`;
+        left.appendChild(title);
+        left.appendChild(meta);
+
+        if (n.lan_subnet || n.wol_hw_status) {
+          const badges = document.createElement("div");
+          badges.style.display = "flex";
+          badges.style.flexWrap = "wrap";
+          badges.style.gap = "4px";
+          badges.style.marginTop = "4px";
+          if (n.lan_subnet) {
+            const subBadge = document.createElement("span");
+            subBadge.className = "pill";
+            subBadge.textContent = n.lan_subnet;
+            badges.appendChild(subBadge);
+          }
+          if (n.wol_hw_status) {
+            const hwBadge = document.createElement("span");
+            hwBadge.className = "pill";
+            hwBadge.style.color = n.wol_hw_status === "enabled" ? "var(--ok)" : "var(--muted)";
+            hwBadge.textContent = `WoL HW: ${n.wol_hw_status}`;
+            badges.appendChild(hwBadge);
+          }
+          left.appendChild(badges);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "fleet-actions";
+
+        if (n.online && n.ip) {
+          const openLink = document.createElement("a");
+          openLink.className = "pill-btn";
+          openLink.href = handoffUrl(n.is_self ? "/" : `/node/${encodeURIComponent(n.hostname)}`);
+          openLink.textContent = "PWA";
+          actions.appendChild(openLink);
+
+          const hubLink = document.createElement("a");
+          hubLink.className = "pill-btn";
+          hubLink.href = handoffUrl(n.is_self ? "/hub/" : `/tailnet/${encodeURIComponent(n.hostname)}/hub/`);
+          hubLink.textContent = "Hub";
+          actions.appendChild(hubLink);
+        }
+
+        const qrBtn = document.createElement("button");
+        qrBtn.type = "button";
+        qrBtn.className = "pill-btn";
+        qrBtn.textContent = "QR";
+        qrBtn.addEventListener("click", () => loadDeviceQr(n.hostname, "lock-qr"));
+        actions.appendChild(qrBtn);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pill-btn";
+        btn.style.color = n.online ? "var(--accent)" : (n.wol_capable ? "var(--ok)" : "var(--muted)");
+        btn.textContent = n.online ? "Thaw" : (n.wol_capable ? "WoL" : "No MAC");
+        btn.disabled = !n.online && !n.wol_capable;
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          try {
+            const res = await apiPost("/api/lock-qr/fleet/wake", { node: n.hostname, mac: n.mac });
+            const suffix = res.relay ? ` via ${res.relay}` : "";
+            if (res.ok && res.watching) {
+              const msg = `${n.hostname}: ${res.action} ok${suffix} — Watching for wake…`;
+              setBanner(msg, "ok");
+              showToast(msg, "ok");
+            } else {
+              const msg = `${n.hostname}: ${res.action} ${res.ok ? "ok" : "failed"}${suffix}`;
+              setBanner(msg, res.ok ? "ok" : "err");
+              showToast(msg, res.ok ? "ok" : "err");
+            }
+            refreshState();
+          } catch (err) {
+            setBanner(`Wake ${n.hostname} failed: ` + err.message, "err");
+            showToast(`Wake ${n.hostname} failed: ` + err.message, "err");
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+        actions.appendChild(btn);
+        row.appendChild(left);
+        row.appendChild(actions);
+        list.appendChild(row);
+      });
+    }
+
+    if (fleetSearchEl) {
+      fleetSearchEl.addEventListener("input", () => {
+        renderPowerAndFleet(portalState.power, lastFleetData);
+      });
+    }
+    if (portalSearchEl) {
+      portalSearchEl.addEventListener("input", () => {
+        renderPortals(lastPortalsData, portalState.hub_url, portalState.device);
+      });
+    }
+
+    async function runLocalThaw() {
+      try {
+        const res = await apiPost("/api/lock-qr/thaw", {});
+        const msg = `Un-thawed ${res.thawed_count || 0} cgroup(s); tmux sockets ready.`;
+        setBanner(msg, "ok");
+        showToast(msg, "ok");
+        refreshState();
+      } catch (err) {
+        setBanner("Un-thaw failed: " + err.message, "err");
+        showToast("Un-thaw failed: " + err.message, "err");
+      }
+    }
+
+    document.getElementById("btn-local-thaw").addEventListener("click", runLocalThaw);
+    document.getElementById("dock-thaw").addEventListener("click", runLocalThaw);
+    document.getElementById("dock-qr").addEventListener("click", () => {
+      loadDeviceQr(portalState.device || "local", "lock-qr");
+    });
+
+    if (headerRefreshBtn) {
+      headerRefreshBtn.addEventListener("click", () => {
+        autoRenewedThisLoad = false;
+        refreshState();
+      });
+    }
+
+    async function handleManualRenew(btn) {
+      if (btn) btn.disabled = true;
+      try {
+        await renewSession({ silent: false });
+        await refreshState();
+      } catch (err) {
+        showToast("Session renew failed: " + err.message, "err");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    if (headerRenewBtn) {
+      headerRenewBtn.addEventListener("click", () => handleManualRenew(headerRenewBtn));
+    }
+    if (recoveryTailnetBtn) {
+      recoveryTailnetBtn.addEventListener("click", () => handleManualRenew(recoveryTailnetBtn));
+    }
+    if (unlockStepupHintEl) {
+      unlockStepupHintEl.addEventListener("click", () => handleManualRenew(unlockStepupHintEl));
+    }
+
+    if (recoveryPasskeyBtn) {
+      recoveryPasskeyBtn.addEventListener("click", async () => {
+        if (!window.PublicKeyCredential || !navigator.credentials) {
+          showToast("WebAuthn Passkeys require HTTPS or localhost.", "err");
+          return;
+        }
+        recoveryPasskeyBtn.disabled = true;
+        try {
+          const begin = await apiPost("/api/lock-qr/passkey/begin", {
+            rp_id: window.location.hostname,
+            purpose: "reauth",
+          });
+          const opts = begin.options || begin;
+          const pubKey = {
+            ...opts,
+            challenge: b64uToBuf(opts.challenge),
+            allowCredentials: (opts.allowCredentials || []).map((c) => ({
+              ...c,
+              id: b64uToBuf(c.id),
+            })),
+          };
+          const cred = await navigator.credentials.get({ publicKey: pubKey });
+          const verify = await apiPost("/api/lock-qr/passkey/verify", {
+            rp_id: window.location.hostname,
+            cred_id: cred.id || bufToB64u(cred.rawId),
+            client_data_b64: bufToB64u(cred.response.clientDataJSON),
+            authenticator_data_b64: bufToB64u(cred.response.authenticatorData),
+            signature_b64: bufToB64u(cred.response.signature),
+            expected_challenge: opts.challenge,
+            purpose: "reauth",
+          });
+          const nextNonce = verify.next_nonce || verify.nonce;
+          if (nextNonce) {
+            adoptNewNonce(nextNonce, verify.next_expires_at || verify.expires_at, verify.next_ttl_remaining ?? verify.ttl_remaining);
+          }
+          if (recoveryCardEl) recoveryCardEl.classList.remove("visible");
+          stripUrlToken();
+          showToast("Re-instated with Passkey", "ok");
+          await refreshState();
+        } catch (err) {
+          showToast("Passkey re-instate failed: " + err.message, "err");
+        } finally {
+          recoveryPasskeyBtn.disabled = false;
+        }
+      });
+    }
+
+    function applyScannedQrText(rawText) {
+      const pasted = String(rawText || "").trim();
+      if (!pasted) {
+        showToast("No QR link or token provided", "err");
+        return false;
+      }
+      let nextToken = pasted;
+      try {
+        if (/^https?:\/\//i.test(pasted) || pasted.includes("t=") || pasted.includes("nonce=")) {
+          const u = new URL(pasted.startsWith("http") ? pasted : `https://local/${pasted.replace(/^\/+/, "")}`);
+          const tParam = u.searchParams.get("t") || u.searchParams.get("nonce");
+          if (tParam) nextToken = tParam;
+        }
+      } catch (_) {}
+      token = nextToken;
+      autoRenewedThisLoad = false;
+      showToast("QR token applied — checking…", "ok");
+      refreshState();
+      return true;
+    }
+
+    let qrScanStream = null;
+    let qrScanRafId = null;
+
+    function stopQrScanner() {
+      if (qrScanRafId) {
+        cancelAnimationFrame(qrScanRafId);
+        qrScanRafId = null;
+      }
+      if (qrScanStream) {
+        qrScanStream.getTracks().forEach((tr) => tr.stop());
+        qrScanStream = null;
+      }
+      const videoEl = document.getElementById("qr-scan-video");
+      if (videoEl) videoEl.srcObject = null;
+    }
+
+    function closeQrScanModal() {
+      stopQrScanner();
+      const modal = document.getElementById("qr-scan-modal");
+      if (modal) modal.classList.remove("open");
+    }
+
+    async function openQrScannerModal() {
+      const modal = document.getElementById("qr-scan-modal");
+      const camWrap = document.getElementById("qr-scan-camera-wrap");
+      const videoEl = document.getElementById("qr-scan-video");
+      const statusEl = document.getElementById("qr-scan-status");
+      const fallbackEl = document.getElementById("qr-scan-fallback");
+      const fallbackInput = document.getElementById("qr-scan-fallback-input");
+      if (!modal) return;
+      modal.classList.add("open");
+      if (fallbackEl) fallbackEl.style.display = "none";
+      if (camWrap) camWrap.style.display = "flex";
+      if (statusEl) statusEl.textContent = "Point your camera at the lockscreen QR code.";
+
+      const hasCamera = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+      const hasDetector = typeof window.BarcodeDetector === "function";
+      if (!hasCamera || !hasDetector) {
+        if (camWrap) camWrap.style.display = "none";
+        if (statusEl) statusEl.textContent = hasCamera
+          ? "Live QR detection is unavailable in this browser — paste the QR link below."
+          : "Camera access requires HTTPS or a supported browser — paste the QR link below.";
+        if (fallbackEl) fallbackEl.style.display = "flex";
+        if (fallbackInput) fallbackInput.focus();
+        return;
+      }
+
+      try {
+        qrScanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (videoEl) {
+          videoEl.srcObject = qrScanStream;
+          await videoEl.play().catch(() => {});
+        }
+        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        const scanTick = async () => {
+          if (!qrScanStream || !modal.classList.contains("open")) return;
+          try {
+            if (videoEl && videoEl.readyState >= 2) {
+              const codes = await detector.detect(videoEl);
+              if (codes && codes.length && codes[0].rawValue) {
+                const rawVal = codes[0].rawValue;
+                closeQrScanModal();
+                applyScannedQrText(rawVal);
+                return;
+              }
+            }
+          } catch (_) {}
+          qrScanRafId = requestAnimationFrame(scanTick);
+        };
+        qrScanRafId = requestAnimationFrame(scanTick);
+      } catch (err) {
+        stopQrScanner();
+        if (camWrap) camWrap.style.display = "none";
+        if (statusEl) statusEl.textContent = `Camera unavailable (${err.message || "permission denied"}) — paste the QR link below.`;
+        if (fallbackEl) fallbackEl.style.display = "flex";
+        if (fallbackInput) fallbackInput.focus();
+      }
+    }
+
+    if (recoveryScanBtn) {
+      recoveryScanBtn.addEventListener("click", openQrScannerModal);
+    }
+    const qrScanCloseBtn = document.getElementById("qr-scan-close");
+    if (qrScanCloseBtn) qrScanCloseBtn.addEventListener("click", closeQrScanModal);
+    const qrScanModalEl = document.getElementById("qr-scan-modal");
+    if (qrScanModalEl) {
+      qrScanModalEl.addEventListener("click", (e) => {
+        if (e.target === e.currentTarget) closeQrScanModal();
+      });
+    }
+    const qrScanApplyBtn = document.getElementById("btn-qr-scan-apply");
+    const qrScanFallbackInputEl = document.getElementById("qr-scan-fallback-input");
+    if (qrScanApplyBtn) {
+      qrScanApplyBtn.addEventListener("click", () => {
+        if (applyScannedQrText(qrScanFallbackInputEl ? qrScanFallbackInputEl.value : "")) {
+          if (qrScanFallbackInputEl) qrScanFallbackInputEl.value = "";
+          closeQrScanModal();
+        }
+      });
+    }
+    if (qrScanFallbackInputEl) {
+      qrScanFallbackInputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          qrScanApplyBtn?.click();
+        }
+      });
+    }
+
+    function renderTrustDrawer(data) {
+      const peer = (data && data.tailnet_peer) || {};
+      const authSource = (data && data.auth_source) || "none";
+      const sourceLabels = {
+        tailnet: "Tailnet Ambient Auth",
+        loopback: "Localhost (Loopback)",
+        hub_cookie: "Paired Hub Cookie",
+        qr: "QR Challenge (LAN)",
+        none: "Unauthenticated",
+      };
+      const sourceEl = document.getElementById("trust-drawer-source");
+      const peerEl = document.getElementById("trust-drawer-peer");
+      const ctrlEl = document.getElementById("trust-drawer-control");
+      const unlockEl = document.getElementById("trust-drawer-unlock");
+      const credsEl = document.getElementById("trust-drawer-creds");
+
+      if (sourceEl) sourceEl.textContent = sourceLabels[authSource] || authSource;
+      if (peerEl) {
+        const namePart = peer.peer_name || (authSource === "loopback" ? "localhost" : "—");
+        const ipPart = peer.ip ? ` (${peer.ip})` : "";
+        peerEl.textContent = `${namePart}${ipPart}`;
+      }
+      if (ctrlEl) {
+        ctrlEl.textContent = isControlReady(data) ? "🟢 Authorized" : "🟡 Locked";
+      }
+      if (unlockEl) {
+        unlockEl.textContent = (data && data.nonce_valid)
+          ? "🟢 Ready (Challenge Active)"
+          : (isControlReady(data) ? "⚡ Step-Up Needed (Passkey / BT)" : "🟡 Unavailable");
+      }
+      if (credsEl) {
+        const bt = (data && data.bt_keyring) || {};
+        const pk = (data && data.passkey_count) || 0;
+        const btState = bt.connected ? "connected" : (bt.present ? "paired" : "offline");
+        credsEl.textContent = `BT: ${bt.trusted_count || 0} (${btState}) · Passkeys: ${pk}`;
+      }
+    }
+
+    function openTrustDrawer() {
+      renderTrustDrawer(portalState);
+      const modal = document.getElementById("trust-drawer-modal");
+      if (modal) modal.classList.add("open");
+    }
+
+    if (noncePill) {
+      noncePill.addEventListener("click", openTrustDrawer);
+    }
+    const trustDrawerCloseBtn = document.getElementById("trust-drawer-close");
+    if (trustDrawerCloseBtn) {
+      trustDrawerCloseBtn.addEventListener("click", () => {
+        document.getElementById("trust-drawer-modal")?.classList.remove("open");
+      });
+    }
+    const trustDrawerModalEl = document.getElementById("trust-drawer-modal");
+    if (trustDrawerModalEl) {
+      trustDrawerModalEl.addEventListener("click", (e) => {
+        if (e.target === e.currentTarget) e.currentTarget.classList.remove("open");
+      });
+    }
+    const trustRefreshBtn = document.getElementById("btn-trust-refresh");
+    if (trustRefreshBtn) {
+      trustRefreshBtn.addEventListener("click", async () => {
+        await handleManualRenew(trustRefreshBtn);
+        renderTrustDrawer(portalState);
+      });
+    }
+    const trustLogoutBtn = document.getElementById("btn-trust-logout");
+    if (trustLogoutBtn) {
+      trustLogoutBtn.addEventListener("click", async () => {
+        trustLogoutBtn.disabled = true;
+        try {
+          await fetch("/api/lock-qr/session/logout", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ t: token }),
+          });
+        } catch (_) {}
+        storageRemove(SESSION_STORAGE_KEY);
+        token = "";
+        stripUrlToken();
+        document.getElementById("trust-drawer-modal")?.classList.remove("open");
+        showToast("Signed out of device session", "ok");
+        trustLogoutBtn.disabled = false;
+        refreshState();
+      });
+    }
+
+    async function submitHubTokenPair() {
+      const hubToken = (recoveryHubTokenEl ? recoveryHubTokenEl.value : "").trim();
+      if (!hubToken) {
+        showToast("Enter your Hub token first", "err");
+        if (recoveryHubTokenEl) recoveryHubTokenEl.focus();
+        return;
+      }
+      const submitBtn = document.getElementById("btn-recovery-pair-submit");
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        await renewSession({ hubToken, silent: false });
+        if (recoveryHubTokenEl) recoveryHubTokenEl.value = "";
+        await refreshState();
+      } catch (err) {
+        setBanner("Hub token pairing failed: " + err.message, "err");
+        showToast("Pairing failed: " + err.message, "err");
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    document.getElementById("btn-recovery-pair-submit").addEventListener("click", submitHubTokenPair);
+    if (recoveryHubTokenEl) {
+      recoveryHubTokenEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitHubTokenPair();
+        }
+      });
+    }
+
+    function hydrateOnReturn() {
+      const now = Date.now();
+      if (now - lastHydrateAt < 3000) return;
+      lastHydrateAt = now;
+      autoRenewedThisLoad = false;
+      refreshState();
+    }
+
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) hydrateOnReturn();
+    });
+    window.addEventListener("focus", hydrateOnReturn);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        lastHiddenAt = Date.now();
+      } else if (document.visibilityState === "visible") {
+        if (lastHiddenAt && Date.now() - lastHiddenAt > 5000) {
+          hydrateOnReturn();
+        }
+      }
+    });
+
+    document.getElementById("btn-local-soft-suspend").addEventListener("click", async () => {
+      try {
+        const res = await apiPost("/api/lock-qr/soft-suspend", {});
+        const msg = `Software suspend active (${res.frozen_count || 0} frozen). Portal stays online.`;
+        setBanner(msg, "ok");
+        showToast(msg, "ok");
+        refreshState();
+      } catch (err) {
+        setBanner("Software suspend failed: " + err.message, "err");
+        showToast("Software suspend failed: " + err.message, "err");
+      }
+    });
+
+    document.getElementById("btn-freeze-idle").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-freeze-idle");
+      btn.disabled = true;
+      try {
+        const res = await apiPost("/api/lock-qr/head-action", { action: "freeze-idle" });
+        const count = res.frozen_count ?? res.frozen ?? 0;
+        const msg = `Froze ${count} idle cgroup(s) (screen kept awake).`;
+        setBanner(msg, "ok");
+        showToast(msg, "ok");
+        refreshState();
+      } catch (err) {
+        setBanner("Freeze idle failed: " + err.message, "err");
+        showToast("Freeze idle failed: " + err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("btn-wake-all-fleet").addEventListener("click", async () => {
+      try {
+        const res = await apiPost("/api/lock-qr/fleet/wake", { all: true });
+        const msg = `Fleet wake complete: ${res.woken || 0}/${res.total || 0} device(s) woken/thawed.`;
+        setBanner(msg, "ok");
+        showToast(msg, "ok");
+        refreshState();
+      } catch (err) {
+        setBanner("Fleet wake failed: " + err.message, "err");
+        showToast("Fleet wake failed: " + err.message, "err");
+      }
+    });
+
+    document.getElementById("btn-discover-fleet").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-discover-fleet");
+      btn.disabled = true;
+      try {
+        const res = await apiPost("/api/lock-qr/fleet/discover", {});
+        const msg = `Discovered ${res.discovered || 0} MAC(s), updated ${res.updated || 0} device(s).`;
+        setBanner(msg, "ok");
+        showToast(msg, "ok");
+        refreshState();
+      } catch (err) {
+        setBanner("Fleet MAC discovery failed: " + err.message, "err");
+        showToast("Fleet MAC discovery failed: " + err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("refresh-fleet").addEventListener("click", (e) => {
+      e.preventDefault();
+      refreshState();
+    });
+
+    document.getElementById("refresh-tmux").addEventListener("click", (e) => {
+      e.preventDefault();
+      refreshState();
+    });
+
+    document.getElementById("refresh-portals").addEventListener("click", (e) => {
+      e.preventDefault();
+      refreshState();
+    });
+
+    const DEFAULT_WAYPIPE_APPS = ["firefox", "alacritty", "code", "thunar", "ghostty"];
+    let waypipeTarget = "phone";
+    let waypipeDefaultStreamPath = "/tailnet/tp/decentralized/#waypipe";
+    let waypipeLoaded = false;
+    let waypipeLoading = false;
+
+    function syncWaypipeHostOptions() {
+      const selectEl = document.getElementById("waypipe-host-select");
+      if (!selectEl) return;
+      const prev = selectEl.value || "local";
+      const hosts = ["local"];
+      (lastFleetData || []).forEach((n) => {
+        if (n && n.online && n.hostname && !hosts.includes(n.hostname)) {
+          hosts.push(n.hostname);
+        }
+      });
+      selectEl.innerHTML = "";
+      hosts.forEach((h) => {
+        const opt = document.createElement("option");
+        opt.value = h;
+        opt.textContent = h;
+        selectEl.appendChild(opt);
+      });
+      selectEl.value = hosts.includes(prev) ? prev : "local";
+    }
+
+    function renderWaypipeChips(extraApps) {
+      const wrap = document.getElementById("waypipe-app-chips");
+      const cmdInput = document.getElementById("waypipe-cmd-input");
+      if (!wrap) return;
+      const merged = [...DEFAULT_WAYPIPE_APPS];
+      if (Array.isArray(extraApps)) {
+        extraApps.forEach((a) => {
+          const val = typeof a === "string" ? a.trim() : (a && (a.command || a.name) ? String(a.command || a.name).trim() : "");
+          if (val && !merged.includes(val)) merged.push(val);
+        });
+      }
+      wrap.innerHTML = "";
+      const currentCmd = cmdInput ? cmdInput.value.trim() : "";
+      merged.forEach((app) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "waypipe-chip" + (currentCmd === app ? " active" : "");
+        chip.textContent = app;
+        chip.addEventListener("click", () => {
+          if (cmdInput) {
+            cmdInput.value = app;
+            cmdInput.focus();
+          }
+          wrap.querySelectorAll(".waypipe-chip").forEach((c) => {
+            c.classList.toggle("active", c.textContent === app);
+          });
+        });
+        wrap.appendChild(chip);
+      });
+    }
+
+    function renderWaypipeSessions(phoneSessions, desktopSessions, streamPath) {
+      const list = document.getElementById("waypipe-sessions-list");
+      const countEl = document.getElementById("waypipe-sessions-count");
+      if (!list) return;
+      const items = [];
+      (Array.isArray(phoneSessions) ? phoneSessions : []).forEach((s) => {
+        items.push({ ...(typeof s === "object" && s ? s : { command: String(s) }), _target: "phone" });
+      });
+      (Array.isArray(desktopSessions) ? desktopSessions : []).forEach((s) => {
+        items.push({ ...(typeof s === "object" && s ? s : { command: String(s) }), _target: "desktop" });
+      });
+      if (countEl) countEl.textContent = `${items.length} active`;
+      if (!items.length) {
+        list.innerHTML = '<div class="empty">No active Waypipe sessions</div>';
+        return;
+      }
+      list.innerHTML = "";
+      items.forEach((s) => {
+        const target = s.target || s._target || "phone";
+        const sid = s.session_id || s.id || s.pid || s.command || "";
+        const cmdName = s.command || s.app || s.name || sid || "waypipe";
+
+        const row = document.createElement("div");
+        row.className = "session-item";
+
+        const left = document.createElement("div");
+        left.className = "session-info";
+        const title = document.createElement("div");
+        title.className = "session-name";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = cmdName;
+        title.appendChild(nameSpan);
+
+        const badge = document.createElement("span");
+        badge.className = "pill";
+        badge.style.color = target === "phone" ? "var(--accent)" : "var(--ok)";
+        badge.textContent = target === "phone" ? "Phone" : "Desktop";
+        title.appendChild(badge);
+
+        if (s.host) {
+          const hostBadge = document.createElement("span");
+          hostBadge.className = "pill";
+          hostBadge.textContent = s.host;
+          title.appendChild(hostBadge);
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "session-meta";
+        const metaParts = [];
+        if (s.session_id || s.id) metaParts.push(`id: ${s.session_id || s.id}`);
+        if (s.pid) metaParts.push(`pid ${s.pid}`);
+        if (s.status) metaParts.push(s.status);
+        meta.textContent = metaParts.join(" · ") || (target === "phone" ? "Streaming to phone" : "Desktop display");
+
+        left.appendChild(title);
+        left.appendChild(meta);
+
+        const actions = document.createElement("div");
+        actions.className = "fleet-actions";
+
+        if (target === "phone") {
+          const openLink = document.createElement("a");
+          openLink.className = "pill-btn";
+          openLink.style.color = "var(--accent)";
+          const fallbackPath = streamPath || waypipeDefaultStreamPath;
+          const sessionUrl = s.stream_url || s.stream_path || (s.token ? `/tailnet/tp/decentralized/vnc?token=${encodeURIComponent(s.token)}` : fallbackPath);
+          openLink.href = handoffUrl(sessionUrl);
+          openLink.textContent = "Open Stream";
+          actions.appendChild(openLink);
+        } else {
+          const deskLink = document.createElement("a");
+          deskLink.className = "pill-btn";
+          deskLink.style.color = "var(--ok)";
+          deskLink.href = handoffUrl(s.stream_url || s.stream_path || "/tailnet/tp/7683/");
+          deskLink.textContent = "Open Dashboard";
+          actions.appendChild(deskLink);
+        }
+
+        const stopBtn = document.createElement("button");
+        stopBtn.type = "button";
+        stopBtn.className = "pill-btn";
+        stopBtn.style.color = "var(--err)";
+        stopBtn.textContent = "Stop";
+        stopBtn.addEventListener("click", async () => {
+          stopBtn.disabled = true;
+          try {
+            await apiPost("/api/lock-qr/waypipe/stop", { session_id: sid, target });
+            showToast(`Stopped ${cmdName}`, "ok");
+            await loadWaypipeStatus({ force: true });
+          } catch (err) {
+            showToast("Stop failed: " + err.message, "err");
+          } finally {
+            stopBtn.disabled = false;
+          }
+        });
+        actions.appendChild(stopBtn);
+
+        row.appendChild(left);
+        row.appendChild(actions);
+        list.appendChild(row);
+      });
+    }
+
+    async function loadWaypipeStatus({ force = false, _retried = false } = {}) {
+      if (!isControlReady(portalState)) return;
+      if (waypipeLoading && !force) return;
+      waypipeLoading = true;
+      const list = document.getElementById("waypipe-sessions-list");
+      try {
+        const res = await fetch(`/api/lock-qr/waypipe?t=${encodeURIComponent(token)}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const data = await parseJsonSafe(res);
+        if (res.status === 403 && !_retried) {
+          const renewed = await tryAutoRenewSession();
+          if (renewed) {
+            waypipeLoading = false;
+            return loadWaypipeStatus({ force, _retried: true });
+          }
+        }
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || ("HTTP " + res.status));
+        }
+        waypipeLoaded = true;
+        if (data.stream_path) waypipeDefaultStreamPath = data.stream_path;
+        renderWaypipeChips(data.apps);
+        renderWaypipeSessions(data.phone_sessions, data.desktop_sessions, waypipeDefaultStreamPath);
+      } catch (err) {
+        if (list && !waypipeLoaded) {
+          list.innerHTML = `<div class="empty">Waypipe status unavailable: ${err.message}</div>`;
+        }
+      } finally {
+        waypipeLoading = false;
+      }
+    }
+
+    async function launchWaypipeApp() {
+      const cmdInput = document.getElementById("waypipe-cmd-input");
+      const hostSelect = document.getElementById("waypipe-host-select");
+      const launchBtn = document.getElementById("btn-waypipe-launch");
+      const handoffBar = document.getElementById("waypipe-handoff-bar");
+      const handoffText = document.getElementById("waypipe-handoff-text");
+      const handoffLink = document.getElementById("waypipe-handoff-link");
+
+      const command = (cmdInput ? cmdInput.value : "").trim();
+      const host = (hostSelect ? hostSelect.value : "") || "local";
+      if (!command) {
+        showToast("Enter a command or pick an app", "err");
+        if (cmdInput) cmdInput.focus();
+        return;
+      }
+
+      if (launchBtn) launchBtn.disabled = true;
+      try {
+        const res = await apiPost("/api/lock-qr/waypipe/launch", {
+          command,
+          host,
+          target: waypipeTarget,
+          width: window.innerWidth || 1280,
+          height: window.innerHeight || 720,
+          audio: true,
+        });
+        const launchedCmd = res.command || command;
+        if (waypipeTarget === "phone") {
+          const streamPath = res.stream_path || res.stream_url || waypipeDefaultStreamPath || "/tailnet/tp/decentralized/#waypipe";
+          if (handoffLink) handoffLink.href = handoffUrl(streamPath);
+          if (handoffText) handoffText.textContent = `Phone stream ready: ${launchedCmd}`;
+          if (handoffBar) handoffBar.classList.add("visible");
+          showToast(`Started ${launchedCmd} (Phone stream)`, "ok");
+        } else {
+          if (handoffBar) handoffBar.classList.remove("visible");
+          const thawedNote = res.thawed ? " — Desktop auto-thawed" : "";
+          showToast(`Launched ${launchedCmd} on desktop${thawedNote}`, "ok");
+        }
+        await loadWaypipeStatus({ force: true });
+        if (res.thawed) {
+          refreshState();
+        }
+      } catch (err) {
+        showToast("Waypipe launch failed: " + err.message, "err");
+      } finally {
+        if (launchBtn) launchBtn.disabled = false;
+      }
+    }
+
+    document.querySelectorAll("[data-waypipe-target]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        waypipeTarget = btn.dataset.waypipeTarget || "phone";
+        document.querySelectorAll("[data-waypipe-target]").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+        });
+        const hintEl = document.getElementById("waypipe-target-hint");
+        if (hintEl) {
+          hintEl.textContent = waypipeTarget === "phone"
+            ? "Keeps desktop soft-suspended while streaming to phone."
+            : "Launches on desktop display (auto-thaws if suspended).";
+        }
+      });
+    });
+
+    const waypipeLaunchBtn = document.getElementById("btn-waypipe-launch");
+    if (waypipeLaunchBtn) {
+      waypipeLaunchBtn.addEventListener("click", launchWaypipeApp);
+    }
+    const waypipeCmdInput = document.getElementById("waypipe-cmd-input");
+    if (waypipeCmdInput) {
+      waypipeCmdInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          launchWaypipeApp();
+        }
+      });
+    }
+    const waypipeRefreshBtn = document.getElementById("refresh-waypipe");
+    if (waypipeRefreshBtn) {
+      waypipeRefreshBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        loadWaypipeStatus({ force: true });
+      });
+    }
+
+    let headsLoaded = false;
+    let headsLoading = false;
+    let headThumbEpoch = Date.now();
+    let headThumbTimer = null;
+
+    const HEAD_KIND_LABELS = {
+      vnc: "VNC",
+      "waypipe-bg": "Waypipe BG",
+      "waypipe-desktop": "Waypipe Desktop",
+      headless: "Headless",
+    };
+
+    function withAgentPeekParams(url, provenance) {
+      if (!url) return url;
+      if (String(provenance || "").toLowerCase() !== "agent") return url;
+      const sep = url.includes("?") ? "&" : "?";
+      let out = url;
+      if (!/[?&]provenance=/.test(out)) out += `${sep}provenance=agent`;
+      if (!/[?&]view_only=/.test(out)) out += "&view_only=1";
+      return out;
+    }
+
+    function appendThumbCacheBust(url) {
+      if (!url) return "";
+      const sep = url.includes("?") ? "&" : "?";
+      return `${url}${sep}t=${encodeURIComponent(token)}&_r=${headThumbEpoch}`;
+    }
+
+    function refreshHeadThumbnails() {
+      if (document.visibilityState !== "visible") return;
+      headThumbEpoch = Date.now();
+      document.querySelectorAll("#heads-vnc-list img.head-thumb-img").forEach((img) => {
+        const base = img.dataset.thumbBase;
+        if (!base) return;
+        const wrap = img.parentElement;
+        const fallback = wrap ? wrap.querySelector(".head-thumb-fallback") : null;
+        img.style.display = "block";
+        if (fallback) fallback.style.display = "none";
+        img.src = appendThumbCacheBust(base);
+      });
+    }
+
+    function startHeadThumbRefreshLoop() {
+      if (headThumbTimer) return;
+      headThumbTimer = setInterval(() => {
+        if (document.visibilityState === "visible" && headsLoaded) {
+          refreshHeadThumbnails();
+        }
+      }, 10000);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && headsLoaded) {
+        refreshHeadThumbnails();
+      }
+    });
+
+    function renderHeads(heads) {
+      const list = document.getElementById("heads-vnc-list");
+      if (!list) return;
+      const items = Array.isArray(heads) ? heads : [];
+      list.innerHTML = "";
+      if (!items.length) {
+        list.innerHTML = '<div class="empty">No active heads or slots detected</div>';
+        return;
+      }
+      startHeadThumbRefreshLoop();
+
+      items.forEach((h) => {
+        if (!h || typeof h !== "object") return;
+        const headId = h.id || h.head_id || h.token || h.label || "";
+        const provenance = String(h.provenance || (h.claimed_by ? "agent" : (h.parked ? "idle" : "human"))).toLowerCase();
+        const kindKey = String(h.kind || "").toLowerCase();
+        const isFrozen = Boolean(h.frozen || h.parked || provenance === "idle");
+
+        const card = document.createElement("div");
+        card.className = "head-card";
+
+        const top = document.createElement("div");
+        top.className = "head-card-top";
+
+        // Thumbnail preview with graceful fallback
+        const thumbWrap = document.createElement("div");
+        thumbWrap.className = "head-thumb-wrap";
+        const fallback = document.createElement("div");
+        fallback.className = "head-thumb-fallback";
+        fallback.textContent = isFrozen ? "❄" : (provenance === "agent" ? "🤖" : "🖥");
+
+        const thumbBase = h.thumb_url || (headId ? `/api/lock-qr/head-thumb?head=${encodeURIComponent(headId)}` : "");
+        if (thumbBase && !h.frozen) {
+          const img = document.createElement("img");
+          img.className = "head-thumb-img";
+          img.alt = h.label || headId || "Head thumbnail";
+          img.loading = "lazy";
+          img.dataset.thumbBase = thumbBase;
+          fallback.style.display = "none";
+          img.onerror = () => {
+            img.style.display = "none";
+            fallback.style.display = "flex";
+          };
+          img.src = appendThumbCacheBust(thumbBase);
+          thumbWrap.appendChild(img);
+        }
+        thumbWrap.appendChild(fallback);
+        top.appendChild(thumbWrap);
+
+        const left = document.createElement("div");
+        left.className = "session-info";
+
+        const title = document.createElement("div");
+        title.className = "session-name";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = h.label || headId || "Head";
+        title.appendChild(nameSpan);
+
+        const badges = document.createElement("div");
+        badges.className = "head-badges";
+
+        const kindBadge = document.createElement("span");
+        kindBadge.className = "pill";
+        kindBadge.textContent = HEAD_KIND_LABELS[kindKey] || (h.kind || "Head");
+        badges.appendChild(kindBadge);
+
+        if (h.slot) {
+          const slotBadge = document.createElement("span");
+          slotBadge.className = "pill";
+          slotBadge.textContent = String(h.slot);
+          badges.appendChild(slotBadge);
+        }
+
+        const provBadge = document.createElement("span");
+        provBadge.className = `prov-badge ${provenance === "agent" ? "agent" : (provenance === "human" ? "human" : "idle")}`;
+        provBadge.textContent = provenance === "agent" ? "🤖 Agent" : (provenance === "human" ? "👤 Human" : "💤 Idle");
+        badges.appendChild(provBadge);
+
+        if (h.claimed_by) {
+          const claimBadge = document.createElement("span");
+          claimBadge.className = "chip warn";
+          claimBadge.textContent = `Claimed: ${h.claimed_by}`;
+          badges.appendChild(claimBadge);
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "session-meta";
+        const metaParts = [];
+        if (h.node) metaParts.push(h.node);
+        if (h.tier) metaParts.push(h.tier);
+        if (h.protected) metaParts.push("protected");
+        if (h.parked) metaParts.push("parked");
+        meta.textContent = metaParts.join(" · ") || headId;
+
+        left.appendChild(title);
+        left.appendChild(badges);
+        left.appendChild(meta);
+        top.appendChild(left);
+        card.appendChild(top);
+
+        // Open / Peek actions
+        const actions = document.createElement("div");
+        actions.className = "fleet-actions";
+
+        if (h.claimed_by || provenance === "agent") {
+          const peekTarget = h.peek_url || h.control_url || h.stream_url;
+          if (peekTarget) {
+            const peekLink = document.createElement("a");
+            peekLink.className = "pill-btn";
+            peekLink.style.color = "var(--accent)";
+            peekLink.style.borderColor = "rgba(34, 211, 238, 0.45)";
+            peekLink.href = handoffUrl(withAgentPeekParams(peekTarget, "agent"));
+            peekLink.textContent = "👁 Peek (View-Only)";
+            actions.appendChild(peekLink);
+          }
+          if (h.control_url) {
+            const ctrlLink = document.createElement("a");
+            ctrlLink.className = "pill-btn";
+            ctrlLink.style.color = "var(--muted)";
+            ctrlLink.href = handoffUrl(h.control_url);
+            ctrlLink.textContent = "Take Control";
+            actions.appendChild(ctrlLink);
+          }
+        } else if (h.control_url || h.peek_url || h.stream_url) {
+          const openLink = document.createElement("a");
+          openLink.className = "pill-btn";
+          openLink.style.color = "var(--accent)";
+          openLink.href = handoffUrl(withAgentPeekParams(h.control_url || h.peek_url || h.stream_url, provenance));
+          openLink.textContent = "Open VNC / Stream";
+          actions.appendChild(openLink);
+        }
+
+        if (kindKey === "waypipe-desktop" || typeof h.parked === "boolean") {
+          const parkBtn = document.createElement("button");
+          parkBtn.type = "button";
+          parkBtn.className = "pill-btn";
+          parkBtn.style.color = h.parked ? "var(--ok)" : "var(--warn)";
+          parkBtn.textContent = h.parked ? "Keep Alive" : "Park";
+          parkBtn.addEventListener("click", async () => {
+            parkBtn.disabled = true;
+            const action = h.parked ? "unpark" : "park";
+            try {
+              await apiPost("/api/lock-qr/head-action", { head_id: headId, action });
+              showToast(`${h.label || headId}: ${action === "park" ? "parked" : "kept alive"}`, "ok");
+              await loadHeads({ force: true });
+            } catch (err) {
+              showToast("Head action failed: " + err.message, "err");
+            } finally {
+              parkBtn.disabled = false;
+            }
+          });
+          actions.appendChild(parkBtn);
+        }
+        card.appendChild(actions);
+
+        // Steer controls (#2)
+        const steerRow = document.createElement("div");
+        steerRow.className = "steer-row";
+        const steerActions = [
+          { action: "pause", label: "⏸ Pause" },
+          { action: "yield", label: "🤝 Yield" },
+          { action: "force-input", label: "⚡ Force Input" },
+          { action: isFrozen ? "prewarm" : "freeze", label: isFrozen ? "🔥 Prewarm" : "❄ Freeze" },
+        ];
+        steerActions.forEach(({ action, label }) => {
+          const sBtn = document.createElement("button");
+          sBtn.type = "button";
+          sBtn.className = "steer-btn";
+          sBtn.textContent = label;
+          sBtn.addEventListener("click", async () => {
+            sBtn.disabled = true;
+            try {
+              await apiPost("/api/lock-qr/head-steer", { head: headId, action });
+              showToast(`${h.label || headId}: ${action} sent`, "ok");
+              await loadHeads({ force: true });
+            } catch (err) {
+              showToast(`Steer (${action}) failed: ${err.message}`, "err");
+            } finally {
+              sBtn.disabled = false;
+            }
+          });
+          steerRow.appendChild(sBtn);
+        });
+        card.appendChild(steerRow);
+
+        list.appendChild(card);
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // UX Win #4: Unified Quick-Launch Dock (per-app node/viewport memory)
+    // -----------------------------------------------------------------------
+    const QL_PREFS_KEY = "pixos.quickLaunchPrefs.v1";
+
+    function loadQuickLaunchPrefs() {
+      try {
+        return JSON.parse(localStorage.getItem(QL_PREFS_KEY) || "{}") || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveQuickLaunchPrefs(prefs) {
+      try {
+        localStorage.setItem(QL_PREFS_KEY, JSON.stringify(prefs));
+      } catch {}
+    }
+
+    async function handleQuickLaunch(appKey, btn) {
+      const prefs = loadQuickLaunchPrefs();
+      const hostSelect = document.getElementById("waypipe-host-select");
+      const currentHost = (hostSelect && hostSelect.value) || (prefs[appKey] && prefs[appKey].host) || "local";
+      const width = (prefs[appKey] && prefs[appKey].width) || window.innerWidth || 1280;
+      const height = (prefs[appKey] && prefs[appKey].height) || window.innerHeight || 720;
+
+      if (appKey === "resume-last") {
+        const last = prefs._last || {};
+        if (last.stream_url) {
+          window.location.href = handoffUrl(last.stream_url);
+          return;
+        }
+        if (last.command) {
+          return handleQuickLaunch(last.command, btn);
+        }
+        showToast("No previous session to resume yet", "err");
+        return;
+      }
+
+      const command = appKey === "new-head" ? "ghostty" : appKey;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await apiPost("/api/lock-qr/waypipe/launch", {
+          command,
+          host: currentHost,
+          target: "phone",
+          new_head: appKey === "new-head",
+          width,
+          height,
+          audio: true,
+        });
+        const streamPath = res.stream_path || res.stream_url || waypipeDefaultStreamPath || "/tailnet/tp/decentralized/#waypipe";
+        prefs[appKey] = { host: currentHost, target: "phone", width, height, stream_url: streamPath };
+        prefs._last = { command, host: currentHost, stream_url: streamPath, ts: Date.now() };
+        saveQuickLaunchPrefs(prefs);
+        showToast(`Launched ${command} on ${currentHost}`, "ok");
+        window.location.href = handoffUrl(streamPath);
+      } catch (err) {
+        showToast(`Quick-Launch ${appKey} failed: ${err.message}`, "err");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    document.querySelectorAll("[data-ql-app]").forEach((btn) => {
+      btn.addEventListener("click", () => handleQuickLaunch(btn.dataset.qlApp, btn));
+    });
+
+    // -----------------------------------------------------------------------
+    // UX Win #8 & #10: Header Voice Mic Pill + Superwhisper Drawer
+    // -----------------------------------------------------------------------
+    let voiceRouteMode = localStorage.getItem("pixos.voiceRouteMode") || "type";
+    let swLastDictation = "";
+    let micRecorder = null;
+    let micChunks = [];
+    let micStream = null;
+    let micAudioCtx = null;
+    let micRafId = null;
+    let micDownAt = 0;
+    let micLocked = false;
+    let micRecording = false;
+    let speechRec = null;
+
+    function syncVoiceModeChips() {
+      document.querySelectorAll("[data-voice-mode]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.voiceMode === voiceRouteMode);
+      });
+    }
+    syncVoiceModeChips();
+
+    document.querySelectorAll("[data-voice-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        voiceRouteMode = btn.dataset.voiceMode || "type";
+        try { localStorage.setItem("pixos.voiceRouteMode", voiceRouteMode); } catch {}
+        syncVoiceModeChips();
+        showToast(`Voice route: ${btn.textContent.trim()}`, "ok", 1800);
+      });
+    });
+
+    const swDrawer = document.getElementById("superwhisper-drawer");
+    const swToggle = document.getElementById("superwhisper-toggle");
+    const swChevron = document.getElementById("sw-chevron");
+
+    async function loadSuperwhisperStatus() {
+      const phasePill = document.getElementById("sw-phase-pill");
+      const previewEl = document.getElementById("sw-last-preview");
+      const toneSelect = document.getElementById("sw-tone-select");
+      try {
+        const res = await fetch(`/api/lock-qr/voice/status?t=${encodeURIComponent(token)}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const data = await parseJsonSafe(res);
+        if (!res.ok || data.ok === false) return;
+        if (phasePill) phasePill.textContent = data.phase || (data.available ? "ready" : "offline");
+        if (data.mode) {
+          const normMode = String(data.mode).toLowerCase().replace(/\s+/g, "_");
+          document.querySelectorAll("[data-sw-model]").forEach((c) => {
+            c.classList.toggle("active", c.dataset.swModel === normMode);
+          });
+        }
+        if (toneSelect && data.tone) {
+          const t = String(data.tone).toLowerCase();
+          if ([...toneSelect.options].some((o) => o.value === t)) toneSelect.value = t;
+        }
+        if (data.last_dictation) {
+          swLastDictation = data.last_dictation;
+          if (previewEl) previewEl.textContent = `Last: "${swLastDictation}"`;
+        }
+      } catch {}
+    }
+
+    if (swToggle && swDrawer) {
+      const toggleDrawer = () => {
+        const open = swDrawer.classList.toggle("open");
+        swToggle.setAttribute("aria-expanded", String(open));
+        if (swChevron) swChevron.textContent = open ? "▴" : "▾";
+        if (open) loadSuperwhisperStatus();
+      };
+      swToggle.addEventListener("click", toggleDrawer);
+      swToggle.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleDrawer();
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-sw-model]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const value = btn.dataset.swModel;
+        try {
+          await apiPost("/api/lock-qr/voice/control", { action: "select_mode", value });
+          document.querySelectorAll("[data-sw-model]").forEach((c) => c.classList.toggle("active", c === btn));
+          showToast(`Superwhisper model: ${value}`, "ok");
+        } catch (err) {
+          showToast("Model switch failed: " + err.message, "err");
+        }
+      });
+    });
+
+    const swToneSelect = document.getElementById("sw-tone-select");
+    if (swToneSelect) {
+      swToneSelect.addEventListener("change", async () => {
+        try {
+          await apiPost("/api/lock-qr/voice/control", { action: "set_tone", value: swToneSelect.value });
+          showToast(`Tone set: ${swToneSelect.value}`, "ok");
+        } catch (err) {
+          showToast("Tone update failed: " + err.message, "err");
+        }
+      });
+    }
+
+    const swCopyLastBtn = document.getElementById("btn-sw-copy-last");
+    if (swCopyLastBtn) {
+      swCopyLastBtn.addEventListener("click", async () => {
+        try {
+          if (!swLastDictation) {
+            const res = await apiPost("/api/lock-qr/voice/control", { action: "read" });
+            swLastDictation = res.last_dictation || res.text || "";
+          }
+          if (!swLastDictation) {
+            showToast("No recent dictation available", "err");
+            return;
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(swLastDictation);
+          }
+          showToast("Copied last dictation", "ok");
+        } catch (err) {
+          showToast("Copy failed: " + err.message, "err");
+        }
+      });
+    }
+
+    function stopMicVisuals() {
+      const micBtn = document.getElementById("btn-header-mic");
+      if (micRafId) {
+        cancelAnimationFrame(micRafId);
+        micRafId = null;
+      }
+      if (micAudioCtx) {
+        try { micAudioCtx.close(); } catch {}
+        micAudioCtx = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach((t) => t.stop());
+        micStream = null;
+      }
+      if (micBtn) {
+        micBtn.classList.remove("recording", "locked");
+        micBtn.style.setProperty("--mic-rms", "0");
+      }
+    }
+
+    async function routeDictatedText(text) {
+      const clean = (text || "").trim();
+      if (!clean) return;
+      swLastDictation = clean;
+      const previewEl = document.getElementById("sw-last-preview");
+      if (previewEl) previewEl.textContent = `Last: "${clean}"`;
+
+      if (voiceRouteMode === "type") {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try { await navigator.clipboard.writeText(clean); } catch {}
+        }
+        showToast(`Copied: ${clean.slice(0, 48)}`, "ok");
+        return;
+      }
+      try {
+        await fetch("/tailnet/tp/decentralized/api/gui/voice/inject", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: clean, mode: voiceRouteMode }),
+        });
+        showToast(`Sent (${voiceRouteMode}): ${clean.slice(0, 40)}`, "ok");
+      } catch (err) {
+        showToast(`Dictated (${voiceRouteMode}): ${clean.slice(0, 40)}`, "ok");
+      }
+    }
+
+    function startSpeechRecognitionFallback() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast("Voice dictation unavailable on this device", "err");
+        return;
+      }
+      speechRec = new SR();
+      speechRec.lang = "en-US";
+      speechRec.interimResults = false;
+      speechRec.onresult = (ev) => {
+        const txt = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+        if (txt) routeDictatedText(txt);
+      };
+      speechRec.onerror = () => showToast("Speech recognition failed", "err");
+      speechRec.start();
+    }
+
+    async function startMicCapture() {
+      if (micRecording) return;
+      const micBtn = document.getElementById("btn-header-mic");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+        startSpeechRecognitionFallback();
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        micRecording = true;
+        micChunks = [];
+        if (micBtn) micBtn.classList.add("recording");
+
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC && micBtn) {
+          micAudioCtx = new AC();
+          const src = micAudioCtx.createMediaStreamSource(micStream);
+          const analyser = micAudioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          const buf = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            if (!micRecording) return;
+            analyser.getByteTimeDomainData(buf);
+            let sum = 0;
+            for (let i = 0; i < buf.length; i++) {
+              const v = (buf[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.min(1, Math.sqrt(sum / buf.length) * 3.2);
+            micBtn.style.setProperty("--mic-rms", rms.toFixed(3));
+            micRafId = requestAnimationFrame(tick);
+          };
+          micRafId = requestAnimationFrame(tick);
+        }
+
+        micRecorder = new MediaRecorder(micStream);
+        micRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) micChunks.push(e.data);
+        };
+        micRecorder.onstop = async () => {
+          const blob = new Blob(micChunks, { type: micRecorder.mimeType || "audio/webm" });
+          stopMicVisuals();
+          if (blob.size < 100) return;
+          try {
+            const reader = new FileReader();
+            const b64 = await new Promise((resolve, reject) => {
+              reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+            const res = await fetch("/tailnet/tp/decentralized/api/gui/voice/dictate", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                audio_b64: b64,
+                mime_type: blob.type,
+                mode: voiceRouteMode,
+              }),
+            });
+            const data = await parseJsonSafe(res);
+            if (!res.ok || data.ok === false) throw new Error(data.error || ("HTTP " + res.status));
+            await routeDictatedText(data.text || data.transcript || "");
+          } catch (err) {
+            showToast("Host dictate unavailable, using browser fallback", "err");
+            startSpeechRecognitionFallback();
+          }
+        };
+        micRecorder.start();
+      } catch (err) {
+        stopMicVisuals();
+        micRecording = false;
+        showToast("Mic access denied or unavailable", "err");
+      }
+    }
+
+    function stopMicCapture() {
+      micRecording = false;
+      micLocked = false;
+      if (micRecorder && micRecorder.state !== "inactive") {
+        try { micRecorder.stop(); } catch {}
+      } else {
+        stopMicVisuals();
+      }
+    }
+
+    const headerMicBtn = document.getElementById("btn-header-mic");
+    if (headerMicBtn) {
+      headerMicBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (micLocked && micRecording) {
+          stopMicCapture();
+          return;
+        }
+        micDownAt = Date.now();
+        startMicCapture();
+      });
+      headerMicBtn.addEventListener("pointerup", () => {
+        if (!micRecording) return;
+        const heldMs = Date.now() - micDownAt;
+        if (heldMs < 250) {
+          micLocked = true;
+          headerMicBtn.classList.add("locked");
+          showToast("Mic locked — tap again to send", "ok", 1800);
+        } else {
+          stopMicCapture();
+        }
+      });
+      headerMicBtn.addEventListener("pointercancel", () => {
+        if (micRecording && !micLocked) stopMicCapture();
+      });
+    }
+
+    async function loadHeads({ force = false, _retried = false } = {}) {
+      if (!isControlReady(portalState)) return;
+      if (headsLoading && !force) return;
+      headsLoading = true;
+      const list = document.getElementById("heads-vnc-list");
+      try {
+        const res = await fetch(`/api/lock-qr/heads?t=${encodeURIComponent(token)}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const data = await parseJsonSafe(res);
+        if (res.status === 403 && !_retried) {
+          const renewed = await tryAutoRenewSession();
+          if (renewed) {
+            headsLoading = false;
+            return loadHeads({ force, _retried: true });
+          }
+        }
+        if (!res.ok || data.ok === false) {
+          throw new Error(data.error || ("HTTP " + res.status));
+        }
+        headsLoaded = true;
+        renderHeads(data.heads);
+      } catch (err) {
+        if (list && !headsLoaded) {
+          list.innerHTML = `<div class="empty">Heads unavailable: ${err.message}</div>`;
+        }
+      } finally {
+        headsLoading = false;
+      }
+    }
+
+    const headsRefreshBtn = document.getElementById("refresh-heads");
+    if (headsRefreshBtn) {
+      headsRefreshBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        loadHeads({ force: true });
+      });
+    }
+
+    renderWaypipeChips([]);
+    syncWaypipeHostOptions();
+
+    refreshState();
+  </script>
+</body>
+</html>

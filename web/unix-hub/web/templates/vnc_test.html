@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNC / Guacamole Canvas Test Sandbox</title>
+  <script type="module">
+    import RFB from 'https://cdn.jsdelivr.net/npm/@novnc/novnc@1.4.0/core/rfb.js';
+    window.RFB = RFB;
+  </script>
+
+
+
+
+  <style>
+    :root {
+      --bg: #1e1e2e;
+      --card-bg: #181825;
+      --accent: #89b4fa;
+      --text: #cdd6f4;
+      --danger: #f38ba8;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid #313244;
+      border-radius: 8px;
+      padding: 20px;
+      width: 90%;
+      max-width: 1000px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    input[type="text"] {
+      flex: 1;
+      background: #11111b;
+      border: 1px solid #45475a;
+      color: #cdd6f4;
+      padding: 10px;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    button {
+      background: var(--accent);
+      color: #11111b;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.danger {
+      background: var(--danger);
+    }
+    #canvas-container {
+      width: 100%;
+      height: 600px;
+      background: #000;
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #guac-display {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+    #status-overlay {
+      position: absolute;
+      color: #a6adc8;
+      font-size: 16px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #log-output {
+      background: #11111b;
+      border: 1px solid #313244;
+      border-radius: 4px;
+      color: #a6e3a1;
+      font-family: monospace;
+      padding: 10px;
+      margin-top: 15px;
+      height: 150px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>Guacamole VNC Test Sandbox</h2>
+    <div class="controls">
+      <input type="text" id="cmd-input" value="chromium" placeholder="Command to run (e.g. chromium, alacritty, openbox)..." />
+      <button id="btn-launch" onclick="launchSession()">Launch App</button>
+      <button id="btn-stop" class="danger" onclick="stopSession()">Stop Session</button>
+    </div>
+
+    <div id="canvas-container">
+      <div id="status-overlay">Ready — Click Launch</div>
+      <div id="guac-display"></div>
+    </div>
+
+    <div id="log-output">--- Event Logs ---</div>
+  </div>
+
+  <script>
+    let guacClient = null;
+    let guacTunnel = null;
+    let currentDisplay = null;
+
+    function log(msg) {
+      const logDiv = document.getElementById('log-output');
+      const time = new Date().toISOString().split('T')[1].slice(0, 8);
+      logDiv.textContent += `[${time}] ${msg}\n`;
+      logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    async function launchSession() {
+      const cmd = document.getElementById('cmd-input').value.trim() || 'chromium';
+      const container = document.getElementById('canvas-container');
+      const width = Math.floor(container.clientWidth / 4) * 4;
+      const height = Math.floor(container.clientHeight / 4) * 4;
+
+      log(`Requesting GUI session start: cmd="${cmd}" (${width}x${height})...`);
+      document.getElementById('status-overlay').textContent = 'Starting VNC session server...';
+
+      try {
+        const resp = await fetch('/api/gui/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command: cmd, width, height })
+        });
+        const data = await resp.json();
+        if (data.status !== 'success') {
+          log(`Error starting session: ${data.message || JSON.stringify(data)}`);
+          document.getElementById('status-overlay').textContent = 'Launch Failed';
+          return;
+        }
+
+        currentDisplay = data.display;
+        log(`Session created: Display :${data.display}, Token=${data.token}, Port=${data.port}`);
+
+        connectVNC(data.token, width, height, data.ws_port);
+
+      } catch (err) {
+        log(`Launch exception: ${err.message}`);
+      }
+    }
+
+    let rfb = null;
+
+    function connectVNC(token, width, height, wsPort) {
+      if (rfb) {
+        try { rfb.disconnect(); } catch(e) {}
+        rfb = null;
+      }
+
+      const wsProto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      const wsUrl = `${wsProto}://${window.location.host}/ws/guac?token=${encodeURIComponent(token)}`;
+
+      log(`Connecting noVNC RFB client to ${wsUrl}...`);
+
+
+      const targetElem = document.getElementById('guac-display');
+      targetElem.innerHTML = '';
+
+      if (!window.RFB) {
+        log('Waiting for noVNC module initialization...');
+        setTimeout(() => connectVNC(token, width, height, wsPort), 200);
+        return;
+      }
+
+
+      try {
+        rfb = new window.RFB(targetElem, wsUrl, { wsProtocols: ['binary'] });
+
+        rfb.addEventListener('connect', () => {
+          log('noVNC RFB Connected!');
+          document.getElementById('status-overlay').style.display = 'none';
+        });
+
+        rfb.addEventListener('disconnect', (e) => {
+          log(`noVNC RFB Disconnected: clean=${e.detail.clean}`);
+          document.getElementById('status-overlay').style.display = 'block';
+          document.getElementById('status-overlay').textContent = 'Disconnected';
+        });
+
+        rfb.scaleViewport = true;
+        rfb.resizeSession = true;
+
+      } catch (err) {
+        log(`noVNC Initialization Error: ${err.message}`);
+      }
+    }
+
+
+    async function stopSession() {
+      if (currentDisplay !== null) {
+        log(`Stopping session on display :${currentDisplay}...`);
+        await fetch(`/api/gui_session/stop?display=${currentDisplay}`, { method: 'POST' });
+        currentDisplay = null;
+      }
+      if (guacClient) {
+        try { guacClient.disconnect(); } catch(e) {}
+        guacClient = null;
+      }
+      document.getElementById('status-overlay').style.display = 'block';
+      document.getElementById('status-overlay').textContent = 'Session Stopped';
+      log('Session stopped.');
+    }
+  </script>
+</body>
+</html>
